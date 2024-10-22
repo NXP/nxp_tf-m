@@ -596,10 +596,13 @@ __attribute__((weak)) void sau_and_idau_cfg(void)
 {
     /* Ensure all memory accesses are completed */
     __DMB();
+    
+    /* Enables SAU */
+    //TZ_SAU_Enable();
 
     /* Enables SAU Control register: Enable SAU and All Secure (applied only if disabled) */
     SECURE_WRITE_REGISTER(&(SAU->CTRL), ((1U << SAU_CTRL_ENABLE_Pos) & SAU_CTRL_ENABLE_Msk));
-
+    
     /* Configures SAU regions to be non-secure */
     SECURE_WRITE_REGISTER(&(SAU->RNR), 0U);
     SAU->RBAR = (memory_regions.non_secure_partition_base

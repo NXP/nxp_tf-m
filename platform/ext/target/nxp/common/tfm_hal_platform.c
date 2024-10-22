@@ -84,8 +84,12 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_platform_init(void)
 {
     enum tfm_plat_err_t plat_err = TFM_PLAT_ERR_SYSTEM_ERR;
 
+    /* For KW platform's TRDC, board config will be done before setting static boundaries */
+#if !defined(CPU_KW45B41Z83AFTA) && !defined(CPU_K32W1480VFTA) && !defined(CPU_KW45B41Z83AFPA) && \
+    !defined(CPU_MCXW716CMFTA) && !defined(CPU_MCXW716CMFPA)
     BOARD_InitHardware();
-
+#endif
+    
     stdio_init();
 
     plat_err = enable_fault_handlers();
@@ -215,7 +219,6 @@ static void fih_cdog_init(void)
 
     /* Initialize CDOG */
     CDOG_GetDefaultConfig(&conf);
-
     conf.timeout    = kCDOG_FaultCtrl_EnableInterrupt;
     conf.miscompare = kCDOG_FaultCtrl_EnableInterrupt;
     conf.sequence   = kCDOG_FaultCtrl_EnableInterrupt;
@@ -242,27 +245,27 @@ void CDOG_DriverIRQHandler(void)
 
     ERROR_RAW("[CDOG IRQ] ");
 
-    if ((CDOG->FLAGS & CDOG_FLAGS_TO_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_TO_FLAG_MASK) != 0u)
     {
         ERROR_RAW("Timeout ");
     }
-    if ((CDOG->FLAGS & CDOG_FLAGS_MISCOM_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_MISCOM_FLAG_MASK) != 0u)
     {
         ERROR_RAW("Miscompare ");
     }
-    if ((CDOG->FLAGS & CDOG_FLAGS_SEQ_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_SEQ_FLAG_MASK) != 0u)
     {
         ERROR_RAW("Sequence ");
     }
-    if ((CDOG->FLAGS & CDOG_FLAGS_CNT_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_CNT_FLAG_MASK) != 0u)
     {
         ERROR_RAW("Control ");
     }
-    if ((CDOG->FLAGS & CDOG_FLAGS_STATE_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_STATE_FLAG_MASK) != 0u)
     {
         ERROR_RAW("State ");
     }
-    if ((CDOG->FLAGS & CDOG_FLAGS_ADDR_FLAG_MASK))
+    if ((CDOG->FLAGS & CDOG_FLAGS_ADDR_FLAG_MASK) != 0u)
     {
         ERROR_RAW("Address ");
     }
