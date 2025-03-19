@@ -44,6 +44,8 @@ fih_int _fih_cfi_ctr = {0, 0 ^ _FIH_MASK_VALUE};
 fih_int _fih_cfi_ctr = {0};
 #endif /* FIH_ENABLE_DOUBLE_VARS */
 
+
+#ifndef FIH_CFI_ALT //NXP TBD Upstream with N4A or Nirvana
 /* Increment the CFI counter by one, and return the value before the increment.
  */
 fih_int fih_cfi_get_and_increment(void)
@@ -72,6 +74,7 @@ void fih_cfi_decrement(void)
     _fih_cfi_ctr = fih_int_encode(fih_int_decode(_fih_cfi_ctr) - 1);
 }
 
+#endif /* FIH_CFI_ALT */ //NXP
 #endif /* FIH_ENABLE_CFI */
 
 #ifdef FIH_ENABLE_GLOBAL_FAIL
