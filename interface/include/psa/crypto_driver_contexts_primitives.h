@@ -54,6 +54,11 @@
 #if defined(PSA_CRYPTO_DRIVER_ELS_PKC)
 #include "els_pkc_crypto_primitives.h"
 #endif
+
+#if defined(PSA_CRYPTO_DRIVER_HASHCRYPT)
+#include "hashcrypt_crypto_primitives.h"
+#endif
+
 #if defined(PSA_CRYPTO_DRIVER_SGI)
 #include "sgi_crypto_primitives.h"
 #endif
@@ -142,6 +147,9 @@ typedef union {
 #endif
 #if defined(PSA_CRYPTO_DRIVER_ELS_PKC)
     els_pkc_hash_operation_t els_pkc_driver_ctx;
+#endif
+#if defined(PSA_CRYPTO_DRIVER_HASHCRYPT)
+    mcux_hashcrypt_hash_operation_t hashcrypt_driver_ctx;
 #endif
 #if defined(PSA_CRYPTO_DRIVER_SGI)
     mcux_sgi_hash_operation_t sgi_driver_ctx;
