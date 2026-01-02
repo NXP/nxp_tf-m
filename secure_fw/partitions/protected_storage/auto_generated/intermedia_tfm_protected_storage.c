@@ -13,4 +13,6 @@
 #ifdef CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS
 __attribute__((section(".tfm_runtime_sp_stacks")))
 #endif
+#if CONFIG_TFM_SPM_BACKEND_IPC == 1
 uint8_t tfm_sp_ps_stack[PS_STACK_SIZE] __attribute__((aligned(8)));
+#endif
