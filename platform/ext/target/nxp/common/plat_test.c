@@ -107,6 +107,9 @@ void tfm_plat_test_secure_timer_start(void)
      * lptmrConfig.value = kLPTMR_Prescale_Glitch_0;
      */
     LPTMR_GetDefaultConfig(&lptmrConfig);
+#ifdef LPTMR_PRE_SCALER_CLOCK
+    lptmrConfig.prescalerClockSource = LPTMR_PRE_SCALER_CLOCK;
+#endif
 
     /* Initialize the LPTMR */
     LPTMR_Init(base, &lptmrConfig);
@@ -199,6 +202,9 @@ void tfm_plat_test_non_secure_timer_start(void)
      * lptmrConfig.value = kLPTMR_Prescale_Glitch_0;
      */
     LPTMR_GetDefaultConfig(&lptmrConfig);
+#ifdef LPTMR_PRE_SCALER_CLOCK
+    lptmrConfig.prescalerClockSource = LPTMR_PRE_SCALER_CLOCK;
+#endif
 
     /* Initialize the LPTMR */
     LPTMR_Init(base, &lptmrConfig);
