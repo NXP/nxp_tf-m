@@ -27,11 +27,12 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.board_headers)
     )
     mcux_add_source(
         SOURCES
-        ./common/target_cfg_common.h
-        ./mcimx93evk/config_tfm_target.h
-        ./mcimx93evk/target_cfg.h
-        ./mcimx93evk/trdc_config.h
-        ./mcimx93evk/tfm_peripherals_def.h
+        ./common/target_cfg_common.h 
+        ./mcimx93evk/platform_psa_hw_accel.h
+        ./mcimx93evk/config_tfm_target.h 
+        ./mcimx93evk/target_cfg.h 
+        ./mcimx93evk/trdc_config.h 
+        ./mcimx93evk/tfm_peripherals_def.h 
         ./mcimx93evk/drivers/trdc/imx_trdc.h
         ./mcimx93evk/Device/Include/platform_base_address.h
         ./mcimx93evk/partition/flash_layout.h
