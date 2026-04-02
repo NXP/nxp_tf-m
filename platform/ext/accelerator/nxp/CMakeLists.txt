@@ -27,17 +27,25 @@ include(${PLATFORM_DIR}/ext/target/${TFM_PLATFORM}/accelerator/CMakeLists.txt)
 #common NXP HW accel configs
 if (TFM_PARTITION_CRYPTO)
 
-    target_link_libraries(crypto_service_mbedcrypto
+    target_link_libraries(crypto_service_tfpsacrypto
         PUBLIC
             crypto_service_crypto_hw
     )
 
-    target_compile_definitions(crypto_service_mbedcrypto
+    target_compile_definitions(crypto_service_tfpsacrypto
         PUBLIC
             $<$<BOOL:${CONFIG_PSA_CRYPTO_DRIVER_SGI_PKC}>:
             PSA_CRYPTO_DRIVER_SGI
             PSA_CRYPTO_DRIVER_PKC
             >
-            MBEDTLS_ENTROPY_HARDWARE_ALT
+            $<$<BOOL:${CONFIG_MCUX_PSA_CRYPTO_DRIVER_ELS_PKC}>:
+            PSA_CRYPTO_DRIVER_ELS_PKC
+            >
+            CRYPTO_HW_ACCELERATOR
+    )
+
+    target_compile_options(crypto_service_tfpsacrypto
+        PRIVATE
+            $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
     )
 endif()
