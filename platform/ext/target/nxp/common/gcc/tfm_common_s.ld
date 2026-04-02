@@ -1,8 +1,8 @@
 ;/*
-; * Copyright (c) 2009-2023 Arm Limited
-; * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
+; * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+; * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon company)
 ; * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
-; * Copyright 2023 NXP.
+; * Copyright 2023, 2025 NXP
 ; *
 ; * Licensed under the Apache License, Version 2.0 (the "License");
 ; * you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@
 ; */
 
 /* Linker script to configure memory regions. */
-/* This file will be run trough the pre-processor. */
+/* This file will be run through the pre-processor. */
 
 #include "region_defs.h"
 
@@ -43,6 +43,14 @@ MEMORY
   CODE_RAM (rwx) : ORIGIN = S_RAM_CODE_START, LENGTH = S_RAM_CODE_SIZE
 #endif
 }
+
+/* For Cortex-M0+ VTOR: 256-byte vector table is at the offset 0x00 of the image.
+ * To keep that table in one block, the image base must be a multiple of 0x100.
+ * For reference: https://developer.arm.com/documentation/ddi0419/latest/
+ */
+#if defined(__ARM_ARCH_6M__)
+CHECK_ALIGNMENT_256(S_CODE_START)
+#endif
 
 #ifndef TFM_LINKER_VENEERS_START
 #define TFM_LINKER_VENEERS_START ALIGN(TFM_LINKER_VENEERS_ALIGNMENT)
@@ -116,10 +124,7 @@ SECTIONS
      */
     .TFM_SP_LOAD_LIST ALIGN(4) :
     {
-       KEEP(*(.part_load_priority_00))
-       KEEP(*(.part_load_priority_01))
-       KEEP(*(.part_load_priority_02))
-       KEEP(*(.part_load_priority_03))
+       KEEP(*(.part_load))
     } > FLASH
     Image$$TFM_SP_LOAD_LIST$$RO$$Base = ADDR(.TFM_SP_LOAD_LIST);
     Image$$TFM_SP_LOAD_LIST$$RO$$Limit = ADDR(.TFM_SP_LOAD_LIST) + SIZEOF(.TFM_SP_LOAD_LIST);
@@ -132,6 +137,31 @@ SECTIONS
     {
         *tfm_psa_rot_partition*:(SORT_BY_ALIGNMENT(.text*))
         *tfm_psa_rot_partition*:(SORT_BY_ALIGNMENT(.rodata*))
+        *tfm_*partition_its.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_its.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_ITS_PSA-ROT_ATTR_FN)
+        *tfm_*partition_crypto.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_crypto.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *tfpsacrypto.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfpsacrypto.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *tfpsacrypto*acceleration.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfpsacrypto*acceleration.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_FN)
+        *tfm_*partition_platform.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_platform.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_FN)
+        *tfm_*partition_lds.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_lds.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_LDS_PSA-ROT_ATTR_FN)
+        *tfm_*partition_secure_client_service.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_secure_client_service.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_SECURE_TEST_PARTITION_PSA-ROT_ATTR_FN)
+        *tfm_*partition_ipc_service.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_ipc_service.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_IPC_SERVICE_TEST_PSA-ROT_ATTR_FN)
+        *tfm_*partition_ps_test.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_ps_test.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_PS_TEST_PSA-ROT_ATTR_FN)
         *(TFM_*_PSA-ROT_ATTR_FN)
         . = ALIGN(TFM_LINKER_PSA_ROT_LINKER_CODE_ALIGNMENT);
     } > FLASH
@@ -151,6 +181,15 @@ SECTIONS
     {
         *tfm_app_rot_partition*:(SORT_BY_ALIGNMENT(.text*))
         *tfm_app_rot_partition*:(SORT_BY_ALIGNMENT(.rodata*))
+        *tfm_*partition_ps.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_ps.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_PS_APP-ROT_ATTR_FN)
+        *tfm_*partition_ipc_client.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_ipc_client.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_IPC_CLIENT_TEST_APP-ROT_ATTR_FN)
+        *tfm_*partition_secure_client_2.*:(SORT_BY_ALIGNMENT(.text*))
+        *tfm_*partition_secure_client_2.*:(SORT_BY_ALIGNMENT(.rodata*))
+        *(TFM_SP_SECURE_CLIENT_2_APP-ROT_ATTR_FN)
         *(TFM_*_APP-ROT_ATTR_FN)
         . = ALIGN(TFM_LINKER_APP_ROT_LINKER_CODE_ALIGNMENT);
     } > FLASH
@@ -170,12 +209,14 @@ SECTIONS
         *libflash_drivers*:(SORT_BY_ALIGNMENT(.text*))
         *libflash_drivers*:(SORT_BY_ALIGNMENT(.rodata*))
         KEEP(*(.ramfunc))
-        . = ALIGN(4); /* This alignment is needed to make the section size 4 bytes aligned */
 #if defined(S_RAM_CODE_EXTRA_SECTION_NAME)
         KEEP(*(S_RAM_CODE_EXTRA_SECTION_NAME))
 #endif
-
+        . = ALIGN(4); /* This alignment is needed to make the section size 4 bytes aligned */
     } > CODE_RAM AT > FLASH
+
+    /* Reset current position for subsequent sections */
+    . = LOADADDR(.ER_CODE_SRAM) + SIZEOF(.ER_CODE_SRAM);
 
     ASSERT(S_RAM_CODE_START % 4 == 0, "S_RAM_CODE_START must be divisible by 4")
 
@@ -202,6 +243,7 @@ SECTIONS
         . = ALIGN(4);
         /* preinit data */
         PROVIDE_HIDDEN (__preinit_array_start = .);
+        PROVIDE(__bothinit_array_start = __preinit_array_start);
         KEEP(*(.preinit_array))
         PROVIDE_HIDDEN (__preinit_array_end = .);
 
@@ -211,6 +253,7 @@ SECTIONS
         KEEP(*(SORT(.init_array.*)))
         KEEP(*(.init_array))
         PROVIDE_HIDDEN (__init_array_end = .);
+        PROVIDE(__bothinit_array_end = __init_array_end);
 
         . = ALIGN(4);
         /* finit data */
@@ -226,24 +269,24 @@ SECTIONS
         /* Copy interrupt vectors from flash to RAM */
         LONG (__vectors_start__)                            /* From */
         LONG (__ram_vectors_start__)                        /* To   */
-        LONG ((__vectors_end__ - __vectors_start__) / 4)    /* Size */
+        LONG ((__vectors_end__ - __vectors_start__) / 4)    /* Size, aligment checked after the section */
 #endif
         LONG (LOADADDR(.TFM_DATA))
         LONG (ADDR(.TFM_DATA))
-        LONG (SIZEOF(.TFM_DATA) / 4)
+        LONG (SIZEOF(.TFM_DATA) / 4)    /* Aligment checked after the section */
 
         LONG (LOADADDR(.TFM_PSA_ROT_LINKER_DATA))
         LONG (ADDR(.TFM_PSA_ROT_LINKER_DATA))
-        LONG (SIZEOF(.TFM_PSA_ROT_LINKER_DATA) / 4)
+        LONG (SIZEOF(.TFM_PSA_ROT_LINKER_DATA) / 4)    /* Aligment checked after the section */
 
         LONG (LOADADDR(.TFM_APP_ROT_LINKER_DATA))
         LONG (ADDR(.TFM_APP_ROT_LINKER_DATA))
-        LONG (SIZEOF(.TFM_APP_ROT_LINKER_DATA) / 4)
+        LONG (SIZEOF(.TFM_APP_ROT_LINKER_DATA) / 4)    /* Aligment checked after the section */
 
 #if defined (S_RAM_CODE_START)
         LONG (LOADADDR(.ER_CODE_SRAM))
         LONG (ADDR(.ER_CODE_SRAM))
-        LONG (SIZEOF(.ER_CODE_SRAM) / 4)
+        LONG (SIZEOF(.ER_CODE_SRAM) / 4)    /* Aligment checked after the section */
 #endif
         __copy_table_end__ = .;
 
@@ -252,14 +295,15 @@ SECTIONS
         __zero_table_start__ = .;
         LONG (ADDR(.TFM_BSS))
         LONG (SIZEOF(.TFM_BSS) / 4)
+
         LONG (ADDR(.TFM_PSA_ROT_LINKER_BSS))
-        LONG (SIZEOF(.TFM_PSA_ROT_LINKER_BSS) / 4)
+        LONG (SIZEOF(.TFM_PSA_ROT_LINKER_BSS) / 4)    /* Aligment checked after the section */
 
         LONG (ADDR(.TFM_APP_ROT_LINKER_BSS))
-        LONG (SIZEOF(.TFM_APP_ROT_LINKER_BSS) / 4)
+        LONG (SIZEOF(.TFM_APP_ROT_LINKER_BSS) / 4)    /* Aligment checked after the section */
 #if defined(CONFIG_TFM_PARTITION_META)
         LONG (ADDR(.TFM_SP_META_PTR))
-        LONG (SIZEOF(.TFM_SP_META_PTR) / 4)
+        LONG (SIZEOF(.TFM_SP_META_PTR) / 4)    /* Aligment checked after the section */
 #endif
         __zero_table_end__ = .;
 
@@ -270,6 +314,21 @@ SECTIONS
         *libplatform_s*:*(.rodata*)
         *libtfm_spm*:*(.rodata*)
     } > FLASH
+
+#ifdef RAM_VECTORS_SUPPORT
+    CHECK_ALIGNMENT_4(__vectors_end__ - __vectors_start__)
+#endif
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_DATA))
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_PSA_ROT_LINKER_DATA))
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_APP_ROT_LINKER_DATA))
+#if defined (S_RAM_CODE_START)
+    CHECK_ALIGNMENT_4(SIZEOF(.ER_CODE_SRAM))
+#endif
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_PSA_ROT_LINKER_BSS))
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_APP_ROT_LINKER_BSS))
+#if defined(CONFIG_TFM_PARTITION_META)
+    CHECK_ALIGNMENT_4(SIZEOF(.TFM_SP_META_PTR))
+#endif
 
     .TFM_UNPRIV_CODE ALIGN(TFM_LINKER_UNPRIV_CODE_ALIGNMENT) :
     {
@@ -342,10 +401,12 @@ SECTIONS
      * msp_stack is extended until the beginning of RAM, when shared_date
      * was read out by partitions
      */
+#ifdef BOOT_TFM_SHARED_DATA_SIZE
     .tfm_bl2_shared_data ALIGN(TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT) :
     {
         . += BOOT_TFM_SHARED_DATA_SIZE;
     } > RAM
+#endif
 
     .msp_stack ALIGN(TFM_LINKER_MSP_STACK_ALIGNMENT) :
     {
@@ -370,8 +431,10 @@ SECTIONS
         __end__ = .;
         PROVIDE(end = .);
         __HeapBase = .;
+        PROVIDE(__heap_start = __HeapBase);
         . += __heap_size__;
         __HeapLimit = .;
+        PROVIDE(__heap_end = __HeapLimit);
         __heap_limit = .; /* Add for _sbrk */
     } > RAM
 #endif
@@ -395,6 +458,12 @@ SECTIONS
     .TFM_APP_ROT_LINKER_DATA ALIGN(TFM_LINKER_APP_ROT_LINKER_DATA_ALIGNMENT) :
     {
         *tfm_app_rot_partition*:(SORT_BY_ALIGNMENT(.data*))
+        *tfm_*partition_ps.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_PS_APP-ROT_ATTR_RW)
+        *tfm_*partition_ipc_client.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_IPC_CLIENT_TEST_APP-ROT_ATTR_RW)
+        *tfm_*partition_secure_client_2.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_SECURE_CLIENT_2_APP-ROT_ATTR_RW)
         *(TFM_*_APP-ROT_ATTR_RW)
         . = ALIGN(4);
     } > RAM AT> FLASH
@@ -406,6 +475,15 @@ SECTIONS
         start_of_TFM_APP_ROT_LINKER = .;
         *tfm_app_rot_partition*:(SORT_BY_ALIGNMENT(.bss*))
         *tfm_app_rot_partition*:*(COMMON)
+        *tfm_*partition_ps.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_ps.*:*(COMMON)
+        *(TFM_SP_PS_APP-ROT_ATTR_ZI)
+        *tfm_*partition_ipc_client.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_ipc_client.*:*(COMMON)
+        *(TFM_SP_IPC_CLIENT_TEST_APP-ROT_ATTR_ZI)
+        *tfm_*partition_secure_client_2.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_secure_client_2.*:*(COMMON)
+        *(TFM_SP_SECURE_CLIENT_2_APP-ROT_ATTR_ZI)
         *(TFM_*_APP-ROT_ATTR_ZI)
         . += (. - start_of_TFM_APP_ROT_LINKER) ? 0 : 4;
         . = ALIGN(TFM_LINKER_APP_ROT_LINKER_DATA_ALIGNMENT);
@@ -435,10 +513,12 @@ SECTIONS
      * msp_stack is extended until the beginning of RAM, when shared_date
      * was read out by partitions
      */
+#ifdef BOOT_TFM_SHARED_DATA_SIZE
     .tfm_bl2_shared_data ALIGN(TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT) :
     {
         . += BOOT_TFM_SHARED_DATA_SIZE;
     } > RAM AT> RAM
+#endif
 
     .msp_stack ALIGN(TFM_LINKER_MSP_STACK_ALIGNMENT) :
     {
@@ -456,6 +536,22 @@ SECTIONS
     .TFM_PSA_ROT_LINKER_DATA ALIGN(TFM_LINKER_PSA_ROT_LINKER_DATA_ALIGNMENT) :
     {
         *tfm_psa_rot_partition*:(SORT_BY_ALIGNMENT(.data*))
+        *tfm_*partition_its.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_ITS_PSA-ROT_ATTR_RW)
+        *tfm_*partition_crypto.*:(SORT_BY_ALIGNMENT(.data*))
+        *tfpsacrypto.*:(SORT_BY_ALIGNMENT(.data*))
+        *tfpsacrypto*acceleration.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_RW)
+        *tfm_*partition_platform.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_RW)
+        *tfm_*partition_lds.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_LDS_PSA-ROT_ATTR_RW)
+        *tfm_*partition_secure_client_service.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_SECURE_TEST_PARTITION_PSA-ROT_ATTR_RW)
+        *tfm_*partition_ipc_service.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_IPC_SERVICE_TEST_PSA-ROT_ATTR_RW)
+        *tfm_*partition_ps_test.*:(SORT_BY_ALIGNMENT(.data*))
+        *(TFM_SP_PS_TEST_PSA-ROT_ATTR_RW)
         *(TFM_*_PSA-ROT_ATTR_RW)
         . = ALIGN(4);
     } > RAM AT> FLASH
@@ -467,6 +563,31 @@ SECTIONS
         start_of_TFM_PSA_ROT_LINKER = .;
         *tfm_psa_rot_partition*:(SORT_BY_ALIGNMENT(.bss*))
         *tfm_psa_rot_partition*:*(COMMON)
+        *tfm_*partition_its.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_its.*:*(COMMON)
+        *(TFM_SP_ITS_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_crypto.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_crypto.*:*(COMMON)
+        *tfpsacrypto.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfpsacrypto.*:*(COMMON)
+        *tfpsacrypto*acceleration.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfpsacrypto*acceleration.*:*(COMMON)
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_platform.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_platform.*:*(COMMON)
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_lds.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_lds.*:*(COMMON)
+        *(TFM_SP_LDS_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_secure_client_service.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_secure_client_service.*:*(COMMON)
+        *(TFM_SP_SECURE_TEST_PARTITION_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_ipc_service.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_ipc_service.*:*(COMMON)
+        *(TFM_SP_IPC_SERVICE_TEST_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_ps_test.*:(SORT_BY_ALIGNMENT(.bss*))
+        *tfm_*partition_ps_test.*:*(COMMON)
+        *(TFM_SP_PS_TEST_PSA-ROT_ATTR_ZI)
         *(TFM_*_PSA-ROT_ATTR_ZI)
         . += (. - start_of_TFM_PSA_ROT_LINKER) ? 0 : 4;
         . = ALIGN(TFM_LINKER_PSA_ROT_LINKER_DATA_ALIGNMENT);
@@ -498,6 +619,9 @@ SECTIONS
         . = ALIGN(4);
 
     } > RAM AT> FLASH
+    __data_start = .;
+    __data_source = LOADADDR(.TFM_DATA);
+    __data_size = SIZEOF(.TFM_DATA);
     Image$$ER_TFM_DATA$$RW$$Base = ADDR(.TFM_DATA);
     Image$$ER_TFM_DATA$$RW$$Limit = ADDR(.TFM_DATA) + SIZEOF(.TFM_DATA);
 
@@ -507,25 +631,23 @@ SECTIONS
 
         /* The runtime partition placed order is same as load partition */
         __partition_runtime_start__ = .;
-        KEEP(*(.bss.part_runtime_priority_00))
-        KEEP(*(.bss.part_runtime_priority_01))
-        KEEP(*(.bss.part_runtime_priority_02))
-        KEEP(*(.bss.part_runtime_priority_03))
+        KEEP(*(.bss.part_runtime))
         __partition_runtime_end__ = .;
         . = ALIGN(4);
 
         /* The runtime service placed order is same as load partition */
         __service_runtime_start__ = .;
-        KEEP(*(.bss.serv_runtime_priority_00))
-        KEEP(*(.bss.serv_runtime_priority_01))
-        KEEP(*(.bss.serv_runtime_priority_02))
-        KEEP(*(.bss.serv_runtime_priority_03))
+        KEEP(*(.bss.serv_runtime))
         __service_runtime_end__ = .;
         *(SORT_BY_ALIGNMENT(.bss*))
         *(COMMON)
         . = ALIGN(4);
+        __tls_base = . ;                /* to satisfy crt0 */
+        __arm32_tls_tcb_offset = . ;   /* to satisfy crt0 */
         __bss_end__ = .;
     } > RAM AT> RAM
+    __bss_start = ADDR(.TFM_BSS);
+    __bss_size = SIZEOF(.TFM_BSS);
     Image$$ER_TFM_DATA$$ZI$$Base = ADDR(.TFM_BSS);
     Image$$ER_TFM_DATA$$ZI$$Limit = ADDR(.TFM_BSS) + SIZEOF(.TFM_BSS);
     Image$$ER_PART_RT_POOL$$ZI$$Base = __partition_runtime_start__;
