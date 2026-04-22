@@ -131,6 +131,9 @@ typedef union {
 #if defined(PSA_CRYPTO_DRIVER_CC3XX)
     cc3xx_mac_operation_t cc3xx_driver_ctx;
 #endif
+#if defined(PSA_CRYPTO_DRIVER_SGI)
+    sgi_mac_operation_t sgi_driver_ctx;
+#endif
 } psa_driver_mac_context_t;
 
 typedef union {
@@ -142,6 +145,9 @@ typedef union {
 #if defined(PSA_CRYPTO_DRIVER_CC3XX)
     cc3xx_aead_operation_t cc3xx_driver_ctx;
 #endif /* PSA_CRYPTO_DRIVER_CC3XX */
+#if defined(PSA_CRYPTO_DRIVER_SGI)
+    sgi_aead_operation_t sgi_driver_ctx;
+#endif
 } psa_driver_aead_context_t;
 
 typedef union {
