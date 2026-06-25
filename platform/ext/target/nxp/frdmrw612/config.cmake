@@ -1,6 +1,6 @@
 #-------------------------------------------------------------------------------
 # SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
-# Copyright 2023-2025 NXP
+# Copyright 2023-2026 NXP
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -30,6 +30,7 @@ set(USE_TFM_EL2GO_DATA_IMPORT_REGION   OFF          CACHE BOOL      "")
 set(USE_TFM_WIFI_FLASH_REGION          OFF          CACHE BOOL      "")
 set(TFM_RW61X_PM_SUPPORT               OFF          CACHE BOOL      "Enable PM1/PM2/PM3 power management support via platform IOCTL")
 set(USE_HARDENED_PLATFORM_INIT         ON           CACHE BOOL      "Use hardening macros for RW61x platform")
+set(TFM_RW61X_PM_SUPPORT               ON           CACHE BOOL      "Enable PM1/PM2/PM3 power management support via platform IOCTL")
 
 ############################ HW accelerator configurations #########################
 set(CRYPTO_HW_ACCELERATOR              ON          CACHE BOOL        "Enable crypto hardware accelerator")
