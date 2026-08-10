@@ -383,42 +383,50 @@ if(TFM_CREATE_SIGNING_LAYOUT_OBJECTS)
     #    signing_layout_s signing_layout_ns
     #)
 
-    # Export the generated signing layout object files to stable names.
+    # Export the generated signing layout object files to a stable, platform-independent path.
     #
-    # Zephyr consumes these files from the TF-M build directory. On Windows,
-    # object file paths can be hashed or flattened by the generator, so provide
-    # stable filenames in the current binary directory.
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
+    # Zephyr consumes these files from the TF-M build directory via PREPROCESSED_FILE_S/NS
+    # variables set in zephyr/modules/trusted-firmware-m/CMakeLists.txt.
+    #
+    # On Linux, CMake OBJECT library output is at the well-known path:
+    #   CMakeFiles/<target>.dir/<source>.o
+    # On Windows, CMake hashes OBJECT library output paths (e.g. .o/663afe95/6a4aa1e0.o),
+    # making them unusable directly by Zephyr.
+    #
+    # Using add_custom_command() with OUTPUT pointing to CMakeFiles/<target>.dir/<source>.o
+    # causes a duplicate Ninja rule on Linux (both the compiler and the custom command
+    # claim the same output path). Using BYPRODUCTS on an add_custom_target() instead
+    # avoids the duplicate rule issue but still collides on Linux with CMake 3.28+.
+    #
+    # Solution: copy to a separate signing_layout_objects/ subdirectory that CMake
+    # never uses internally, and update PREPROCESSED_FILE_S/NS to point there.
+    if(MCUBOOT_IMAGE_NUMBER GREATER 1)
+        set(SIGNING_LAYOUT_S_OBJ signing_layout_s.o)
+    else()
+        # Single image: signing_layout_s target is compiled from signing_layout_s_ns.c
+        # so the object filename follows the source, not the target name.
+        set(SIGNING_LAYOUT_S_OBJ signing_layout_s_ns.o)
+    endif()
+
+    add_custom_target(signing_layout_stable_object_paths
+        BYPRODUCTS
+            ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_objects/${SIGNING_LAYOUT_S_OBJ}
+            ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_objects/signing_layout_ns.o
         COMMAND ${CMAKE_COMMAND} -E make_directory
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir
+                ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_objects
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_OBJECTS:signing_layout_s>
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
-        DEPENDS signing_layout_s
-        VERBATIM
-    )
-
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir
+                ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_objects/${SIGNING_LAYOUT_S_OBJ}
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_OBJECTS:signing_layout_ns>
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
-        DEPENDS signing_layout_ns
+                ${CMAKE_CURRENT_BINARY_DIR}/signing_layout_objects/signing_layout_ns.o
+        DEPENDS signing_layout_s signing_layout_ns
         VERBATIM
-    )
-
-    add_custom_target(signing_layout_legacy_object_paths
-        DEPENDS
-            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
-            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
     )
 
     add_dependencies(bl2
         signing_layout_s
         signing_layout_ns
-        signing_layout_legacy_object_paths
+        signing_layout_stable_object_paths
     )
 endif()
