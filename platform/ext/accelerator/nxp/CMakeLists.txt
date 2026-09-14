@@ -48,4 +48,14 @@ if (TFM_PARTITION_CRYPTO)
         PRIVATE
             $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
     )
+
+    # Propagate the ELS-PKC driver define to crypto_service_builtin so that
+    # psa_hash_operation_t union size is consistent with crypto_service_tfpsacrypto.
+    target_compile_definitions(crypto_service_builtin
+        PUBLIC
+        $<$<BOOL:${CONFIG_MCUX_PSA_CRYPTO_DRIVER_ELS_PKC}>:
+        PSA_CRYPTO_DRIVER_ELS_PKC
+        >
+    )
+
 endif()
