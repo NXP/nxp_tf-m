@@ -99,7 +99,7 @@ target_include_directories(platform_s
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/nboot
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/runbootloader
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/flash
-        #${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi
+        ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi
         ${NXP_HAL_FILE_PATH}/common/Native_Driver
         ${NXP_HAL_FILE_PATH}/common/Native_Driver/components/uart
         ${NXP_HAL_FILE_PATH}/common/Native_Driver/utilities/debug_console_lite
@@ -133,7 +133,7 @@ target_sources(platform_s
         project_template/s/pin_mux.c
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/system_MCXA577.c
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/flash/fsl_flash.c
-        #${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi/fsl_kbapi.c
+        ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi/fsl_kbapi.c
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/nboot/fsl_nboot.c
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/runbootloader/fsl_runbootloader.c
         ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/fsl_clock.c
@@ -200,7 +200,7 @@ if(BL2)
             ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/nboot
             ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/runbootloader
             ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/flash
-            #${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi
+            ${NXP_HAL_FILE_PATH}/frdmmcxa577/Native_Driver/drivers/romapi/kbapi
             ${NXP_HAL_FILE_PATH}/common/Native_Driver
             ${NXP_HAL_FILE_PATH}/common/Native_Driver/components/uart
             ${NXP_HAL_FILE_PATH}/common/Native_Driver/components/flash/mflash

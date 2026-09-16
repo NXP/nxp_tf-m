@@ -22,20 +22,21 @@ endif()
 
 ############################ Platform features ##########################################
 set(USE_TFM_LPUART_FEATURE           ON         CACHE BOOL      "LPUART enabled")
-set(USE_ELS_PKC_HUK                  OFF        CACHE BOOL      "Use HUK via els_pkc")
-set(USE_ELS_PKC_IAK                  OFF        CACHE BOOL      "Use IAK via els_pkc")
 set(USE_HARDENED_PLATFORM_INIT       ON         CACHE BOOL      "Use hardening macros for frdmmcxa577 platform")
-set(TFM_PROFILE               "profile_medium"  CACHE STRING "" FORCE)
 
 ########################### HW ACCELERATION #############################################
 
 # HW acceleration related configs managed below
 if(CRYPTO_HW_ACCELERATOR)
+set(TFM_PROFILE                     "profile_medium"  CACHE STRING "" FORCE)
+set(PLATFORM_DEFAULT_CRYPTO_KEYS     OFF        CACHE BOOL      "Use platform crypto keys implementation")
 set(CRYPTO_HW_ACCELERATOR_TYPE      "nxp"       CACHE STRING    "The hardware accelerator platform")
 set(CONFIG_PSA_CRYPTO_DRIVER_SGI_PKC ON         CACHE BOOL      "Use psa-crypto-driver to use HW acceleration via driver wrappers")
 set(CONFIG_SGI_PKC                   ON         CACHE BOOL      "HW accelration ON")
-set(CONFIG_SGI_PKC_PLATFORM_MCXA     ON         CACHE BOOL      "HW accelration ON for MCXA Platform")
+set(CONFIG_SGI_PKC_PLATFORM_MCXA5    ON         CACHE BOOL      "HW accelration ON for MCXA Platform")
 set(CONFIG_BUILD_WITH_TFM            ON         CACHE BOOL      "Introduced configuration flag to be used in HW accel libs cmake")
+set(USE_SGI_HUK                      ON         CACHE BOOL       "Use HUK via sgi_pkc")
+set(CONFIG_TFM_FLOAT_ABI             hard)
 endif()
 
 ################################## LOG LEVEL #############################################################
