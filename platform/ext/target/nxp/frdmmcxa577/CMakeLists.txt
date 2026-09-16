@@ -163,6 +163,7 @@ target_link_libraries(platform_s
     PRIVATE
     # For attest HAL strnlen
         tfm_sprt
+        McuxSgiPkc
 )
 
 # GNU ld has some strange behaviour to do with weak functions, and does not deal
@@ -322,6 +323,11 @@ if (TFM_PARTITION_CRYPTO)
 
 endif()
 endif()
+#========================= Install platform specific interface files ===============================#
+install(FILES
+    ${NXP_HAL_FILE_PATH}/../../../../interface/include/crypto_keys/tfm_builtin_key_ids.h
+    DESTINATION "${INSTALL_PLATFORM_NS_DIR}/../interface/include"
+)
 
 #========================= Files for building NS side platform ================#
 
