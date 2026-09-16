@@ -167,7 +167,6 @@
        defined(KW43L43Z92_SERIES) || defined(KW43L43Z93_SERIES) || \
        defined(KW43L43Z96_SERIES) || defined(KW43L43Z97_SERIES) || \
        defined(MCXW70AC_SERIES) || defined(MCXW70AD_SERIES) || \
-       defined(MCXW70AA_SERIES) || \
        defined(MCXC151_SERIES) || \
        defined(MCXC161_SERIES) || defined(MCXC162_SERIES))
 
@@ -253,6 +252,46 @@
 #define FSL_FEATURE_TRNG_USER_CONFIG_DEFAULT_FREQUENCY_MINIMUM_VALUE 1000
 #define FSL_FEATURE_TRNG_FORCE_USER_CONFIG_DEFAULT_FREQUENCY_MAXIMUM 1
 #define FSL_FEATURE_TRNG_USER_CONFIG_DEFAULT_FREQUENCY_MAXIMUM_VALUE 80000
+
+#elif (defined(MCXC151_SERIES) || defined(MCXC161_SERIES) || defined(MCXC162_SERIES))
+
+#ifndef TRNG_ENT_COUNT
+#define TRNG_ENT_COUNT TRNG_ENTA_ENT_COUNT
+#endif
+
+/* MCXC16x specific settings for the TRNG */
+#define TRNG_USER_CONFIG_DEFAULT_LOCK             0
+#define TRNG_USER_CONFIG_DEFAULT_ENTROPY_DELAY    200
+#define TRNG_USER_CONFIG_DEFAULT_SAMPLE_SIZE      1024
+#define TRNG_USER_CONFIG_DEFAULT_SPARSE_BIT_LIMIT 0
+#define TRNG_USER_CONFIG_DEFAULT_RETRY_COUNT      2
+#define TRNG_USER_CONFIG_DEFAULT_RUN_MAX_LIMIT    32
+
+#define TRNG_USER_CONFIG_DEFAULT_MONOBIT_MAXIMUM     596
+#define TRNG_USER_CONFIG_DEFAULT_MONOBIT_MINIMUM     (TRNG_USER_CONFIG_DEFAULT_MONOBIT_MAXIMUM - 169)
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT1_MAXIMUM     187
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT1_MINIMUM     (TRNG_USER_CONFIG_DEFAULT_RUNBIT1_MAXIMUM - 112)
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT2_MAXIMUM     105
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT2_MINIMUM     (TRNG_USER_CONFIG_DEFAULT_RUNBIT2_MAXIMUM - 77)
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT3_MAXIMUM     97
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT3_MINIMUM     (TRNG_USER_CONFIG_DEFAULT_RUNBIT3_MAXIMUM - 64)
+/* The following ones are unused, MCXC16x TRNG does not support those. */
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT4_MAXIMUM     0
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT4_MINIMUM     0
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT5_MAXIMUM     0
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT5_MINIMUM     0
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT6PLUS_MAXIMUM 0
+#define TRNG_USER_CONFIG_DEFAULT_RUNBIT6PLUS_MINIMUM 0
+#define TRNG_USER_CONFIG_DEFAULT_POKER_MAXIMUM       0
+#define TRNG_USER_CONFIG_DEFAULT_POKER_MINIMUM       0
+
+#define TRNG_USER_CONFIG_DEFAULT_OSCILLATOR_MODE kTRNG_SingleOscillatorModeOsc1
+#define TRNG_USER_CONFIG_DEFAULT_OSC2_DIV        kTRNG_RingOscDiv0
+
+#define FSL_FEATURE_TRNG_FORCE_USER_CONFIG_DEFAULT_FREQUENCY_MINIMUM 1
+#define FSL_FEATURE_TRNG_USER_CONFIG_DEFAULT_FREQUENCY_MINIMUM_VALUE 2000
+#define FSL_FEATURE_TRNG_FORCE_USER_CONFIG_DEFAULT_FREQUENCY_MAXIMUM 1
+#define FSL_FEATURE_TRNG_USER_CONFIG_DEFAULT_FREQUENCY_MAXIMUM_VALUE 25000
 
 #elif (defined(MCXA175_SERIES) || defined(MCXA176_SERIES) || \
        defined(MCXA185_SERIES) || defined(MCXA186_SERIES) || \
@@ -1868,7 +1907,7 @@ static status_t trng_SetStatisticalCheckLimit(TRNG_Type *base,
 
     if ((NULL != limit) && ((int32_t)limit->maximum > limit->minimum))
     {
-        range = limit->maximum - limit->minimum; /* Registers use range instead of minimum value.*/
+        range = limit->maximum - (uint32_t)limit->minimum; /* Registers use range instead of minimum value.*/
 
         if (statistical_check == kTRNG_StatisticalCheckMonobit) /* Allowable maximum and minimum number of ones/zero
                                                                    detected during entropy generation. */
@@ -1915,7 +1954,7 @@ static status_t trng_SetStatisticalCheckLimit(TRNG_Type *base,
                                                                                entropy sample frquency count during
                                                                                entropy generation . */
         {
-            status = trng_SetFrequencyCountMaxLimit(base, limit->minimum, limit->maximum);
+            status = trng_SetFrequencyCountMaxLimit(base, (uint32_t)limit->minimum, limit->maximum);
         }
         else
         {
