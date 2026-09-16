@@ -17,27 +17,11 @@
 /*${function:start}*/
 void BOARD_InitHardware(void)
 {
-    /* attach FRO 12M to FLEXCOMM4 (debug console) */
-    CLOCK_SetClkDiv(kCLOCK_DivFlexcom4Clk, 1u);
-    CLOCK_AttachClk(BOARD_DEBUG_UART_CLK_ATTACH);	
-
-
-    // /* Step 1: Set PLL clock divider */
-    // CLOCK_AttachClk(kPLL0_to_PLLCLKDIV);               // Attach PLL0 to PLLCLKDIV
-    // CLOCK_SetClkDiv(kCLOCK_DivPllClk, 1U);              // Set PLL divider to 1
-    
-    // /* Step 2: Attach PLL divided clock to FlexCOMM4 */
-    // CLOCK_AttachClk(kPLL_DIV_to_FLEXCOMM4);            // Use PLL_DIV as source for FlexCOMM4
-    
-    // /* Step 3: Set FlexCOMM4 clock divider */
-    // CLOCK_SetClkDiv(kCLOCK_DivFlexcom4Clk, 1U);         // Set divider for FlexCOMM4
-
-
     BOARD_InitPins();
     BOARD_InitBootClocks();
-    
-    /* Removing Debug Console Init */
-    // BOARD_InitDebugConsole();
+    /* attach FRO 12M to FLEXCOMM4 (debug console) */
+    CLOCK_AttachClk(BOARD_DEBUG_UART_CLK_ATTACH);
+    CLOCK_SetClkDiv(kCLOCK_DivFlexcom4Clk, 1u);
 }
 
 void SystemInit(void)
