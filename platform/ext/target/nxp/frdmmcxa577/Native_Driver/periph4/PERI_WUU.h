@@ -1,20 +1,14 @@
 /*
 ** ###################################################################
-**     Processors:          MCXA286VAPR
-**                          MCXA286VASR
-**                          MCXA286VLL
+**     Processors:          MCXA286VLL
 **                          MCXA286VLQ
 **                          MCXA286VPN
-**                          MCXA287VAPR
-**                          MCXA287VASR
 **                          MCXA287VLL
 **                          MCXA287VLQ
 **                          MCXA287VPN
-**                          MCXA456VASR
 **                          MCXA456VLL
 **                          MCXA456VLQ
 **                          MCXA456VPN
-**                          MCXA457VASR
 **                          MCXA457VLL
 **                          MCXA457VLQ
 **                          MCXA457VPN
@@ -24,29 +18,25 @@
 **                          MCXA537VLL
 **                          MCXA537VLQ
 **                          MCXA537VPN
-**                          MCXA556BVPN
 **                          MCXA556VPN
-**                          MCXA557BVPN
-**                          MCXA557VPN
 **                          MCXA566VLL
 **                          MCXA566VLQ
 **                          MCXA566VPN
 **                          MCXA567VLL
 **                          MCXA567VLQ
 **                          MCXA567VPN
-**                          MCXA577VAPR
 **                          MCXA577VLL
 **                          MCXA577VLQ
 **                          MCXA577VPN
 **
 **     Version:             rev. 2.0, 2024-10-29
-**     Build:               b260904
+**     Build:               b251029
 **
 **     Abstract:
 **         CMSIS Peripheral Access Layer for WUU
 **
 **     Copyright 1997-2016 Freescale Semiconductor, Inc.
-**     Copyright 2016-2026 NXP
+**     Copyright 2016-2025 NXP
 **     SPDX-License-Identifier: BSD-3-Clause
 **
 **     http:                 www.nxp.com
@@ -74,27 +64,25 @@
 #if !defined(PERI_WUU_H_)
 #define PERI_WUU_H_                              /**< Symbol preventing repeated inclusion */
 
-#if (defined(CPU_MCXA286VAPR) || defined(CPU_MCXA286VASR) || defined(CPU_MCXA286VLL) || defined(CPU_MCXA286VLQ) || defined(CPU_MCXA286VPN))
+#if (defined(CPU_MCXA286VLL) || defined(CPU_MCXA286VLQ) || defined(CPU_MCXA286VPN))
 #include "MCXA286_COMMON.h"
-#elif (defined(CPU_MCXA287VAPR) || defined(CPU_MCXA287VASR) || defined(CPU_MCXA287VLL) || defined(CPU_MCXA287VLQ) || defined(CPU_MCXA287VPN))
+#elif (defined(CPU_MCXA287VLL) || defined(CPU_MCXA287VLQ) || defined(CPU_MCXA287VPN))
 #include "MCXA287_COMMON.h"
-#elif (defined(CPU_MCXA456VASR) || defined(CPU_MCXA456VLL) || defined(CPU_MCXA456VLQ) || defined(CPU_MCXA456VPN))
+#elif (defined(CPU_MCXA456VLL) || defined(CPU_MCXA456VLQ) || defined(CPU_MCXA456VPN))
 #include "MCXA456_COMMON.h"
-#elif (defined(CPU_MCXA457VASR) || defined(CPU_MCXA457VLL) || defined(CPU_MCXA457VLQ) || defined(CPU_MCXA457VPN))
+#elif (defined(CPU_MCXA457VLL) || defined(CPU_MCXA457VLQ) || defined(CPU_MCXA457VPN))
 #include "MCXA457_COMMON.h"
 #elif (defined(CPU_MCXA536VLL) || defined(CPU_MCXA536VLQ) || defined(CPU_MCXA536VPN))
 #include "MCXA536_COMMON.h"
 #elif (defined(CPU_MCXA537VLL) || defined(CPU_MCXA537VLQ) || defined(CPU_MCXA537VPN))
 #include "MCXA537_COMMON.h"
-#elif (defined(CPU_MCXA556BVPN) || defined(CPU_MCXA556VPN))
+#elif (defined(CPU_MCXA556VPN))
 #include "MCXA556_COMMON.h"
-#elif (defined(CPU_MCXA557BVPN) || defined(CPU_MCXA557VPN))
-#include "MCXA557_COMMON.h"
 #elif (defined(CPU_MCXA566VLL) || defined(CPU_MCXA566VLQ) || defined(CPU_MCXA566VPN))
 #include "MCXA566_COMMON.h"
 #elif (defined(CPU_MCXA567VLL) || defined(CPU_MCXA567VLQ) || defined(CPU_MCXA567VPN))
 #include "MCXA567_COMMON.h"
-#elif (defined(CPU_MCXA577VAPR) || defined(CPU_MCXA577VLL) || defined(CPU_MCXA577VLQ) || defined(CPU_MCXA577VPN))
+#elif (defined(CPU_MCXA577VLL) || defined(CPU_MCXA577VLQ) || defined(CPU_MCXA577VPN))
 #include "MCXA577_COMMON.h"
 #else
   #error "No valid CPU defined!"
@@ -222,7 +210,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE0_MASK                       (0x3U)
 #define WUU_PE1_WUPE0_SHIFT                      (0U)
-/*! WUPE0 - Wake-up Pin Enable for LLWU_P0
+/*! WUPE0 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -232,7 +220,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE1_MASK                       (0xCU)
 #define WUU_PE1_WUPE1_SHIFT                      (2U)
-/*! WUPE1 - Wake-up Pin Enable for LLWU_P1
+/*! WUPE1 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -242,7 +230,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE2_MASK                       (0x30U)
 #define WUU_PE1_WUPE2_SHIFT                      (4U)
-/*! WUPE2 - Wake-up Pin Enable for LLWU_P2
+/*! WUPE2 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -252,7 +240,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE3_MASK                       (0xC0U)
 #define WUU_PE1_WUPE3_SHIFT                      (6U)
-/*! WUPE3 - Wake-up Pin Enable for LLWU_P3
+/*! WUPE3 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -262,7 +250,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE4_MASK                       (0x300U)
 #define WUU_PE1_WUPE4_SHIFT                      (8U)
-/*! WUPE4 - Wake-up Pin Enable for LLWU_P4
+/*! WUPE4 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -272,7 +260,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE5_MASK                       (0xC00U)
 #define WUU_PE1_WUPE5_SHIFT                      (10U)
-/*! WUPE5 - Wake-up Pin Enable for LLWU_P5
+/*! WUPE5 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -282,7 +270,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE6_MASK                       (0x3000U)
 #define WUU_PE1_WUPE6_SHIFT                      (12U)
-/*! WUPE6 - Wake-up Pin Enable for LLWU_P6
+/*! WUPE6 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -292,7 +280,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE7_MASK                       (0xC000U)
 #define WUU_PE1_WUPE7_SHIFT                      (14U)
-/*! WUPE7 - Wake-up Pin Enable for LLWU_P7
+/*! WUPE7 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -302,7 +290,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE8_MASK                       (0x30000U)
 #define WUU_PE1_WUPE8_SHIFT                      (16U)
-/*! WUPE8 - Wake-up Pin Enable for LLWU_P8
+/*! WUPE8 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -312,7 +300,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE9_MASK                       (0xC0000U)
 #define WUU_PE1_WUPE9_SHIFT                      (18U)
-/*! WUPE9 - Wake-up Pin Enable for LLWU_P9
+/*! WUPE9 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -322,7 +310,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE10_MASK                      (0x300000U)
 #define WUU_PE1_WUPE10_SHIFT                     (20U)
-/*! WUPE10 - Wake-up Pin Enable for LLWU_P10
+/*! WUPE10 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -332,7 +320,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE11_MASK                      (0xC00000U)
 #define WUU_PE1_WUPE11_SHIFT                     (22U)
-/*! WUPE11 - Wake-up Pin Enable for LLWU_P11
+/*! WUPE11 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -342,7 +330,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE12_MASK                      (0x3000000U)
 #define WUU_PE1_WUPE12_SHIFT                     (24U)
-/*! WUPE12 - Wake-up Pin Enable for LLWU_P12
+/*! WUPE12 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -352,7 +340,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE13_MASK                      (0xC000000U)
 #define WUU_PE1_WUPE13_SHIFT                     (26U)
-/*! WUPE13 - Wake-up Pin Enable for LLWU_P13
+/*! WUPE13 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -362,7 +350,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE14_MASK                      (0x30000000U)
 #define WUU_PE1_WUPE14_SHIFT                     (28U)
-/*! WUPE14 - Wake-up Pin Enable for LLWU_P14
+/*! WUPE14 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -372,7 +360,7 @@ typedef struct {
 
 #define WUU_PE1_WUPE15_MASK                      (0xC0000000U)
 #define WUU_PE1_WUPE15_SHIFT                     (30U)
-/*! WUPE15 - Wake-up Pin Enable for LLWU_P15
+/*! WUPE15 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -386,7 +374,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE16_MASK                      (0x3U)
 #define WUU_PE2_WUPE16_SHIFT                     (0U)
-/*! WUPE16 - Wake-up Pin Enable for LLWU_P16
+/*! WUPE16 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -396,7 +384,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE17_MASK                      (0xCU)
 #define WUU_PE2_WUPE17_SHIFT                     (2U)
-/*! WUPE17 - Wake-up Pin Enable for LLWU_P17
+/*! WUPE17 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -406,7 +394,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE18_MASK                      (0x30U)
 #define WUU_PE2_WUPE18_SHIFT                     (4U)
-/*! WUPE18 - Wake-up Pin Enable for LLWU_P18
+/*! WUPE18 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -416,7 +404,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE19_MASK                      (0xC0U)
 #define WUU_PE2_WUPE19_SHIFT                     (6U)
-/*! WUPE19 - Wake-up Pin Enable for LLWU_P19
+/*! WUPE19 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -426,7 +414,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE20_MASK                      (0x300U)
 #define WUU_PE2_WUPE20_SHIFT                     (8U)
-/*! WUPE20 - Wake-up Pin Enable for LLWU_P20
+/*! WUPE20 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -436,7 +424,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE21_MASK                      (0xC00U)
 #define WUU_PE2_WUPE21_SHIFT                     (10U)
-/*! WUPE21 - Wake-up Pin Enable for LLWU_P21
+/*! WUPE21 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -446,7 +434,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE22_MASK                      (0x3000U)
 #define WUU_PE2_WUPE22_SHIFT                     (12U)
-/*! WUPE22 - Wake-up Pin Enable for LLWU_P22
+/*! WUPE22 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -456,7 +444,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE23_MASK                      (0xC000U)
 #define WUU_PE2_WUPE23_SHIFT                     (14U)
-/*! WUPE23 - Wake-up Pin Enable for LLWU_P23
+/*! WUPE23 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -466,7 +454,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE24_MASK                      (0x30000U)
 #define WUU_PE2_WUPE24_SHIFT                     (16U)
-/*! WUPE24 - Wake-up Pin Enable for LLWU_P24
+/*! WUPE24 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -476,7 +464,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE25_MASK                      (0xC0000U)
 #define WUU_PE2_WUPE25_SHIFT                     (18U)
-/*! WUPE25 - Wake-up Pin Enable for LLWU_P25
+/*! WUPE25 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -486,7 +474,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE26_MASK                      (0x300000U)
 #define WUU_PE2_WUPE26_SHIFT                     (20U)
-/*! WUPE26 - Wake-up Pin Enable for LLWU_P26
+/*! WUPE26 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -496,7 +484,7 @@ typedef struct {
 
 #define WUU_PE2_WUPE27_MASK                      (0xC00000U)
 #define WUU_PE2_WUPE27_SHIFT                     (22U)
-/*! WUPE27 - Wake-up Pin Enable for LLWU_P27
+/*! WUPE27 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -506,17 +494,27 @@ typedef struct {
 
 #define WUU_PE2_Reserved28_MASK                  (0x3000000U)
 #define WUU_PE2_Reserved28_SHIFT                 (24U)
-/*! Reserved28 - Reserved */
+/*! Reserved28 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PE2_Reserved28(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PE2_Reserved28_SHIFT)) & WUU_PE2_Reserved28_MASK)
 
 #define WUU_PE2_Reserved29_MASK                  (0xC000000U)
 #define WUU_PE2_Reserved29_SHIFT                 (26U)
-/*! Reserved29 - Reserved */
+/*! Reserved29 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PE2_Reserved29(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PE2_Reserved29_SHIFT)) & WUU_PE2_Reserved29_MASK)
 
 #define WUU_PE2_WUPE30_MASK                      (0x30000000U)
 #define WUU_PE2_WUPE30_SHIFT                     (28U)
-/*! WUPE30 - Wake-up Pin Enable for LLWU_P30
+/*! WUPE30 - Wake-up Pin Enable for LLWU_Pn
  *  0b00..Disable
  *  0b01..Enable (detect on rising edge or high level)
  *  0b10..Enable (detect on falling edge or low level)
@@ -526,7 +524,12 @@ typedef struct {
 
 #define WUU_PE2_Reserved31_MASK                  (0xC0000000U)
 #define WUU_PE2_Reserved31_SHIFT                 (30U)
-/*! Reserved31 - Reserved */
+/*! Reserved31 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PE2_Reserved31(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PE2_Reserved31_SHIFT)) & WUU_PE2_Reserved31_MASK)
 /*! @} */
 
@@ -663,7 +666,7 @@ typedef struct {
 
 #define WUU_PF_WUF0_MASK                         (0x1U)
 #define WUU_PF_WUF0_SHIFT                        (0U)
-/*! WUF0 - Wake-up Flag for LLWU_P0
+/*! WUF0 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -671,7 +674,7 @@ typedef struct {
 
 #define WUU_PF_WUF1_MASK                         (0x2U)
 #define WUU_PF_WUF1_SHIFT                        (1U)
-/*! WUF1 - Wake-up Flag for LLWU_P1
+/*! WUF1 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -679,7 +682,7 @@ typedef struct {
 
 #define WUU_PF_WUF2_MASK                         (0x4U)
 #define WUU_PF_WUF2_SHIFT                        (2U)
-/*! WUF2 - Wake-up Flag for LLWU_P2
+/*! WUF2 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -687,7 +690,7 @@ typedef struct {
 
 #define WUU_PF_WUF3_MASK                         (0x8U)
 #define WUU_PF_WUF3_SHIFT                        (3U)
-/*! WUF3 - Wake-up Flag for LLWU_P3
+/*! WUF3 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -695,7 +698,7 @@ typedef struct {
 
 #define WUU_PF_WUF4_MASK                         (0x10U)
 #define WUU_PF_WUF4_SHIFT                        (4U)
-/*! WUF4 - Wake-up Flag for LLWU_P4
+/*! WUF4 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -703,7 +706,7 @@ typedef struct {
 
 #define WUU_PF_WUF5_MASK                         (0x20U)
 #define WUU_PF_WUF5_SHIFT                        (5U)
-/*! WUF5 - Wake-up Flag for LLWU_P5
+/*! WUF5 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -711,7 +714,7 @@ typedef struct {
 
 #define WUU_PF_WUF6_MASK                         (0x40U)
 #define WUU_PF_WUF6_SHIFT                        (6U)
-/*! WUF6 - Wake-up Flag for LLWU_P6
+/*! WUF6 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -719,7 +722,7 @@ typedef struct {
 
 #define WUU_PF_WUF7_MASK                         (0x80U)
 #define WUU_PF_WUF7_SHIFT                        (7U)
-/*! WUF7 - Wake-up Flag for LLWU_P7
+/*! WUF7 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -727,7 +730,7 @@ typedef struct {
 
 #define WUU_PF_WUF8_MASK                         (0x100U)
 #define WUU_PF_WUF8_SHIFT                        (8U)
-/*! WUF8 - Wake-up Flag for LLWU_P8
+/*! WUF8 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -735,7 +738,7 @@ typedef struct {
 
 #define WUU_PF_WUF9_MASK                         (0x200U)
 #define WUU_PF_WUF9_SHIFT                        (9U)
-/*! WUF9 - Wake-up Flag for LLWU_P9
+/*! WUF9 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -743,7 +746,7 @@ typedef struct {
 
 #define WUU_PF_WUF10_MASK                        (0x400U)
 #define WUU_PF_WUF10_SHIFT                       (10U)
-/*! WUF10 - Wake-up Flag for LLWU_P10
+/*! WUF10 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -751,7 +754,7 @@ typedef struct {
 
 #define WUU_PF_WUF11_MASK                        (0x800U)
 #define WUU_PF_WUF11_SHIFT                       (11U)
-/*! WUF11 - Wake-up Flag for LLWU_P11
+/*! WUF11 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -759,7 +762,7 @@ typedef struct {
 
 #define WUU_PF_WUF12_MASK                        (0x1000U)
 #define WUU_PF_WUF12_SHIFT                       (12U)
-/*! WUF12 - Wake-up Flag for LLWU_P12
+/*! WUF12 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -767,7 +770,7 @@ typedef struct {
 
 #define WUU_PF_WUF13_MASK                        (0x2000U)
 #define WUU_PF_WUF13_SHIFT                       (13U)
-/*! WUF13 - Wake-up Flag for LLWU_P13
+/*! WUF13 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -775,7 +778,7 @@ typedef struct {
 
 #define WUU_PF_WUF14_MASK                        (0x4000U)
 #define WUU_PF_WUF14_SHIFT                       (14U)
-/*! WUF14 - Wake-up Flag for LLWU_P14
+/*! WUF14 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -783,7 +786,7 @@ typedef struct {
 
 #define WUU_PF_WUF15_MASK                        (0x8000U)
 #define WUU_PF_WUF15_SHIFT                       (15U)
-/*! WUF15 - Wake-up Flag for LLWU_P15
+/*! WUF15 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -791,7 +794,7 @@ typedef struct {
 
 #define WUU_PF_WUF16_MASK                        (0x10000U)
 #define WUU_PF_WUF16_SHIFT                       (16U)
-/*! WUF16 - Wake-up Flag for LLWU_P16
+/*! WUF16 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -799,7 +802,7 @@ typedef struct {
 
 #define WUU_PF_WUF17_MASK                        (0x20000U)
 #define WUU_PF_WUF17_SHIFT                       (17U)
-/*! WUF17 - Wake-up Flag for LLWU_P17
+/*! WUF17 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -807,7 +810,7 @@ typedef struct {
 
 #define WUU_PF_WUF18_MASK                        (0x40000U)
 #define WUU_PF_WUF18_SHIFT                       (18U)
-/*! WUF18 - Wake-up Flag for LLWU_P18
+/*! WUF18 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -815,7 +818,7 @@ typedef struct {
 
 #define WUU_PF_WUF19_MASK                        (0x80000U)
 #define WUU_PF_WUF19_SHIFT                       (19U)
-/*! WUF19 - Wake-up Flag for LLWU_P19
+/*! WUF19 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -823,7 +826,7 @@ typedef struct {
 
 #define WUU_PF_WUF20_MASK                        (0x100000U)
 #define WUU_PF_WUF20_SHIFT                       (20U)
-/*! WUF20 - Wake-up Flag for LLWU_P20
+/*! WUF20 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -831,7 +834,7 @@ typedef struct {
 
 #define WUU_PF_WUF21_MASK                        (0x200000U)
 #define WUU_PF_WUF21_SHIFT                       (21U)
-/*! WUF21 - Wake-up Flag for LLWU_P21
+/*! WUF21 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -839,7 +842,7 @@ typedef struct {
 
 #define WUU_PF_WUF22_MASK                        (0x400000U)
 #define WUU_PF_WUF22_SHIFT                       (22U)
-/*! WUF22 - Wake-up Flag for LLWU_P22
+/*! WUF22 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -847,7 +850,7 @@ typedef struct {
 
 #define WUU_PF_WUF23_MASK                        (0x800000U)
 #define WUU_PF_WUF23_SHIFT                       (23U)
-/*! WUF23 - Wake-up Flag for LLWU_P23
+/*! WUF23 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -855,7 +858,7 @@ typedef struct {
 
 #define WUU_PF_WUF24_MASK                        (0x1000000U)
 #define WUU_PF_WUF24_SHIFT                       (24U)
-/*! WUF24 - Wake-up Flag for LLWU_P24
+/*! WUF24 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -863,7 +866,7 @@ typedef struct {
 
 #define WUU_PF_WUF25_MASK                        (0x2000000U)
 #define WUU_PF_WUF25_SHIFT                       (25U)
-/*! WUF25 - Wake-up Flag for LLWU_P25
+/*! WUF25 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -871,7 +874,7 @@ typedef struct {
 
 #define WUU_PF_WUF26_MASK                        (0x4000000U)
 #define WUU_PF_WUF26_SHIFT                       (26U)
-/*! WUF26 - Wake-up Flag for LLWU_P26
+/*! WUF26 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -879,7 +882,7 @@ typedef struct {
 
 #define WUU_PF_WUF27_MASK                        (0x8000000U)
 #define WUU_PF_WUF27_SHIFT                       (27U)
-/*! WUF27 - Wake-up Flag for LLWU_P27
+/*! WUF27 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -887,17 +890,23 @@ typedef struct {
 
 #define WUU_PF_Reserved28_MASK                   (0x10000000U)
 #define WUU_PF_Reserved28_SHIFT                  (28U)
-/*! Reserved28 - Reserved */
+/*! Reserved28 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PF_Reserved28(x)                     (((uint32_t)(((uint32_t)(x)) << WUU_PF_Reserved28_SHIFT)) & WUU_PF_Reserved28_MASK)
 
 #define WUU_PF_Reserved29_MASK                   (0x20000000U)
 #define WUU_PF_Reserved29_SHIFT                  (29U)
-/*! Reserved29 - Reserved */
+/*! Reserved29 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PF_Reserved29(x)                     (((uint32_t)(((uint32_t)(x)) << WUU_PF_Reserved29_SHIFT)) & WUU_PF_Reserved29_MASK)
 
 #define WUU_PF_WUF30_MASK                        (0x40000000U)
 #define WUU_PF_WUF30_SHIFT                       (30U)
-/*! WUF30 - Wake-up Flag for LLWU_P30
+/*! WUF30 - Wake-up Flag for LLWU_Pn
  *  0b0..No
  *  0b1..Yes
  */
@@ -905,7 +914,10 @@ typedef struct {
 
 #define WUU_PF_Reserved31_MASK                   (0x80000000U)
 #define WUU_PF_Reserved31_SHIFT                  (31U)
-/*! Reserved31 - Reserved */
+/*! Reserved31 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PF_Reserved31(x)                     (((uint32_t)(((uint32_t)(x)) << WUU_PF_Reserved31_SHIFT)) & WUU_PF_Reserved31_MASK)
 /*! @} */
 
@@ -964,7 +976,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC0_MASK                     (0x3U)
 #define WUU_PDC1_WUPDC0_SHIFT                    (0U)
-/*! WUPDC0 - Wake-up Pin Configuration for LLWU_P0
+/*! WUPDC0 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -974,7 +986,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC1_MASK                     (0xCU)
 #define WUU_PDC1_WUPDC1_SHIFT                    (2U)
-/*! WUPDC1 - Wake-up Pin Configuration for LLWU_P1
+/*! WUPDC1 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -984,7 +996,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC2_MASK                     (0x30U)
 #define WUU_PDC1_WUPDC2_SHIFT                    (4U)
-/*! WUPDC2 - Wake-up Pin Configuration for LLWU_P2
+/*! WUPDC2 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -994,7 +1006,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC3_MASK                     (0xC0U)
 #define WUU_PDC1_WUPDC3_SHIFT                    (6U)
-/*! WUPDC3 - Wake-up Pin Configuration for LLWU_P3
+/*! WUPDC3 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1004,7 +1016,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC4_MASK                     (0x300U)
 #define WUU_PDC1_WUPDC4_SHIFT                    (8U)
-/*! WUPDC4 - Wake-up Pin Configuration for LLWU_P4
+/*! WUPDC4 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1014,7 +1026,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC5_MASK                     (0xC00U)
 #define WUU_PDC1_WUPDC5_SHIFT                    (10U)
-/*! WUPDC5 - Wake-up Pin Configuration for LLWU_P5
+/*! WUPDC5 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1024,7 +1036,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC6_MASK                     (0x3000U)
 #define WUU_PDC1_WUPDC6_SHIFT                    (12U)
-/*! WUPDC6 - Wake-up Pin Configuration for LLWU_P6
+/*! WUPDC6 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1034,7 +1046,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC7_MASK                     (0xC000U)
 #define WUU_PDC1_WUPDC7_SHIFT                    (14U)
-/*! WUPDC7 - Wake-up Pin Configuration for LLWU_P7
+/*! WUPDC7 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1044,7 +1056,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC8_MASK                     (0x30000U)
 #define WUU_PDC1_WUPDC8_SHIFT                    (16U)
-/*! WUPDC8 - Wake-up Pin Configuration for LLWU_P8
+/*! WUPDC8 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1054,7 +1066,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC9_MASK                     (0xC0000U)
 #define WUU_PDC1_WUPDC9_SHIFT                    (18U)
-/*! WUPDC9 - Wake-up Pin Configuration for LLWU_P9
+/*! WUPDC9 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1064,7 +1076,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC10_MASK                    (0x300000U)
 #define WUU_PDC1_WUPDC10_SHIFT                   (20U)
-/*! WUPDC10 - Wake-up Pin Configuration for LLWU_P10
+/*! WUPDC10 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1074,7 +1086,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC11_MASK                    (0xC00000U)
 #define WUU_PDC1_WUPDC11_SHIFT                   (22U)
-/*! WUPDC11 - Wake-up Pin Configuration for LLWU_P11
+/*! WUPDC11 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1084,7 +1096,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC12_MASK                    (0x3000000U)
 #define WUU_PDC1_WUPDC12_SHIFT                   (24U)
-/*! WUPDC12 - Wake-up Pin Configuration for LLWU_P12
+/*! WUPDC12 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1094,7 +1106,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC13_MASK                    (0xC000000U)
 #define WUU_PDC1_WUPDC13_SHIFT                   (26U)
-/*! WUPDC13 - Wake-up Pin Configuration for LLWU_P13
+/*! WUPDC13 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1104,7 +1116,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC14_MASK                    (0x30000000U)
 #define WUU_PDC1_WUPDC14_SHIFT                   (28U)
-/*! WUPDC14 - Wake-up Pin Configuration for LLWU_P14
+/*! WUPDC14 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1114,7 +1126,7 @@ typedef struct {
 
 #define WUU_PDC1_WUPDC15_MASK                    (0xC0000000U)
 #define WUU_PDC1_WUPDC15_SHIFT                   (30U)
-/*! WUPDC15 - Wake-up Pin Configuration for LLWU_P15
+/*! WUPDC15 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1128,7 +1140,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC16_MASK                    (0x3U)
 #define WUU_PDC2_WUPDC16_SHIFT                   (0U)
-/*! WUPDC16 - Wake-up Pin Configuration for LLWU_P16
+/*! WUPDC16 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1138,7 +1150,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC17_MASK                    (0xCU)
 #define WUU_PDC2_WUPDC17_SHIFT                   (2U)
-/*! WUPDC17 - Wake-up Pin Configuration for LLWU_P17
+/*! WUPDC17 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1148,7 +1160,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC18_MASK                    (0x30U)
 #define WUU_PDC2_WUPDC18_SHIFT                   (4U)
-/*! WUPDC18 - Wake-up Pin Configuration for LLWU_P18
+/*! WUPDC18 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1158,7 +1170,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC19_MASK                    (0xC0U)
 #define WUU_PDC2_WUPDC19_SHIFT                   (6U)
-/*! WUPDC19 - Wake-up Pin Configuration for LLWU_P19
+/*! WUPDC19 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1168,7 +1180,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC20_MASK                    (0x300U)
 #define WUU_PDC2_WUPDC20_SHIFT                   (8U)
-/*! WUPDC20 - Wake-up Pin Configuration for LLWU_P20
+/*! WUPDC20 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1178,7 +1190,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC21_MASK                    (0xC00U)
 #define WUU_PDC2_WUPDC21_SHIFT                   (10U)
-/*! WUPDC21 - Wake-up Pin Configuration for LLWU_P21
+/*! WUPDC21 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1188,7 +1200,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC22_MASK                    (0x3000U)
 #define WUU_PDC2_WUPDC22_SHIFT                   (12U)
-/*! WUPDC22 - Wake-up Pin Configuration for LLWU_P22
+/*! WUPDC22 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1198,7 +1210,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC23_MASK                    (0xC000U)
 #define WUU_PDC2_WUPDC23_SHIFT                   (14U)
-/*! WUPDC23 - Wake-up Pin Configuration for LLWU_P23
+/*! WUPDC23 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1208,7 +1220,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC24_MASK                    (0x30000U)
 #define WUU_PDC2_WUPDC24_SHIFT                   (16U)
-/*! WUPDC24 - Wake-up Pin Configuration for LLWU_P24
+/*! WUPDC24 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1218,7 +1230,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC25_MASK                    (0xC0000U)
 #define WUU_PDC2_WUPDC25_SHIFT                   (18U)
-/*! WUPDC25 - Wake-up Pin Configuration for LLWU_P25
+/*! WUPDC25 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1228,7 +1240,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC26_MASK                    (0x300000U)
 #define WUU_PDC2_WUPDC26_SHIFT                   (20U)
-/*! WUPDC26 - Wake-up Pin Configuration for LLWU_P26
+/*! WUPDC26 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1238,7 +1250,7 @@ typedef struct {
 
 #define WUU_PDC2_WUPDC27_MASK                    (0xC00000U)
 #define WUU_PDC2_WUPDC27_SHIFT                   (22U)
-/*! WUPDC27 - Wake-up Pin Configuration for LLWU_P27
+/*! WUPDC27 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1248,17 +1260,27 @@ typedef struct {
 
 #define WUU_PDC2_Reserved28_MASK                 (0x3000000U)
 #define WUU_PDC2_Reserved28_SHIFT                (24U)
-/*! Reserved28 - Reserved */
+/*! Reserved28 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PDC2_Reserved28(x)                   (((uint32_t)(((uint32_t)(x)) << WUU_PDC2_Reserved28_SHIFT)) & WUU_PDC2_Reserved28_MASK)
 
 #define WUU_PDC2_Reserved29_MASK                 (0xC000000U)
 #define WUU_PDC2_Reserved29_SHIFT                (26U)
-/*! Reserved29 - Reserved */
+/*! Reserved29 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PDC2_Reserved29(x)                   (((uint32_t)(((uint32_t)(x)) << WUU_PDC2_Reserved29_SHIFT)) & WUU_PDC2_Reserved29_MASK)
 
 #define WUU_PDC2_WUPDC30_MASK                    (0x30000000U)
 #define WUU_PDC2_WUPDC30_SHIFT                   (28U)
-/*! WUPDC30 - Wake-up Pin Configuration for LLWU_P30
+/*! WUPDC30 - Wake-up Pin Configuration for LLWU_Pn
  *  0b00..Interrupt
  *  0b01..DMA request
  *  0b10..Trigger event
@@ -1268,7 +1290,12 @@ typedef struct {
 
 #define WUU_PDC2_Reserved31_MASK                 (0xC0000000U)
 #define WUU_PDC2_Reserved31_SHIFT                (30U)
-/*! Reserved31 - Reserved */
+/*! Reserved31 - Reserved
+ *  0b00..Not supported
+ *  0b01..Not supported
+ *  0b10..Not supported
+ *  0b11..Not supported
+ */
 #define WUU_PDC2_Reserved31(x)                   (((uint32_t)(((uint32_t)(x)) << WUU_PDC2_Reserved31_SHIFT)) & WUU_PDC2_Reserved31_MASK)
 /*! @} */
 
@@ -1301,7 +1328,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC0_MASK                      (0x1U)
 #define WUU_PMC_WUPMC0_SHIFT                     (0U)
-/*! WUPMC0 - Wake-up Pin Mode Configuration for LLWU_P0
+/*! WUPMC0 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1310,7 +1337,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC1_MASK                      (0x2U)
 #define WUU_PMC_WUPMC1_SHIFT                     (1U)
-/*! WUPMC1 - Wake-up Pin Mode Configuration for LLWU_P1
+/*! WUPMC1 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1319,7 +1346,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC2_MASK                      (0x4U)
 #define WUU_PMC_WUPMC2_SHIFT                     (2U)
-/*! WUPMC2 - Wake-up Pin Mode Configuration for LLWU_P2
+/*! WUPMC2 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1328,7 +1355,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC3_MASK                      (0x8U)
 #define WUU_PMC_WUPMC3_SHIFT                     (3U)
-/*! WUPMC3 - Wake-up Pin Mode Configuration for LLWU_P3
+/*! WUPMC3 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1337,7 +1364,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC4_MASK                      (0x10U)
 #define WUU_PMC_WUPMC4_SHIFT                     (4U)
-/*! WUPMC4 - Wake-up Pin Mode Configuration for LLWU_P4
+/*! WUPMC4 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1346,7 +1373,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC5_MASK                      (0x20U)
 #define WUU_PMC_WUPMC5_SHIFT                     (5U)
-/*! WUPMC5 - Wake-up Pin Mode Configuration for LLWU_P5
+/*! WUPMC5 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1355,7 +1382,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC6_MASK                      (0x40U)
 #define WUU_PMC_WUPMC6_SHIFT                     (6U)
-/*! WUPMC6 - Wake-up Pin Mode Configuration for LLWU_P6
+/*! WUPMC6 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1364,7 +1391,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC7_MASK                      (0x80U)
 #define WUU_PMC_WUPMC7_SHIFT                     (7U)
-/*! WUPMC7 - Wake-up Pin Mode Configuration for LLWU_P7
+/*! WUPMC7 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1373,7 +1400,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC8_MASK                      (0x100U)
 #define WUU_PMC_WUPMC8_SHIFT                     (8U)
-/*! WUPMC8 - Wake-up Pin Mode Configuration for LLWU_P8
+/*! WUPMC8 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1382,7 +1409,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC9_MASK                      (0x200U)
 #define WUU_PMC_WUPMC9_SHIFT                     (9U)
-/*! WUPMC9 - Wake-up Pin Mode Configuration for LLWU_P9
+/*! WUPMC9 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1391,7 +1418,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC10_MASK                     (0x400U)
 #define WUU_PMC_WUPMC10_SHIFT                    (10U)
-/*! WUPMC10 - Wake-up Pin Mode Configuration for LLWU_P10
+/*! WUPMC10 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1400,7 +1427,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC11_MASK                     (0x800U)
 #define WUU_PMC_WUPMC11_SHIFT                    (11U)
-/*! WUPMC11 - Wake-up Pin Mode Configuration for LLWU_P11
+/*! WUPMC11 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1409,7 +1436,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC12_MASK                     (0x1000U)
 #define WUU_PMC_WUPMC12_SHIFT                    (12U)
-/*! WUPMC12 - Wake-up Pin Mode Configuration for LLWU_P12
+/*! WUPMC12 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1418,7 +1445,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC13_MASK                     (0x2000U)
 #define WUU_PMC_WUPMC13_SHIFT                    (13U)
-/*! WUPMC13 - Wake-up Pin Mode Configuration for LLWU_P13
+/*! WUPMC13 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1427,7 +1454,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC14_MASK                     (0x4000U)
 #define WUU_PMC_WUPMC14_SHIFT                    (14U)
-/*! WUPMC14 - Wake-up Pin Mode Configuration for LLWU_P14
+/*! WUPMC14 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1436,7 +1463,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC15_MASK                     (0x8000U)
 #define WUU_PMC_WUPMC15_SHIFT                    (15U)
-/*! WUPMC15 - Wake-up Pin Mode Configuration for LLWU_P15
+/*! WUPMC15 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1445,7 +1472,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC16_MASK                     (0x10000U)
 #define WUU_PMC_WUPMC16_SHIFT                    (16U)
-/*! WUPMC16 - Wake-up Pin Mode Configuration for LLWU_P16
+/*! WUPMC16 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1454,7 +1481,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC17_MASK                     (0x20000U)
 #define WUU_PMC_WUPMC17_SHIFT                    (17U)
-/*! WUPMC17 - Wake-up Pin Mode Configuration for LLWU_P17
+/*! WUPMC17 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1463,7 +1490,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC18_MASK                     (0x40000U)
 #define WUU_PMC_WUPMC18_SHIFT                    (18U)
-/*! WUPMC18 - Wake-up Pin Mode Configuration for LLWU_P18
+/*! WUPMC18 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1472,7 +1499,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC19_MASK                     (0x80000U)
 #define WUU_PMC_WUPMC19_SHIFT                    (19U)
-/*! WUPMC19 - Wake-up Pin Mode Configuration for LLWU_P19
+/*! WUPMC19 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1481,7 +1508,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC20_MASK                     (0x100000U)
 #define WUU_PMC_WUPMC20_SHIFT                    (20U)
-/*! WUPMC20 - Wake-up Pin Mode Configuration for LLWU_P20
+/*! WUPMC20 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1490,7 +1517,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC21_MASK                     (0x200000U)
 #define WUU_PMC_WUPMC21_SHIFT                    (21U)
-/*! WUPMC21 - Wake-up Pin Mode Configuration for LLWU_P21
+/*! WUPMC21 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1499,7 +1526,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC22_MASK                     (0x400000U)
 #define WUU_PMC_WUPMC22_SHIFT                    (22U)
-/*! WUPMC22 - Wake-up Pin Mode Configuration for LLWU_P22
+/*! WUPMC22 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1508,7 +1535,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC23_MASK                     (0x800000U)
 #define WUU_PMC_WUPMC23_SHIFT                    (23U)
-/*! WUPMC23 - Wake-up Pin Mode Configuration for LLWU_P23
+/*! WUPMC23 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1517,7 +1544,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC24_MASK                     (0x1000000U)
 #define WUU_PMC_WUPMC24_SHIFT                    (24U)
-/*! WUPMC24 - Wake-up Pin Mode Configuration for LLWU_P24
+/*! WUPMC24 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1526,7 +1553,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC25_MASK                     (0x2000000U)
 #define WUU_PMC_WUPMC25_SHIFT                    (25U)
-/*! WUPMC25 - Wake-up Pin Mode Configuration for LLWU_P25
+/*! WUPMC25 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1535,7 +1562,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC26_MASK                     (0x4000000U)
 #define WUU_PMC_WUPMC26_SHIFT                    (26U)
-/*! WUPMC26 - Wake-up Pin Mode Configuration for LLWU_P26
+/*! WUPMC26 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1544,7 +1571,7 @@ typedef struct {
 
 #define WUU_PMC_WUPMC27_MASK                     (0x8000000U)
 #define WUU_PMC_WUPMC27_SHIFT                    (27U)
-/*! WUPMC27 - Wake-up Pin Mode Configuration for LLWU_P27
+/*! WUPMC27 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1553,17 +1580,23 @@ typedef struct {
 
 #define WUU_PMC_Reserved28_MASK                  (0x10000000U)
 #define WUU_PMC_Reserved28_SHIFT                 (28U)
-/*! Reserved28 - Reserved */
+/*! Reserved28 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PMC_Reserved28(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PMC_Reserved28_SHIFT)) & WUU_PMC_Reserved28_MASK)
 
 #define WUU_PMC_Reserved29_MASK                  (0x20000000U)
 #define WUU_PMC_Reserved29_SHIFT                 (29U)
-/*! Reserved29 - Reserved */
+/*! Reserved29 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PMC_Reserved29(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PMC_Reserved29_SHIFT)) & WUU_PMC_Reserved29_MASK)
 
 #define WUU_PMC_WUPMC30_MASK                     (0x40000000U)
 #define WUU_PMC_WUPMC30_SHIFT                    (30U)
-/*! WUPMC30 - Wake-up Pin Mode Configuration for LLWU_P30
+/*! WUPMC30 - Wake-up Pin Mode Configuration for LLWU_Pn
  *  0b0..Active only during a low-leakage mode. You can modify the corresponding fields within Pin Enable (PEn) or
  *       Pin DMA/Trigger Configuration (PDCn).
  *  0b1..Active during all power modes. Do not modify the corresponding fields within Pin Enable (PEn) or Pin DMA/Trigger Configuration (PDCn).
@@ -1572,7 +1605,10 @@ typedef struct {
 
 #define WUU_PMC_Reserved31_MASK                  (0x80000000U)
 #define WUU_PMC_Reserved31_SHIFT                 (31U)
-/*! Reserved31 - Reserved */
+/*! Reserved31 - Reserved
+ *  0b0..Not supported
+ *  0b1..Not supported
+ */
 #define WUU_PMC_Reserved31(x)                    (((uint32_t)(((uint32_t)(x)) << WUU_PMC_Reserved31_SHIFT)) & WUU_PMC_Reserved31_MASK)
 /*! @} */
 

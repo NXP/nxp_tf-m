@@ -1,7 +1,6 @@
 /*
 ** ###################################################################
-**     Processors:          MCXA577VAPR
-**                          MCXA577VLL
+**     Processors:          MCXA577VLL
 **                          MCXA577VLQ
 **                          MCXA577VPN
 **
@@ -13,7 +12,7 @@
 **
 **     Reference manual:    MCXAP144M180FS6_RM_Rev.1_DraftC
 **     Version:             rev. 2.0, 2024-10-29
-**     Build:               b260904
+**     Build:               b260119
 **
 **     Abstract:
 **         Provides a system configuration function and a global variable that
@@ -100,7 +99,8 @@ void SystemCoreClockUpdate (void);
  *
  * This weak function allows to call specific initialization code during the
  * SystemInit() execution.This can be used when an application specific code needs
- * to be called as close to the reset entry as possible.
+ * to be called as close to the reset entry as possible (for example the Multicore
+ * Manager MCMGR_EarlyInit() function call).
  * NOTE: No global r/w variables can be used in this hook function because the
  * initialization of these variables happens after this function.
  */
