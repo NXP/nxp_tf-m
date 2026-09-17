@@ -1,6 +1,5 @@
 ;/*
-; * Copyright (c) 2022-2024 Arm Limited. All rights reserved.
-; * Copyright 2025 NXP
+; * Copyright (c) 2022 Arm Limited. All rights reserved.
 ; *
 ; * Licensed under the Apache License, Version 2.0 (the "License");
 ; * you may not use this file except in compliance with the License.
@@ -23,11 +22,6 @@
 
 #include "region_defs.h"
 
-/* Include file with definitions for section alignments.
- * Note: it should be included after region_defs.h to let platform define
- * default values if needed. */
-#include "tfm_s_linker_alignments.h"
-
 MEMORY
 {
 /* NXP: Block is added to place flash Config at specified start address of the executable */
@@ -39,16 +33,11 @@ MEMORY
     RAM   (rwx) : ORIGIN = BL2_DATA_START, LENGTH = BL2_DATA_SIZE
 }
 
-/* For Cortex-M0+ VTOR: 256-byte vector table is at the offset 0x00 of the image.
- * To keep that table in one block, the image base must be a multiple of 0x100.
- * For reference: https://developer.arm.com/documentation/ddi0419/latest/
- */
-#if defined(__ARM_ARCH_6M__)
-CHECK_ALIGNMENT_256(BL2_CODE_START)
-#endif
-
 __heap_size__  = BL2_HEAP_SIZE;
 __msp_stack_size__ = BL2_MSP_STACK_SIZE;
+
+/* Library configurations */
+GROUP(libgcc.a libc.a libm.a libnosys.a)
 
 ENTRY(Reset_Handler)
 
@@ -65,7 +54,7 @@ SECTIONS
     } > m_flash_config
 #endif
 // --------- NXP end -------------- 
-    .text (READONLY) :
+    .text :
     {
         KEEP(*(.vectors))
         __Vectors_End = .;
@@ -74,46 +63,24 @@ SECTIONS
 
         *(.text*)
 
-        . = ALIGN(4);
-        /* preinit data */
-        PROVIDE_HIDDEN (__preinit_array_start = .);
-        PROVIDE(__bothinit_array_start = __preinit_array_start);
-        KEEP(*(.preinit_array))
-        PROVIDE_HIDDEN (__preinit_array_end = .);
-
-        . = ALIGN(4);
-        /* init data */
-        PROVIDE_HIDDEN (__init_array_start = .);
-        KEEP(*(SORT(.init_array.*)))
-        KEEP(*(.init_array))
-        PROVIDE_HIDDEN (__init_array_end = .);
-        PROVIDE(__bothinit_array_end = __init_array_end);
-
-        . = ALIGN(4);
-        /* finit data */
-        PROVIDE_HIDDEN (__fini_array_start = .);
-        KEEP(*(SORT(.fini_array.*)))
-        KEEP(*(.fini_array))
-        PROVIDE_HIDDEN (__fini_array_end = .);
-
         /* .copy.table */
         . = ALIGN(4);
         __copy_table_start__ = .;
 #ifdef CODE_SHARING
         LONG (LOADADDR(.tfm_shared_symbols))
         LONG (ADDR(.tfm_shared_symbols))
-        LONG (SIZEOF(.tfm_shared_symbols) / 4)    /* Aligment checked after the section */
+        LONG (SIZEOF(.tfm_shared_symbols) / 4)
 #endif
         LONG (LOADADDR(.data))
         LONG (ADDR(.data))
-        LONG (SIZEOF(.data) / 4)    /* Aligment checked after the section */
+        LONG (SIZEOF(.data) / 4)
         __copy_table_end__ = .;
 
         /* .zero.table */
         . = ALIGN(4);
         __zero_table_start__ = .;
         LONG (ADDR(.bss))
-        LONG (SIZEOF(.bss) / 4)    /* Aligment checked after the section */
+        LONG (SIZEOF(.bss) / 4)
         __zero_table_end__ = .;
 
         KEEP(*(.init))
@@ -137,12 +104,6 @@ SECTIONS
 
         KEEP(*(.eh_frame*))
     } > FLASH
-
-#ifdef CODE_SHARING
-    CHECK_ALIGNMENT_4(SIZEOF(.tfm_shared_symbols))
-#endif
-    CHECK_ALIGNMENT_4(SIZEOF(.data))
-    CHECK_ALIGNMENT_4(SIZEOF(.bss))
 
     .ARM.extab :
     {
@@ -185,14 +146,33 @@ SECTIONS
         *(vtable)
         *(.data*)
 
+        . = ALIGN(4);
+        /* preinit data */
+        PROVIDE_HIDDEN (__preinit_array_start = .);
+        KEEP(*(.preinit_array))
+        PROVIDE_HIDDEN (__preinit_array_end = .);
+
+        . = ALIGN(4);
+        /* init data */
+        PROVIDE_HIDDEN (__init_array_start = .);
+        KEEP(*(SORT(.init_array.*)))
+        KEEP(*(.init_array))
+        PROVIDE_HIDDEN (__init_array_end = .);
+
+
+        . = ALIGN(4);
+        /* finit data */
+        PROVIDE_HIDDEN (__fini_array_start = .);
+        KEEP(*(SORT(.fini_array.*)))
+        KEEP(*(.fini_array))
+        PROVIDE_HIDDEN (__fini_array_end = .);
+
         KEEP(*(.jcr*))
         . = ALIGN(4);
 
     } > RAM AT > FLASH
     Image$$ER_DATA$$Base = ADDR(.data);
-    __data_start = ADDR(.data);
-    __data_source = LOADADDR(.data);
-    __data_size = SIZEOF(.data);
+
     .bss : ALIGN(4)
     {
         . = ALIGN(4);
@@ -204,9 +184,6 @@ SECTIONS
     } > RAM
 
 #if defined (__ARM_FEATURE_CMSE) && (__ARM_FEATURE_CMSE == 3U)
-    __bss_start = ADDR(.bss);
-    __bss_end = ADDR(.bss) + SIZEOF(.bss);
-    __bss_size = SIZEOF(.bss);
     .msp_stack (NOLOAD) : ALIGN(32)
     {
         . += __msp_stack_size__ - 0x8;
@@ -221,9 +198,6 @@ SECTIONS
     __StackSeal = ADDR(.msp_stack_seal_res);
 
 #else
-    __bss_start = ADDR(.bss);
-    __bss_end = ADDR(.bss) + SIZEOF(.bss);
-    __bss_size = SIZEOF(.bss);
     .msp_stack (NOLOAD) : ALIGN(32)
     {
         . += __msp_stack_size__;
@@ -239,13 +213,9 @@ SECTIONS
         __end__ = .;
         PROVIDE(end = .);
         __HeapBase = .;
-        PROVIDE(__heap_start = __HeapBase);
         . += __heap_size__;
         __HeapLimit = .;
-        PROVIDE(__heap_end = __HeapLimit);
         __heap_limit = .; /* Add for _sbrk */
-        __tls_base = .;
-        __arm32_tls_tcb_offset = .;
     } > RAM
     Image$$ARM_LIB_HEAP$$ZI$$Limit = ADDR(.heap) + SIZEOF(.heap);
 

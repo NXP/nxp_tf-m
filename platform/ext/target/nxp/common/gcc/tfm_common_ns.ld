@@ -1,5 +1,5 @@
 ;/*
-; * Copyright (c) 2021-2024 Arm Limited. All rights reserved.
+; * Copyright (c) 2021-2022 Arm Limited. All rights reserved.
 ; *
 ; * Licensed under the Apache License, Version 2.0 (the "License");
 ; * you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 ; */
 
 /* Linker script to configure memory regions. */
-/* This file will be run through the pre-processor. */
+/* This file will be run trough the pre-processor. */
 
 #include "region_defs.h"
 
@@ -31,11 +31,14 @@ MEMORY
 __heap_size__  = NS_HEAP_SIZE;
 __stack_size__ = NS_STACK_SIZE;
 
+/* Library configurations */
+GROUP(libgcc.a libc.a libm.a libnosys.a)
+
 ENTRY(Reset_Handler)
 
 SECTIONS
 {
-    .text (READONLY) :
+    .text :
     {
         KEEP(*(.vectors))
         __Vectors_End = .;
@@ -43,28 +46,6 @@ SECTIONS
         __end__ = .;
 
         *(.text*)
-
-        . = ALIGN(4);
-        /* preinit data */
-        PROVIDE_HIDDEN (__preinit_array_start = .);
-        PROVIDE(__bothinit_array_start = __preinit_array_start);
-        KEEP(*(.preinit_array))
-        PROVIDE_HIDDEN (__preinit_array_end = .);
-
-        . = ALIGN(4);
-        /* init data */
-        PROVIDE_HIDDEN (__init_array_start = .);
-        KEEP(*(SORT(.init_array.*)))
-        KEEP(*(.init_array))
-        PROVIDE_HIDDEN (__init_array_end = .);
-        PROVIDE(__bothinit_array_end = __init_array_end);
-
-        . = ALIGN(4);
-        /* finit data */
-        PROVIDE_HIDDEN (__fini_array_start = .);
-        KEEP(*(SORT(.fini_array.*)))
-        KEEP(*(.fini_array))
-        PROVIDE_HIDDEN (__fini_array_end = .);
 
         /* .copy.table */
         . = ALIGN(4);
@@ -128,15 +109,33 @@ SECTIONS
         *(vtable)
         *(.data*)
 
+        . = ALIGN(4);
+        /* preinit data */
+        PROVIDE_HIDDEN (__preinit_array_start = .);
+        KEEP(*(.preinit_array))
+        PROVIDE_HIDDEN (__preinit_array_end = .);
+
+        . = ALIGN(4);
+        /* init data */
+        PROVIDE_HIDDEN (__init_array_start = .);
+        KEEP(*(SORT(.init_array.*)))
+        KEEP(*(.init_array))
+        PROVIDE_HIDDEN (__init_array_end = .);
+
+
+        . = ALIGN(4);
+        /* finit data */
+        PROVIDE_HIDDEN (__fini_array_start = .);
+        KEEP(*(SORT(.fini_array.*)))
+        KEEP(*(.fini_array))
+        PROVIDE_HIDDEN (__fini_array_end = .);
+
         KEEP(*(.jcr*))
         . = ALIGN(4);
         /* All data end */
         __data_end__ = .;
 
     } > RAM
-    __data_start = ADDR(.data);
-    __data_source = LOADADDR(.data);
-    __data_size = SIZEOF(.data);
 
     .bss :
     {
@@ -145,12 +144,8 @@ SECTIONS
         *(.bss*)
         *(COMMON)
         . = ALIGN(4);
-        __tls_base = . ;                /* to satisfy crt0 */
-        __arm32_tls_tcb_offset = . ;   /* to satisfy crt0 */
         __bss_end__ = .;
     } > RAM
-    __bss_start = ADDR(.bss);
-    __bss_size = SIZEOF(.bss);
 
     bss_size = __bss_end__ - __bss_start__;
 
@@ -167,10 +162,8 @@ SECTIONS
         __end__ = .;
         PROVIDE(end = .);
         __HeapBase = .;
-        PROVIDE(__heap_start = __HeapBase);
         . += __heap_size__;
         __HeapLimit = .;
-        PROVIDE(__heap_end = __HeapLimit);
         __heap_limit = .; /* Add for _sbrk */
     } > RAM
 
