@@ -93,11 +93,3 @@ target_include_directories(platform_region_defs
     INTERFACE
         partition
 )
-
-# Include interface headers exported by TF-M
-target_include_directories(tfm_api_ns
-    PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${INTERFACE_INC_DIR}
-        Native_Driver/drivers
-)

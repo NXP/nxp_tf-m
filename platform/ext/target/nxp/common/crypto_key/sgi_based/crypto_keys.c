@@ -182,13 +182,13 @@ static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
 
     (void)ctx;
 
-#if defined(PSA_CRYPTO_DRIVER_SGI) && USE_SGI_HUK
-    err = tfm_plat_get_huk_via_sgi(buf, buf_len, key_len);
-    if (err != TFM_PLAT_ERR_SUCCESS)
-    {
-        return err;
-    }
-#else
+//#if defined(PSA_CRYPTO_DRIVER_SGI) && USE_SGI_HUK
+//    err = tfm_plat_get_huk_via_sgi(buf, buf_len, key_len);
+//    if (err != TFM_PLAT_ERR_SUCCESS)
+//    {
+//        return err;
+//    }
+//#else
     err = tfm_plat_otp_read(PLAT_OTP_ID_HUK, buf_len, buf);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -198,7 +198,7 @@ static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
-#endif
+//#endif
 
     *key_bits = *key_len * 8;
     *algorithm = PSA_ALG_HKDF(PSA_ALG_SHA_256);
