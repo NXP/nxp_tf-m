@@ -175,17 +175,17 @@ and assign bit more to non secure region. 1/6th size is reserved for secure inst
 #define FLASH_REGION1_SUBREGION_NUMBER  (8)  
 #define FLASH_REGION1_SUBREGION_SIZE    (1024 * 512)            /* 512 kB */
 #define FLASH_REGION1_SIZE              (FLASH_REGION1_SUBREGION_NUMBER * FLASH_REGION1_SUBREGION_SIZE)     /* 4 MB */
-/* Region 2: 8 MB (8 * 1 MB) */
-#define FLASH_REGION2_SUBREGION_NUMBER  (8)  
-#define FLASH_REGION2_SUBREGION_SIZE    (1024 * 1024 * 1)       /* 1 MB */
+/* Region 2: 8 MB (4 * 2 MB) */
+#define FLASH_REGION2_SUBREGION_NUMBER  (4)  
+#define FLASH_REGION2_SUBREGION_SIZE    (1024 * 1024 * 2)       /* 2 MB */
 #define FLASH_REGION2_SIZE              (FLASH_REGION2_SUBREGION_NUMBER * FLASH_REGION2_SUBREGION_SIZE)     /* 8 MB */
-/* Region 3: 16 MB (8 * 2 MB) */
-#define FLASH_REGION3_SUBREGION_NUMBER  (8)  
-#define FLASH_REGION3_SUBREGION_SIZE    (1024 * 1024 * 2)       /* 2 MB */
+/* Region 3: 16 MB (4 * 4 MB) */
+#define FLASH_REGION3_SUBREGION_NUMBER  (4)  
+#define FLASH_REGION3_SUBREGION_SIZE    (1024 * 1024 * 4)       /* 4 MB */
 #define FLASH_REGION3_SIZE              (FLASH_REGION3_SUBREGION_NUMBER * FLASH_REGION3_SUBREGION_SIZE)     /* 16 MB */
-/* Region 4: 32 MB (4 * 4 MB) */
-#define FLASH_REGION4_SUBREGION_NUMBER  (8)  
-#define FLASH_REGION4_SUBREGION_SIZE    (1024 * 1024 * 4)      /* 4 MB */
+/* Region 4: 32 MB (4 * 8 MB) */
+#define FLASH_REGION4_SUBREGION_NUMBER  (4)  
+#define FLASH_REGION4_SUBREGION_SIZE    (1024 * 1024 * 8)      /* 8 MB */
 #define FLASH_REGION4_SIZE              (FLASH_REGION4_SUBREGION_NUMBER * FLASH_REGION4_SUBREGION_SIZE)     /* 32 MB */
 
 
