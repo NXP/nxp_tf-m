@@ -379,46 +379,7 @@ if(TFM_CREATE_SIGNING_LAYOUT_OBJECTS)
             platform_bl2
     )
 
-    #add_dependencies(bl2
-    #    signing_layout_s signing_layout_ns
-    #)
-
-    # Export the generated signing layout object files to stable names.
-    #
-    # Zephyr consumes these files from the TF-M build directory. On Windows,
-    # object file paths can be hashed or flattened by the generator, so provide
-    # stable filenames in the current binary directory.
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_OBJECTS:signing_layout_s>
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
-        DEPENDS signing_layout_s
-        VERBATIM
-    )
-
-    add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
-        COMMAND ${CMAKE_COMMAND} -E make_directory
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                $<TARGET_OBJECTS:signing_layout_ns>
-                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
-        DEPENDS signing_layout_ns
-        VERBATIM
-    )
-
-    add_custom_target(signing_layout_legacy_object_paths
-        DEPENDS
-            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_s.dir/signing_layout_s.o
-            ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/signing_layout_ns.dir/signing_layout_ns.o
-    )
-
     add_dependencies(bl2
-        signing_layout_s
-        signing_layout_ns
-        signing_layout_legacy_object_paths
+        signing_layout_s signing_layout_ns
     )
 endif()
