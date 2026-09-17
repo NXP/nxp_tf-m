@@ -39,14 +39,6 @@ if(TFM_PARTITION_CRYPTO)
             "$<TARGET_PROPERTY:McuxPsaCryptoDriverElsPkc,INTERFACE_INCLUDE_DIRECTORIES>"
     )
 
-    # Provide ELS-PKC headers to crypto_service_builtin so the PSA_CRYPTO_DRIVER_ELS_PKC
-    # define (set in platform/ext/accelerator/nxp/CMakeLists.txt) can be resolved and
-    # psa_hash_operation_t union size matches crypto_service_tfpsacrypto.
-    target_include_directories(crypto_service_builtin
-        PUBLIC
-            "$<TARGET_PROPERTY:McuxPsaCryptoDriverElsPkc,INTERFACE_INCLUDE_DIRECTORIES>"
-    )
-
     target_include_directories(tfm_psa_rot_partition_crypto
         PUBLIC
             "$<TARGET_PROPERTY:McuxPsaCryptoDriverElsPkc,INTERFACE_INCLUDE_DIRECTORIES>"
