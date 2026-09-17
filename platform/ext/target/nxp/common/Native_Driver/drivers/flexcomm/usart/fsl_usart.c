@@ -58,7 +58,7 @@ uint32_t USART_GetInstance(USART_Type *base)
 
     for (i = 0; i < (uint32_t)FSL_FEATURE_SOC_USART_COUNT; i++)
     {
-        if (MSDK_REG_NONSECURE_ADDR((uint32_t)base) == MSDK_REG_NONSECURE_ADDR(s_usartBaseAddrs[i]))
+        if (MSDK_REG_SECURE_ADDR((uint32_t)base) == MSDK_REG_SECURE_ADDR(s_usartBaseAddrs[i]))
         {
             break;
         }
@@ -1296,16 +1296,6 @@ void USART_TransferHandleIRQ(USART_Type *base, usart_handle_t *handle)
         if (handle->callback != NULL)
         {
             handle->callback(base, handle, kStatus_USART_TxIdle, handle->userData);
-        }
-    }
-
-    /* rx start and the interrupt is enabled. */
-    if ((0U != (base->INTENSET & USART_INTENSET_STARTEN_MASK)) && (0U != (base->INTSTAT & USART_INTENSET_STARTEN_MASK)))
-    {
-        /* Trigger callback. */
-        if (handle->callback != NULL)
-        {
-            handle->callback(base, handle, kStatus_USART_RxStart, handle->userData);
         }
     }
 
