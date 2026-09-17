@@ -1,6 +1,7 @@
 /*
  * Copyright (c) 2015-2016, Freescale Semiconductor, Inc.
- * Copyright 2016-2022,2024-2026 NXP
+ * Copyright 2016-2022,2024-2025 NXP
+ * All rights reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -58,7 +59,7 @@
 /*! @name Driver version */
 /*! @{ */
 /*! @brief common driver version. */
-#define FSL_COMMON_DRIVER_VERSION (MAKE_VERSION(2, 6, 6))
+#define FSL_COMMON_DRIVER_VERSION (MAKE_VERSION(2, 6, 3))
 /*! @} */
 
 /*! @name Debug console type definition. */
@@ -215,7 +216,6 @@ enum _status_groups
     kStatusGroup_FLEXIO_T_FORMAT= 175, /*!< Group number for T-format status codes. */
     kStatusGroup_FLEXIO_A_FORMAT= 176, /*!< Group number for A-format status codes. */
     kStatusGroup_LPC_QSPI       = 177, /*!< Group number for LPC QSPI status codes. */
-    kStatusGroup_EVENT_CTRL     = 178, /*!< Group number for Event controller status codes. */
 };
 
 /*! \public
@@ -275,19 +275,6 @@ typedef int32_t status_t;
 #define UINT32_MAX ((uint32_t)-1)
 #endif
 /*! @} */
-
-/*! @name UINTPTR_SIZE value */
-/* @{ */
-#if !defined(UINTPTR_SIZE)
-#if UINTPTR_MAX > UINT32_MAX
-  #define UINTPTR_SIZE 8 /* 64-bit processor */
-#elif UINTPTR_MAX > UINT16_MAX
-  #define UINTPTR_SIZE 4 /* 32-bit processor */
-#else
-  #error "UINTPTR_SIZE is unknown!"
-#endif
-#endif
-/* @} */
 
 /*! Macro to get upper 32 bits of a 64-bit value */
 #if !defined(UINT64_H)

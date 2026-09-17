@@ -115,7 +115,7 @@ static uint32_t GPIO_GetInstance(GPIO_Type *base)
      */
     for (instance = 0; instance < ARRAY_SIZE(s_gpioBases); instance++) /* GCOVR_EXCL_BR_LINE */
     {
-        if (MSDK_REG_NONSECURE_ADDR(s_gpioBases[instance]) == MSDK_REG_NONSECURE_ADDR(base))
+        if (MSDK_REG_SECURE_ADDR(s_gpioBases[instance]) == MSDK_REG_SECURE_ADDR(base))
         {
             break;
         }
@@ -223,12 +223,12 @@ void GPIO_PinInit(GPIO_Type *base, uint32_t pin, const gpio_pin_config_t *config
 }
 
 #if defined(FSL_FEATURE_GPIO_HAS_VERSION_INFO_REGISTER) && FSL_FEATURE_GPIO_HAS_VERSION_INFO_REGISTER
-void GPIO_GetVersionInfo(GPIO_Type *base, gpio_version_info_t *verInfo)
+void GPIO_GetVersionInfo(GPIO_Type *base, gpio_version_info_t *info)
 {
     uint32_t verid = base->VERID;
-    verInfo->feature  = (uint16_t)((verid & GPIO_VERID_FEATURE_MASK) >> GPIO_VERID_FEATURE_SHIFT);
-    verInfo->minor    = (uint8_t)((verid & GPIO_VERID_MINOR_MASK) >> GPIO_VERID_MINOR_SHIFT);
-    verInfo->major    = (uint8_t)((verid & GPIO_VERID_MAJOR_MASK) >> GPIO_VERID_MAJOR_SHIFT);
+    info->feature  = (uint16_t)((verid & GPIO_VERID_FEATURE_MASK) >> GPIO_VERID_FEATURE_SHIFT);
+    info->minor    = (uint8_t)((verid & GPIO_VERID_MINOR_MASK) >> GPIO_VERID_MINOR_SHIFT);
+    info->major    = (uint8_t)((verid & GPIO_VERID_MAJOR_MASK) >> GPIO_VERID_MAJOR_SHIFT);
 }
 #endif /* FSL_FEATURE_GPIO_HAS_VERSION_INFO_REGISTER */
 
@@ -322,8 +322,7 @@ void GPIO_PortClearInterruptFlags(GPIO_Type *base, uint32_t mask)
  */
 void GPIO_GpioClearInterruptFlags(GPIO_Type *base, uint32_t mask)
 {
-    /* Perform a dummy read before writing to ensure the write succeeds.*/
-    base->ISFR[0] &= GPIO_FIT_REG(mask);
+    base->ISFR[0] = GPIO_FIT_REG(mask);
 }
 #if (defined(FSL_FEATURE_GPIO_HAS_INTERRUPT_CHANNEL_SELECT) && FSL_FEATURE_GPIO_HAS_INTERRUPT_CHANNEL_SELECT)
 /*!
@@ -407,7 +406,7 @@ static uint32_t FGPIO_GetInstance(FGPIO_Type *base)
     /* Find the instance index from base address mappings. */
     for (instance = 0; instance < ARRAY_SIZE(s_fgpioBases); instance++)
     {
-        if (MSDK_REG_NONSECURE_ADDR(s_fgpioBases[instance]) == MSDK_REG_NONSECURE_ADDR(base))
+        if (MSDK_REG_SECURE_ADDR(s_fgpioBases[instance]) == MSDK_REG_SECURE_ADDR(base))
         {
             break;
         }
