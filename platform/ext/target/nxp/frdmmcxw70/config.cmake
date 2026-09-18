@@ -35,13 +35,13 @@ set(OTP_NV_COUNTERS_RAM_EMULATION       ON         CACHE BOOL      "nv counters 
 option(MCU_SDK_REGRESSION "Enable larger RAM layout for TF-M regression build" OFF)
 
 ############################ TF-M Profile #############################
-set(TFM_PROFILE                        "profile_medium"    CACHE STRING "The TF-M profile" FORCE)
 
 # enable once sgi-pkc is ported and available
 #set(CRYPTO_HW_ACCELERATOR              ON          CACHE BOOL        "Enable crypto hardware accelerator")
 
 # HW acceleration related configs managed below
 if(CRYPTO_HW_ACCELERATOR)
+set(TFM_PROFILE                        "profile_medium"    CACHE STRING "The TF-M profile" FORCE)
 set(CRYPTO_HW_ACCELERATOR_TYPE      "nxp"       CACHE STRING    "The hardware accelerator platform")
 set(CONFIG_PSA_CRYPTO_DRIVER_SGI_PKC ON         CACHE BOOL      "Use psa-crypto-driver to use HW acceleration via driver wrappers")
 set(CONFIG_SGI_PKC                   ON         CACHE BOOL      "HW accelration ON")

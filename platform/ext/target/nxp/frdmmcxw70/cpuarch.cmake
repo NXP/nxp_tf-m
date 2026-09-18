@@ -17,6 +17,7 @@ set(TFM_SYSTEM_ARCHITECTURE armv8-m.main)
 
 # Set processor type for NXP MCUx SDK
 add_definitions(-DCPU_MCXW70ACMFT)
+add_definitions(-DMCXW70AC_SERIES)
 
 # Define serial port ID
 add_definitions(-DSERIAL_PORT_TYPE_UART=1)

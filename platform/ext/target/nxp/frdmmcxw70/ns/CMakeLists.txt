@@ -33,13 +33,7 @@ target_sources(platform_ns
         Native_Driver/drivers/spc/fsl_spc.c
         Native_Driver/drivers/common/fsl_common.c
         Native_Driver/drivers/common/fsl_common_arm.c
-        #Native_Driver/drivers/crc/fsl_crc.c
-        #Native_Driver/drivers/trng/fsl_trng.c
-        Native_Driver/drivers/glikey/fsl_glikey.c
         Native_Driver/drivers/lpuart/fsl_lpuart.c
-        #Native_Driver/drivers/lptmr/fsl_lptmr.c
-        #Native_Driver/drivers/ccm32k/fsl_ccm32k.c
-        #Native_Driver/drivers/cdog/fsl_cdog.c
         Native_Driver/drivers/gpio/fsl_gpio.c
 
         Native_Driver/utilities/assert/fsl_assert.c
@@ -62,13 +56,7 @@ target_include_directories(platform_ns
         Native_Driver/MCXW70AC
         Native_Driver/drivers
         Native_Driver/drivers/common
-        #Native_Driver/drivers/cdog
-        #Native_Driver/drivers/ccm32k
-        #Native_Driver/drivers/crc
-        #Native_Driver/drivers/trng
-        Native_Driver/drivers/glikey
         Native_Driver/drivers/lpuart
-        #Native_Driver/drivers/lptmr
         Native_Driver/drivers/ctimer
         Native_Driver/drivers/gpio
         Native_Driver/drivers/spc
