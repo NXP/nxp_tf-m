@@ -133,6 +133,17 @@ if (CONFIG_TFM_FLOAT_ABI STREQUAL "hard")
         set(COMPILER_CP_FLAG -mfloat-abi=hard -mfpu=${CONFIG_TFM_FP_ARCH})
         set(LINKER_CP_OPTION -mfloat-abi=hard -mfpu=${CONFIG_TFM_FP_ARCH})
     endif()
+    # Allow platforms to opt BL2 into hard-float when their pre-built
+    # platform libraries require it. Most platforms leave
+    # BL2 soft-float (default) to avoid FPU-not-initialized faults.
+    if (PLATFORM_BL2_FLOAT_ABI STREQUAL "hard")
+        set(BL2_COMPILER_CP_FLAG -mfloat-abi=hard)
+        set(BL2_LINKER_CP_OPTION -mfloat-abi=hard)
+        if (CONFIG_TFM_ENABLE_FP OR CONFIG_TFM_ENABLE_MVE_FP)
+            set(BL2_COMPILER_CP_FLAG -mfloat-abi=hard -mfpu=${CONFIG_TFM_FP_ARCH})
+            set(BL2_LINKER_CP_OPTION -mfloat-abi=hard -mfpu=${CONFIG_TFM_FP_ARCH})
+        endif()
+    endif()
 else()
     set(COMPILER_CP_FLAG -mfloat-abi=soft)
     set(LINKER_CP_OPTION -mfloat-abi=soft)
