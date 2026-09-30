@@ -120,20 +120,21 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
             -DCONFIG_TFM_LAZY_STACKING\
             -DCONFIG_TFM_HALT_ON_CORE_PANIC\
             -DCONFIG_TFM_USE_TRUSTZONE\
+            -DLOG_LEVEL=LOG_LEVEL_INFO\
+            -DLOG_LEVEL_UNPRIV=LOG_LEVEL_INFO\
             "
     )
     
 
     # mbedtls3x related config handling
-    mcux_remove_macro("-DMBEDTLS_CONFIG_FILE=\\\"mcux_mbedtls_psa_crypto_config.h\\\"")
-    mcux_remove_configuration(CC "-DMBEDTLS_CONFIG_FILE=\\\"mcux_mbedtls_psa_crypto_config.h\\\"")
+    #mcux_remove_macro("-DMBEDTLS_CONFIG_FILE=\\\"mcux_mbedtls_psa_crypto_config.h\\\"")
+    #mcux_remove_configuration(CC "-DMBEDTLS_CONFIG_FILE=\\\"mcux_mbedtls_psa_crypto_config.h\\\"")
     mcux_add_source(
         SOURCES 
         tf-m/lib/fih/inc/fih.h
-        tf-m/lib/fih/inc/tfm_fih_rng.h
+        tf-m/lib/fih/inc/tfm_fih_platform.h
         tf-m/lib/fih/src/fih.c
         tf-m/platform/ext/common/common_target_cfg.h
-        tf-m/platform/ext/common/core_ext.h
         tf-m/platform/ext/common/faults.c
         tf-m/platform/ext/common/provisioning.c
         tf-m/platform/ext/common/tfm_hal_its.c
@@ -154,17 +155,18 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/platform/ext/common/tfm_fatal_error.c
         tf-m/platform/ext/common/tfm_sanitize_handlers.c
         tf-m/platform/ext/common/template/otp_flash.c
-        tf-m/platform/ext/common/template/tfm_fih_rng.c
+        tf-m/platform/ext/common/template/tfm_fih_platform.c
         tf-m/platform/ext/accelerator/interface/crypto_hw.h
         tf-m/platform/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.c
         tf-m/platform/ext/target/arm/drivers/mpu/armv8m/mpu_armv8m_drv.h
-        tf-m/platform/ext/target/nxp/common/crypto_accelerator_config.h
-        tf-m/platform/ext/target/nxp/common/mbedtls_accelerator_config.h
+        tf-m/platform/ext/target/nxp/common/tf_psa_crypto_accelerator_config.h
+        #tf-m/platform/ext/target/nxp/common/crypto_accelerator_config.h
         tf-m/platform/ext/target/nxp/common/libc_dummy.c
         tf-m/platform/ext/target/nxp/common/crypto_hw.c
         tf-m/platform/ext/target/nxp/common/mpc_ppc_faults.c
         tf-m/platform/ext/target/nxp/common/services/src/tfm_platform_system.c
         tf-m/platform/ext/target/nxp/common/mmio_defs.h
+        tf-m/platform/ext/target/nxp/common/target_cfg_common.h
         #tf-m/platform/ext/target/nxp/common/plat_huk.c
         tf-m/platform/ext/target/nxp/common/tfm_hal_isolation.c
         tf-m/platform/ext/target/nxp/common/tfm_hal_platform.c
@@ -181,11 +183,21 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/secure_fw/spm/include/bitops.h
         tf-m/secure_fw/spm/include/critical_section.h
         tf-m/secure_fw/spm/include/config_spm.h
+        tf-m/secure_fw/spm/include/tfm_hybrid_platform.h
+        tf-m/secure_fw/spm/include/utilities.h
         tf-m/secure_fw/spm/include/current.h
         tf-m/secure_fw/spm/include/lists.h
         tf-m/secure_fw/spm/include/tfm_core_trustzone.h
         tf-m/secure_fw/spm/include/tfm_nspm.h
-        tf-m/secure_fw/spm/include/tfm_spm_log.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
+        tf-m/lib/tfm_log/src/tfm_log.c
+        tf-m/lib/tfm_vprintf/src/tfm_vprintf.c
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_log_unpriv.h
+        tf-m/lib/tfm_log_unpriv/src/tfm_log_unpriv.c
+        tf-m/lib/tfm_log_unpriv/inc/tfm_vprintf_unpriv.h
+        #tf-m/secure_fw/spm/include/tfm_spm_log.h
         tf-m/secure_fw/spm/include/tfm_version.h
         tf-m/secure_fw/spm/include/utilities.h
         tf-m/secure_fw/spm/include/tfm_arch.h
@@ -193,13 +205,13 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/secure_fw/spm/include/ffm/mailbox_agent_api.h
         tf-m/secure_fw/spm/include/ffm/backend.h
         tf-m/secure_fw/spm/include/ffm/psa_api.h
-        tf-m/secure_fw/spm/include/private/assert.h
+        #tf-m/secure_fw/spm/include/private/assert.h
         tf-m/secure_fw/spm/include/load/asset_defs.h
         tf-m/secure_fw/spm/include/load/interrupt_defs.h
         tf-m/secure_fw/spm/include/load/partition_defs.h
         tf-m/secure_fw/spm/include/load/service_defs.h
         tf-m/secure_fw/spm/include/load/spm_load_api.h
-
+        tf-m/secure_fw/spm/include/load/ns_client_id_tz.h
         tf-m/secure_fw/spm/core/psa_api.c
         tf-m/secure_fw/spm/core/psa_call_api.c
         tf-m/secure_fw/spm/core/psa_connection_api.c
@@ -210,7 +222,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/secure_fw/spm/core/interrupt.c
         tf-m/secure_fw/spm/core/interrupt.h
         tf-m/secure_fw/spm/core/spm_connection_pool.c
-        tf-m/secure_fw/spm/core/spm_log.c
+
         tf-m/secure_fw/spm/core/stack_watermark.c
         tf-m/secure_fw/spm/core/stack_watermark.h
         tf-m/secure_fw/spm/core/tfm_boot_data.c
@@ -219,26 +231,37 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/secure_fw/spm/core/utilities.c
         tf-m/secure_fw/spm/ns_client_ext/tfm_ns_ctx.h
         tf-m/secure_fw/spm/ns_client_ext/tfm_spm_ns_ctx.c
-        tf-m/secure_fw/include/array.h
+        tf-m/secure_fw/include/security_defs.h
         tf-m/secure_fw/include/async.h
         tf-m/secure_fw/include/build_config_check.h
         tf-m/secure_fw/include/compiler_ext_defs.h
         tf-m/secure_fw/include/config_tfm.h
+        tf-m/secure_fw/include/crt_impl_private.h
         tf-m/config/config_base.h
+        tf-m/config/coverity_check.h
         tf-m/secure_fw/include/security_defs.h
         tf-m/secure_fw/partitions/lib/runtime/include/service_api.h
-        tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
-        tf-m/secure_fw/partitions/lib/runtime/include/tfm_strnlen.h
+        tf-m/secure_fw/partitions/lib/runtime/include/tfm_string.h
         tf-m/secure_fw/partitions/lib/runtime/service_api.c
         tf-m/platform/ext/common/syscalls_stub.c
         tf-m/secure_fw/partitions/lib/runtime/sprt_partition_metadata_indicator.c
         tf-m/secure_fw/partitions/lib/runtime/sprt_partition_metadata_indicator.h
-        tf-m/secure_fw/partitions/lib/runtime/tfm_sp_log_raw.c
         tf-m/secure_fw/partitions/lib/runtime/crt_strnlen.c
+        tf-m/secure_fw/partitions/lib/runtime/crt_exit.c
+        tf-m/secure_fw/partitions/lib/runtime/assert.c
+        tf-m/secure_fw/partitions/lib/runtime/crt_memcmp.c
+        #tf-m/secure_fw/partitions/lib/runtime/crt_memmove.c
+        #tf-m/secure_fw/partitions/lib/runtime/crt_start.c
+        tf-m/secure_fw/partitions/lib/runtime/crt_strlen.c
+        tf-m/secure_fw/partitions/lib/runtime/crt_strnlen.c
+        tf-m/secure_fw/partitions/lib/runtime/crt_vprintf.c
+
         tf-m/interface/src/tfm_psa_call.c
         tf-m/secure_fw/partitions/ns_agent_tz/load_info_ns_agent_tz.c
         tf-m/secure_fw/partitions/ns_agent_tz/ns_agent_tz_v80m.c
         tf-m/secure_fw/partitions/ns_agent_tz/psa_api_veneers_v80m.c
+        tf-m/secure_fw/partitions/ns_agent_tz/psa_api_veneers_common.c
+        tf-m/secure_fw/partitions/ns_agent_tz/psa_api_veneers_common.h
         tf-m/secure_fw/partitions/idle_partition/idle_partition.c
         tf-m/secure_fw/partitions/idle_partition/load_info_idle_sp.c
         tf-m/secure_fw/spm/core/internal_status_code.h
@@ -263,6 +286,9 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         tf-m/
         tf-m/config
         tf-m/lib/fih/inc
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
+        tf-m/lib/tfm_log_unpriv/inc
         tf-m/platform/ext 
         tf-m/platform/ext/common 
         tf-m/platform/ext/common/template 
@@ -301,26 +327,23 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_large.s_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_large.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_large.h\\\"\
-            -DMBEDTLS_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_large.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_large.h\\\"\
             -DPS_CRYPTO_AEAD_ALG=PSA_ALG_CCM\
             -DPSA_WANT_ALG_SHA_512_224\
             -DPSA_WANT_ALG_SHA_512_256\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_large.h
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_profile_large.h 
-        tf-m/config/profile/config_profile_large.h 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_extra_nv_seed.h
+        SOURCES
+        tf-m/config/profile/config_profile_large.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_large.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES
         tf-m/config/profile
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
         tf-m/platform/ext/target/nxp/common
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -328,24 +351,21 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_medium.s_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_medium.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_medium.h\\\"\
-            -DMBEDTLS_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_medium.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_medium.h\\\"\
             -DPS_CRYPTO_AEAD_ALG=PSA_ALG_CCM\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_medium.h
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_profile_medium.h 
-        tf-m/config/profile/config_profile_medium.h 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_extra_nv_seed.h
+        SOURCES
+        tf-m/config/profile/config_profile_medium.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_medium.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
-        tf-m/platform/ext/target/nxp/common 
+        INCLUDES
+        tf-m/platform/ext/target/nxp/common
         tf-m/config/profile
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -353,23 +373,20 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_small.s_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_small.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_small.h\\\"\
-            -DMBEDTLS_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_small.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_small.h\\\"\
             -DSYMMETRIC_INITIAL_ATTESTATION\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_small.h 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/crypto_config_profile_small.h 
-        tf-m/config/profile/config_profile_small.h 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_extra_nv_seed.h
+        SOURCES
+        tf-m/config/profile/config_profile_small.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_small.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
-        tf-m/platform/ext/target/nxp/common 
+        INCLUDES
+        tf-m/platform/ext/target/nxp/common
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         tf-m/config/profile
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -386,8 +403,9 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.enable_deterministic_ecdsa_module)
     mcux_add_macro(
          CC "-DPSA_WANT_ALG_DETERMINISTIC_ECDSA=1\
-             -DPSA_WANT_KEY_TYPE_ECC_KEY_PAIR=1\
             "
+#             -DPSA_WANT_KEY_TYPE_ECC_KEY_PAIR=1\
+#            "
     )
 endif()
 
@@ -506,14 +524,13 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.platform_rw61x)
         CC "-DUSE_ELS_PKC_HUK\
           -DUSE_ELS_PKC_IAK\
           -DHARDENING_MACROS_ENABLED\
-          -DPSA_WANT_ECC_SECP_R1_224\
         "
     )
     mcux_add_source(
         SOURCES 
-        tf-m/platform/ext/target/nxp/rw61x/crypto_keys.c 
-        tf-m/platform/ext/target/nxp/rw61x/nv_counters.c 
         tf-m/platform/ext/target/nxp/common/CMSIS_Driver/Driver_USART.c 
+        tf-m/platform/ext/target/nxp/common/crypto_key/els_based/crypto_keys.c
+        tf-m/platform/ext/target/nxp/rw61x/nv_counters.c 
         tf-m/platform/ext/target/nxp/rw61x/platform/include/platform_nv_counters_ids.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -660,7 +677,7 @@ endif()
 
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.lpuart)
     mcux_add_macro(
-         CC "-DTFM_LPUART_FEATRUE\
+         CC "-DTFM_LPUART_FEATURE\
            "
     )
     mcux_add_source(
@@ -687,7 +704,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.platform)
         SOURCES 
         tf-m/interface/src/tfm_platform_api.c 
         tf-m/secure_fw/partitions/platform/auto_generated/intermedia_tfm_platform.c 
-        tf-m/secure_fw/partitions/platform/auto_generated/load_info_tfm_platform.c 
+        tf-m/secure_fw/partitions/platform/auto_generated/load_info_tfm_platform.c
+        tf-m/secure_fw/partitions/platform/platform_sp.c
         tf-m/secure_fw/partitions/platform/platform_sp.h 
         tf-m/secure_fw/partitions/platform/psa_manifest/tfm_platform.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
@@ -698,26 +716,6 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.platform)
     )
 endif()
 
-if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.platform.sp_common)
-    mcux_add_source(
-        SOURCES 
-        tf-m/secure_fw/partitions/platform/platform_sp.c
-        BASE_PATH ${SdkRootDirPath}/middleware/tfm/
-    )
-endif()
-
-if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.platform.sp_rw61x)
-    mcux_add_source(
-        SOURCES 
-        tf-m/platform/ext/target/nxp/rw61x/platform_sp.c
-        BASE_PATH ${SdkRootDirPath}/middleware/tfm/
-    )
-    mcux_add_include(
-        INCLUDES 
-        tf-m/secure_fw/partitions/platform
-        BASE_PATH ${SdkRootDirPath}/middleware/tfm/
-    )
-endif()
 
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.crypto)
     mcux_add_macro(
@@ -727,6 +725,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.crypto)
             -DPSA_CRYPTO_DRIVER_TFM_BUILTIN_KEY\
             -DPSA_CRYPTO_DRIVER_TFM_BUILTIN_KEY_LOADER\
             -DTFM_PARTITION_LOG_LEVEL=TFM_PARTITION_LOG_LEVEL_INFO\
+            -DLOG_LEVEL=LOG_LEVEL_INFO\
             -DPS_CRYPTO_AEAD_ALG=PSA_ALG_CCM\
             "
     )
@@ -761,9 +760,15 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.crypto)
         tf-m/secure_fw/spm/core/spm.h
         tf-m/secure_fw/spm/include/config_spm.h
         tf-m/lib/fih/inc/fih.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
         tf-m/platform/include/tfm_hal_device_header.h
+        tf-m/platform/include/tfm_plat_shared_measurement_data.h
+        tf-m/platform/include/tfm_boot_measurement.h
         tf-m/secure_fw/partitions/lib/runtime/include/service_api.h
-        tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
+        tf-m/secure_fw/partitions/lib/runtime/include/tfm_string.h
+        #tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
         tf-m/platform/ext/common/tfm_hal_sp_logdev.h
         tf-m/platform/ext/common/tfm_hal_spm_logdev.h
         tf-m/platform/include/region.h
@@ -788,11 +793,14 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.crypto)
         tf-m/secure_fw/spm/core
         tf-m/secure_fw/spm/include
         tf-m/lib/fih/inc
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
         tf-m/platform/include
         tf-m/secure_fw/partitions/lib/runtime/include
         tf-m/secure_fw/partitions/crypto 
         tf-m/secure_fw/partitions/crypto/psa_driver_api
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
+        #tf-m/lib/ext/mbedcrypto/mbedcrypto_config
         tf-m/platform/ext/target/nxp/common/Device/Config
         tf-m/platform/ext/target/nxp/common/Device/Include
         tf-m/platform/ext/common
@@ -879,30 +887,45 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.os_wrapper.rtos)
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
+
 #---------------------------------------------------------------
 #-------------------- tf-m secure common configs -------------
 #---------------------------------------------------------------
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.common_headers)
     mcux_add_source(
         SOURCES 
-        #need this file for crypto_configs
-        ../mbedtls3x/include/psa/crypto_config.h
         
         tf-m/platform/include/*.h
-        
+        tf-m/lib/tfm_helper_lib/tfm_utils.h
+        tf-m/lib/tfm_helper_lib/endian.h
         tf-m/interface/include/psa_manifest/sid.h
         tf-m/interface/include/psa_manifest/pid.h
         tf-m/interface/include/*.h
-        tf-m/interface/include/psa/*.c
-        tf-m/interface/include/psa/*.h
-        tf-m/interface/include/mbedtls/*.c
-        tf-m/interface/include/mbedtls/*.h
+        tf-m/interface/include/psa/api_broker.h
+        tf-m/interface/include/psa/client.h
+        tf-m/interface/include/psa/update.h
+        tf-m/interface/include/psa/storage_common.h
+        tf-m/interface/include/psa/service.h
+        tf-m/interface/include/psa/README.rst
+        tf-m/interface/include/psa/protected_storage.h
+        tf-m/interface/include/psa/lifecycle.h
+        tf-m/interface/include/psa/internal_trusted_storage.h
+        tf-m/interface/include/psa/initial_attestation.h.in
+        tf-m/interface/include/psa/initial_attestation.h
+        tf-m/interface/include/psa/fwu_config.h.in
+        tf-m/interface/include/psa/framework_feature.h.in
+        tf-m/interface/include/psa/framework_feature.h
+        tf-m/interface/include/psa/error.h
+        tf-m/interface/include/psa/crypto_values_lms.h
+        tf-m/interface/include/mbedtls/private_access.h
         tf-m/interface/include/crypto_keys/tfm_builtin_key_ids.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES
-        ../mbedtls3x/include
+        #../mbedtls/tf-psa-crypto/drivers/builtin/include
+        #../mbedtls/tf-psa-crypto/include
+        tf-m/lib/tfm_helper_lib
         tf-m/platform/include
         tf-m/interface/include
         tf-m/interface/include/psa
@@ -915,11 +938,8 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.driver_headers)
     mcux_add_source(
         SOURCES 
-        tf-m/platform/ext/driver/Driver_Common.h
-        tf-m/platform/ext/driver/Driver_Flash.h
         tf-m/platform/ext/driver/Driver_MPC.h
         tf-m/platform/ext/driver/Driver_PPC.h
-        tf-m/platform/ext/driver/Driver_USART.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
@@ -940,21 +960,21 @@ include(${SdkRootDirPath}/middleware/tfm/tf-m/platform/ext/target/nxp/${board}/m
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_large.client_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_large.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_large_client.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_large.h\\\"\
+            -DTFM_PSA_CRYPTO_CLIENT_ONLY\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_large_client.h 
-        tf-m/config/profile/config_profile_large.h 
+        SOURCES
+        tf-m/config/profile/config_profile_large.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_large.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES
         tf-m/config/profile
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
         tf-m/platform/ext/target/nxp/common
-        ../mbedtls3x/include
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -962,21 +982,21 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_medium.client_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_medium.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_medium_client.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_medium.h\\\"\
+            -DTFM_PSA_CRYPTO_CLIENT_ONLY\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_medium_client.h 
-        tf-m/config/profile/config_profile_medium.h 
+        SOURCES
+        tf-m/config/profile/config_profile_medium.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_medium.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
-        tf-m/platform/ext/target/nxp/common 
+        INCLUDES
+        tf-m/platform/ext/target/nxp/common
         tf-m/config/profile
-        ../mbedtls3x/include
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -984,22 +1004,22 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_small.client_configs)
     mcux_add_macro(
          CC "-DPROJECT_CONFIG_HEADER_FILE=\\\"config_profile_small.h\\\"\
-            -DMBEDTLS_CONFIG_FILE=\\\"tfm_mbedcrypto_config_profile_small_client.h\\\"\
+            -DTF_PSA_CRYPTO_CONFIG_FILE=\\\"crypto_config_profile_small.h\\\"\
+            -DTFM_PSA_CRYPTO_CLIENT_ONLY\
             -DSYMMETRIC_INITIAL_ATTESTATION\
             "
     )
     mcux_add_source(
-        SOURCES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config/tfm_mbedcrypto_config_profile_small_client.h 
-        tf-m/config/profile/config_profile_small.h 
+        SOURCES
+        tf-m/config/profile/config_profile_small.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_small.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES 
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config 
-        tf-m/platform/ext/target/nxp/common 
+        INCLUDES
+        tf-m/platform/ext/target/nxp/common
         tf-m/config/profile
-        ../mbedtls3x/include
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -1019,15 +1039,26 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.initial_attestation.asymmetric)
     mcux_add_source(
         SOURCES 
         tf-m/secure_fw/partitions/initial_attestation/attest_asymmetric_key.c
-        #tf-m/platform/ext/common/template/tfm_initial_attest_pub_key.c
-        tf-m/lib/ext/t_cose/src/t_cose_sign1_sign.c
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign1_sign.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign_sign.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_key.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_signature_sign_main.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_key.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_main.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_parameters.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_main.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m/lib/ext/t_cose/src 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/src 
+        tf-m/lib/ext/t_cose_src/inc
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -1042,14 +1073,16 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.initial_attestation.symmetric)
     mcux_add_source(
         SOURCES 
         tf-m/secure_fw/partitions/initial_attestation/attest_symmetric_key.c
-        tf-m/lib/ext/t_cose/src/t_cose_mac0_sign.c
-        tf-m/lib/ext/t_cose/inc/t_cose_mac0_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_mac0_sign.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac0_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac_compute.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac_validate.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m/lib/ext/t_cose/src 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/src 
+        tf-m/lib/ext/t_cose_src/inc
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -1058,6 +1091,13 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.initial_attestation)
     mcux_add_macro(
          CC "-DTFM_PARTITION_INITIAL_ATTESTATION\
             -DT_COSE_USE_PSA_CRYPTO\
+            -DT_COSE_DISABLE_CONTENT_TYPE\
+            -DT_COSE_DISABLE_COSE_SIGN\
+            -DT_COSE_DISABLE_KEYWRAP\
+            -DT_COSE_DISABLE_PS256\
+            -DT_COSE_DISABLE_PS384\
+            -DT_COSE_DISABLE_PS512\
+            -DT_COSE_DISABLE_SHORT_CIRCUIT_SIGN\
             "
     )
     mcux_add_source(
@@ -1078,25 +1118,27 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.initial_attestation)
         tf-m/secure_fw/partitions/initial_attestation/tfm_attest_req_mngr.c
         tf-m/secure_fw/partitions/initial_attestation/psa_manifest/tfm_initial_attestation.h
 
-        tf-m/lib/ext/t_cose/crypto_adapters/t_cose_psa_crypto.c 
-        tf-m/lib/ext/t_cose/src/t_cose_crypto.h
-        tf-m/lib/ext/t_cose/src/t_cose_parameters.c
-        tf-m/lib/ext/t_cose/src/t_cose_parameters.h
-        tf-m/lib/ext/t_cose/src/t_cose_standard_constants.h
-        tf-m/lib/ext/t_cose/src/t_cose_util.c
-        tf-m/lib/ext/t_cose/src/t_cose_util.h
-        tf-m/lib/ext/t_cose/inc/t_cose_common.h
-        tf-m/lib/ext/t_cose/inc/q_useful_buf.h
+        tf-m/lib/ext/t_cose_src/crypto_adapters/t_cose_psa_crypto.c 
+        tf-m/lib/ext/t_cose_src/crypto_adapters/t_cose_psa_crypto.h 
+        tf-m/lib/ext/t_cose_src/src/t_cose_crypto.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_parameters.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_parameters.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_standard_constants.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_util.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_util.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_common.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/q_useful_buf.h
         tf-m/secure_fw/spm/include/boot/tfm_boot_status.h
         
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
+        tf-m/lib/ext/t_cose_src/crypto_adapters
         tf-m/secure_fw/spm/include/boot
         tf-m/secure_fw/partitions/initial_attestation 
-        tf-m/lib/ext/t_cose/src 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/src 
+        tf-m/lib/ext/t_cose_src/inc
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -1112,16 +1154,28 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_crypto_clients)
         tf-m/interface/src/tfm_crypto_api.c
 
         tf-m/secure_fw/include/config_tfm.h
-        tf-m/secure_fw/include/array.h
         tf-m/secure_fw/include/async.h
+        tf-m/secure_fw/include/crt_impl_private.h
+        tf-m/secure_fw/include/security_defs.h
+        tf-m/secure_fw/include/build_config_check.h
+        tf-m/secure_fw/include/compiler_ext_defs.h
 
         tf-m/config/config_base.h
+        tf-m/config/coverity_check.h
         tf-m/secure_fw/spm/core/spm.h
         tf-m/secure_fw/spm/include/config_spm.h
+        tf-m/secure_fw/spm/include/tfm_hybrid_platform.h
+        tf-m/secure_fw/spm/include/utilities.h
         tf-m/lib/fih/inc/fih.h
 
         tf-m/secure_fw/partitions/lib/runtime/include/service_api.h
-        tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
+        tf-m/secure_fw/partitions/lib/runtime/include/tfm_string.h
+        #tf-m/secure_fw/partitions/lib/runtime/include/tfm_log.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_log_unpriv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_vprintf_unpriv.h
         tf-m/platform/ext/common/tfm_hal_sp_logdev.h
         tf-m/platform/ext/common/tfm_hal_spm_logdev.h
 
@@ -1134,11 +1188,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_crypto_clients)
         tf-m/platform/include/cmsis_override.h
         tf-m/secure_fw/spm/include/interface/runtime_defs.h
         tf-m/secure_fw/spm/include/interface/svc_num.h
-        tf-m/platform/ext/driver/Driver_Common.h
-        tf-m/platform/ext/driver/Driver_Flash.h
         tf-m/platform/ext/driver/Driver_MPC.h
         tf-m/platform/ext/driver/Driver_PPC.h
-        tf-m/platform/ext/driver/Driver_USART.h
         tf-m/secure_fw/partitions/crypto/crypto_spe.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1149,6 +1200,9 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_crypto_clients)
         tf-m/secure_fw/spm/core
         tf-m/secure_fw/spm/include
         tf-m/lib/fih/inc
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
+        tf-m/lib/tfm_log_unpriv/inc
         tf-m/secure_fw/partitions/lib/runtime/include
         tf-m/platform/ext/common
         tf-m/platform/include
@@ -1215,14 +1269,24 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.t_cose.sign1_verify)
     mcux_add_source(
         SOURCES 
-        tf-m/lib/ext/t_cose/src/t_cose_sign1_verify.c 
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_verify.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign1_verify.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign_verify.c 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_verify.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_verify.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_main.h
+
+        tf-m/lib/ext/t_cose_src/src/t_cose_signature_verify_main.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify_main.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_qcbor_gap.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_qcbor_gap.h 
         qcbor/inc/qcbor/UsefulBuf.h 
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/inc
+        tf-m/lib/ext/t_cose_src/inc/t_cose
+        tf-m/lib/ext/t_cose_src/src
         qcbor/inc/qcbor
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1231,14 +1295,14 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.t_cose.mac0_verify)
     mcux_add_source(
         SOURCES 
-        tf-m/lib/ext/t_cose/src/t_cose_mac0_verify.c 
-        tf-m/lib/ext/t_cose/inc/t_cose_mac0_verify.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_mac0_verify.c 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac0_verify.h
         qcbor/inc/qcbor/UsefulBuf.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/inc
         qcbor/inc/qcbor
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1390,13 +1454,21 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_reg_test_enable)
         tf-m/secure_fw/include/config_tfm.h
         tf-m/config/config_base.h
         tf-m/secure_fw/spm/core/spm.h
+        tf-m/secure_fw/spm/include/tfm_hybrid_platform.h
         tf-m/secure_fw/spm/include/config_spm.h
         tf-m/lib/fih/inc/fih.h
         tf-m/platform/include/tfm_hal_device_header.h
         tf-m/secure_fw/partitions/lib/runtime/include/service_api.h
-        tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
+        tf-m/secure_fw/partitions/lib/runtime/include/tfm_string.h
+        #tf-m/secure_fw/partitions/lib/runtime/include/tfm_sp_log.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_log_unpriv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_vprintf_unpriv.h
+
         tf-m/secure_fw/partitions/initial_attestation/attest.h
-        
+
         tf-m/platform/ext/common/tfm_hal_sp_logdev.h
         tf-m/platform/ext/common/tfm_hal_spm_logdev.h
         tf-m/platform/include/region.h
@@ -1421,13 +1493,21 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_reg_test_enable)
         tf-m-tests/tests_reg/test/secure_fw/common_test_services/tfm_secure_client_service/tfm_secure_client_service.h 
         tf-m/autogenerated/secure_fw/test_services/tfm_secure_client_service/psa_manifest/tfm_secure_client_service.h 
         
-        tf-m/lib/ext/t_cose/src/t_cose_crypto.h
-        tf-m/lib/ext/t_cose/src/t_cose_parameters.h 
-        tf-m/lib/ext/t_cose/src/t_cose_standard_constants.h 
-        tf-m/lib/ext/t_cose/src/t_cose_util.h 
-        tf-m/lib/ext/t_cose/inc/t_cose_common.h 
-        tf-m/lib/ext/t_cose/inc/q_useful_buf.h 
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_crypto.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_key.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_parameters.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_standard_constants.h 
+        tf-m/lib/ext/t_cose_src/src/t_cose_util.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_common.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/q_useful_buf.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_main.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify_eddsa.h
         
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1441,12 +1521,15 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_reg_test_enable)
         tf-m/secure_fw/spm/core
         tf-m/secure_fw/spm/include
         tf-m/lib/fih/inc
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
+        tf-m/lib/tfm_log_unpriv/inc
         tf-m/platform/include
         tf-m/secure_fw/partitions/lib/runtime/include
         tf-m/secure_fw/partitions/crypto 
         tf-m/secure_fw/partitions/initial_attestation
         tf-m/secure_fw/partitions/crypto/psa_driver_api
-        tf-m/lib/ext/mbedcrypto/mbedcrypto_config
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config
         tf-m/platform/ext/target/nxp/common/Device/Config
         tf-m/platform/ext/target/nxp/common/Device/Include
         tf-m/platform/ext/common
@@ -1455,8 +1538,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.secure_reg_test_enable)
         tf-m-tests/tests_reg/test/framework
         tf-m/autogenerated/secure_fw/test_services/tfm_secure_client_service
         tf-m/autogenerated/secure_fw/test_services/tfm_secure_client_2
-        tf-m/lib/ext/t_cose/inc
-        tf-m/lib/ext/t_cose/src
+        tf-m/lib/ext/t_cose_src/inc
+        tf-m/lib/ext/t_cose_src/src
         
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1466,6 +1549,7 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_large.s_test_configs)
     mcux_add_macro(
          CC "-DTFM_CRYPTO_TEST_ALG_CBC\
+            -DTFM_CRYPTO_TEST_SINGLE_PART_FUNCS\
             -DTFM_CRYPTO_TEST_ALG_CCM\
             -DTFM_CRYPTO_TEST_ALG_GCM\
             -DTFM_CRYPTO_TEST_ALG_SHA_512\
@@ -1478,7 +1562,8 @@ endif()
 
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_medium.s_test_configs)
     mcux_add_macro(
-         CC "-DTFM_CRYPTO_TEST_ALG_CCM\
+         CC "-DTFM_CRYPTO_TEST_SINGLE_PART_FUNCS\
+            -DTFM_CRYPTO_TEST_ALG_CCM\
             -DTFM_CRYPTO_TEST_ECDH\
             -DTFM_CRYPTO_TEST_UNSUPPORTED_ALG\
             "
@@ -1553,6 +1638,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.test.attestation.asymmetric)
             -DT_COSE_DISABLE_MAC0\
             -DT_COSE_DISABLE_ES384\
             -DT_COSE_DISABLE_ES512\
+            -DT_COSE_USE_PSA_CRYPTO\
             "
     )
     mcux_add_source(
@@ -1562,14 +1648,19 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.test.attestation.asymmetric)
         tf-m/secure_fw/partitions/initial_attestation/attest_token.h
         tf-m/secure_fw/partitions/initial_attestation/attest.h        
         tf-m/secure_fw/spm/include/boot/tfm_boot_status.h
-        tf-m-tests/lib/log/tfm_log.h 
-        tf-m-tests/lib/log/tfm_log_raw.c 
-        tf-m-tests/lib/log/tfm_log_raw.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
+        tf-m/platform/include/tfm_hal_device_header.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_log_unpriv.h
+        tf-m/lib/tfm_log_unpriv/inc/tfm_vprintf_unpriv.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m-tests/lib/log
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
+        tf-m/lib/tfm_log_unpriv/inc
         tf-m/secure_fw/spm/include/boot
         tf-m/secure_fw/partitions/initial_attestation
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
@@ -1590,12 +1681,12 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.test.attestation.symmetric)
         tf-m-tests/tests_reg/test/secure_fw/suites/attestation/attest_token_decode_symmetric.c
         tf-m/secure_fw/partitions/initial_attestation/attest_token.h
         tf-m/secure_fw/partitions/initial_attestation/attest.h
-        tf-m/lib/ext/t_cose/inc/t_cose_mac0_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac0_sign.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/inc
         tf-m/secure_fw/partitions/initial_attestation
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1622,8 +1713,10 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.test.attestation)
         tf-m-tests/tests_reg/test/secure_fw/suites/attestation/attest_tests_common.h
         tf-m-tests/tests_reg/test/framework/test_framework.h
         qcbor/inc/qcbor/qcbor.h
-        tf-m-tests/lib/log/tfm_log_raw.h
-        tf-m-tests/lib/log/tfm_log_raw.c
+        tf-m/lib/tfm_vprintf/src/tfm_vprintf.c
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf.h
+        tf-m/lib/tfm_vprintf/inc/tfm_vprintf_priv.h
+        tf-m/lib/tfm_log/inc/tfm_log.h
         tf-m/secure_fw/spm/include/boot/tfm_boot_status.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -1634,6 +1727,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.test.attestation)
         tf-m-tests/tests_reg/test/secure_fw/suites/attestation
         tf-m-tests/tests_reg/test/framework
         tf-m-tests/lib/log
+        tf-m/lib/tfm_log/inc
+        tf-m/lib/tfm_vprintf/inc
         qcbor/inc/
         tf-m/secure_fw/spm/include/boot
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
@@ -1847,8 +1942,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns)
         tf-m/platform/include/tfm_plat_crypto_keys.h 
         tf-m/platform/ext/common/uart_stdout.h 
         tf-m/platform/ext/common/uart_stdout.c 
-        tf-m/platform/ext/driver/Driver_USART.h 
-        tf-m/platform/ext/driver/Driver_Common.h 
+        #tf-m/platform/ext/driver/Driver_USART.h 
+        #tf-m/platform/ext/driver/Driver_Common.h 
         tf-m/platform/ext/target/nxp/common/libc_dummy.c 
         tf-m/platform/ext/target/nxp/common/Device/Include/cmsis.h 
         tf-m/platform/ext/target/nxp/common/Device/Include/device_definition.h 
@@ -1878,9 +1973,11 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns)
         tf-m/interface/include/tfm_ns_client_ext.h 
         tf-m/interface/include/tfm_platform_api.h 
         tf-m/interface/include/os_wrapper/common.h 
-        tf-m/interface/include/os_wrapper/mutex.h 
+        tf-m/interface/include/os_wrapper/kernel.h
+        tf-m/interface/include/os_wrapper/mutex.h
         tf-m/interface/include/psa/client.h 
         tf-m/interface/include/psa/crypto.h 
+        tf-m/interface/include/psa/api_broker.h 
         tf-m/interface/include/psa/crypto_compat.h 
         tf-m/interface/include/psa/crypto_extra.h 
         tf-m/interface/include/psa/crypto_platform.h 
@@ -1895,13 +1992,14 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns)
         tf-m/interface/include/psa/lifecycle.h 
         tf-m/interface/include/psa/protected_storage.h 
         tf-m/interface/include/psa/service.h 
-        tf-m/interface/include/psa/storage_common.h 
-
+        tf-m/interface/include/psa/storage_common.h
         tf-m/secure_fw/spm/include/tfm_arch.h 
         tf-m/secure_fw/spm/include/tfm_arch_v8m.h 
-        tf-m/secure_fw/spm/include/utilities.h 
+        tf-m/secure_fw/spm/include/tfm_hybrid_platform.h
+        tf-m/secure_fw/spm/include/utilities.h
         tf-m/secure_fw/include/config_tfm.h 
         tf-m/config/config_base.h 
+        tf-m/config/coverity_check.h
         tf-m/secure_fw/partitions/crypto/config_crypto_check.h 
         tf-m/secure_fw/partitions/protected_storage/config_ps_check.h 
         tf-m/interface/src/tfm_crypto_api.c 
@@ -1972,13 +2070,18 @@ endif()
 #------------------ tf-m non-secure tests configs --------------
 #---------------------------------------------------------------
 if (CONFIG_MCUX_COMPONENT_middleware.tfmtests.ns)
+    mcux_add_macro(
+         CC "-DTFM_NS_LOG\
+            "
+    )
     mcux_add_source(
         SOURCES 
-        tf-m-tests/app_broker/os_wrapper_cmsis_rtos_v2.c 
+        tf-m-tests/app_broker/os_wrapper_cmsis_rtos_v2.c
+        tf-m-tests/app_broker/tz_shim_layer.c        
         tf-m-tests/app_broker/syscalls_stub.c
         tf-m-tests/app_broker/main_ns.c 
         tf-m-tests/app_broker/test_app.h 
-        tf-m-tests/lib/log/tfm_log.h 
+        tf-m-tests/lib/log/test_log.h
         tf-m-tests/lib/log/tfm_log_raw.c 
         tf-m-tests/lib/log/tfm_log_raw.h 
         tf-m-tests/lib/os_wrapper/delay.h 
@@ -1987,8 +2090,9 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfmtests.ns)
         tf-m-tests/lib/os_wrapper/thread.h
         tf-m-tests/lib/os_wrapper/tick.h
         tf-m-tests/lib/nsid_manager/tfm_nsid_manager.h
-        tf-m-tests/lib/nsid_manager/tfm_nsid_manager.c 
-        tf-m-tests/lib/nsid_manager/tz_shim_layer.c 
+        tf-m-tests/lib/nsid_manager/tfm_nsid_manager.c
+        tf-m-tests/lib/nsid_manager/tfm_nsid_map_table.h
+        tf-m-tests/lib/nsid_manager/tfm_nsid_map_table.c 
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
@@ -2046,13 +2150,18 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.default_app)
     mcux_add_source(
         SOURCES 
-        tf-m-tests/tests_reg/test_app.c 
+        tf-m-tests/tests_reg/test_app.c
+        tf-m/platform/ext/target/nxp/common/tfm_ns_test_compat.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES 
         tf-m-tests/app_broker
+        tf-m/platform/ext/target/nxp/common
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
+    )
+    mcux_add_armgcc_configuration(
+        CC "-include tfm_ns_test_compat.h"
     )
 endif() 
 
@@ -2073,6 +2182,7 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_large.ns_test_configs)
     mcux_add_macro(
          CC "-DTFM_CRYPTO_TEST_ALG_CBC\
+            -DTFM_CRYPTO_TEST_SINGLE_PART_FUNCS\
             -DTFM_CRYPTO_TEST_ALG_CCM\
             -DTFM_CRYPTO_TEST_ALG_GCM\
             -DTFM_CRYPTO_TEST_ALG_SHA_512\
@@ -2086,6 +2196,7 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_medium.ns_test_configs)
     mcux_add_macro(
          CC "-DTFM_CRYPTO_TEST_ALG_CCM\
+            -DTFM_CRYPTO_TEST_SINGLE_PART_FUNCS\
             -DTFM_CRYPTO_TEST_ECDH\
             -DTFM_CRYPTO_TEST_UNSUPPORTED_ALG\
             "
@@ -2157,12 +2268,24 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.attestation.asymmetric)
     mcux_add_source(
         SOURCES 
         #tf-m/platform/ext/common/template/tfm_initial_attest_pub_key.c 
-        tf-m/lib/ext/t_cose/src/t_cose_sign1_sign.c 
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign1_sign.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign_sign.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_key.c
+        tf-m/lib/ext/t_cose_src/src/t_cose_signature_sign_main.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_verify_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_key.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_main.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_parameters.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_main.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES tf-m/lib/ext/t_cose/inc
+        INCLUDES tf-m/lib/ext/t_cose_src/inc
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -2174,12 +2297,12 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.attestation.symmetric)
     )
     mcux_add_source(
         SOURCES 
-        tf-m/lib/ext/t_cose/src/t_cose_mac0_sign.c
-        tf-m/lib/ext/t_cose/inc/t_cose_mac0_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_mac0_sign.c
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_mac0_sign.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
-        INCLUDES tf-m/lib/ext/t_cose/inc
+        INCLUDES tf-m/lib/ext/t_cose_src/inc
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -2187,6 +2310,13 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.attestation)
     mcux_add_macro(
          CC "-DT_COSE_USE_PSA_CRYPTO\
+            -DT_COSE_DISABLE_CONTENT_TYPE\
+            -DT_COSE_DISABLE_COSE_SIGN\
+            -DT_COSE_DISABLE_KEYWRAP\
+            -DT_COSE_DISABLE_PS256\
+            -DT_COSE_DISABLE_PS384\
+            -DT_COSE_DISABLE_PS512\
+            -DT_COSE_DISABLE_SHORT_CIRCUIT_SIGN\
             "
     )
     mcux_add_source(
@@ -2196,17 +2326,18 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.attestation)
         tf-m/secure_fw/partitions/initial_attestation/attest_token.h 
         tf-m/secure_fw/partitions/initial_attestation/attest_key.h 
         tf-m/secure_fw/spm/include/boot/tfm_boot_status.h 
-        tf-m/lib/ext/t_cose/src/t_cose_crypto.h 
-        tf-m/lib/ext/t_cose/crypto_adapters/t_cose_psa_crypto.c 
-        tf-m/lib/ext/t_cose/src/t_cose_parameters.c 
-        tf-m/lib/ext/t_cose/src/t_cose_parameters.h 
-        tf-m/lib/ext/t_cose/src/t_cose_sign1_sign.c 
-        tf-m/lib/ext/t_cose/src/t_cose_standard_constants.h 
-        tf-m/lib/ext/t_cose/src/t_cose_util.c 
-        tf-m/lib/ext/t_cose/src/t_cose_util.h 
-        tf-m/lib/ext/t_cose/inc/t_cose_common.h 
-        tf-m/lib/ext/t_cose/inc/q_useful_buf.h 
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/src/t_cose_crypto.h 
+        tf-m/lib/ext/t_cose_src/crypto_adapters/t_cose_psa_crypto.c 
+        tf-m/lib/ext/t_cose_src/crypto_adapters/t_cose_psa_crypto.h 
+        tf-m/lib/ext/t_cose_src/src/t_cose_parameters.c 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_parameters.h 
+        tf-m/lib/ext/t_cose_src/src/t_cose_sign1_sign.c 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_standard_constants.h 
+        tf-m/lib/ext/t_cose_src/src/t_cose_util.c 
+        tf-m/lib/ext/t_cose_src/src/t_cose_util.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_common.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/q_useful_buf.h 
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_sign.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
@@ -2214,8 +2345,8 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.attestation)
         tf-m/secure_fw/partitions/initial_attestation 
         tf-m/secure_fw/spm/include 
         tf-m/secure_fw/spm/include/boot 
-        tf-m/lib/ext/t_cose/src 
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/src 
+        tf-m/lib/ext/t_cose_src/inc
         tf-m/.
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -2333,7 +2464,7 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.irq_slih)
     mcux_add_macro(
          CC "-DTFM_PARTITION_SLIH_TEST\
-		     -DTEST_NS_SLIH_IRQ\
+             -DTEST_NS_SLIH_IRQ\
             "
     )
     mcux_add_source(
@@ -2359,7 +2490,7 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.irq_flih)
     mcux_add_macro(
          CC "-DTFM_PARTITION_FLIH_TEST\
-		     -DTEST_NS_FLIH_IRQ\
+             -DTEST_NS_FLIH_IRQ\
             "
     )
     mcux_add_source(
@@ -2414,21 +2545,21 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.ns.test.tcose)
     )
     mcux_add_source(
         SOURCES
-        tf-m/lib/ext/t_cose/test/t_cose_make_test_messages.c
-        tf-m/lib/ext/t_cose/test/t_cose_make_test_messages.h
-        tf-m/lib/ext/t_cose/test/t_cose_make_psa_test_key.c
-        tf-m/lib/ext/t_cose/test/t_cose_make_test_pub_key.h
-        tf-m/lib/ext/t_cose/test/t_cose_sign_verify_test.c
-        tf-m/lib/ext/t_cose/test/t_cose_sign_verify_test.h
-        tf-m/lib/ext/t_cose/test/t_cose_test.c
-        tf-m/lib/ext/t_cose/test/t_cose_test.h
-        tf-m/lib/ext/t_cose/test/run_tests.c
-        tf-m/lib/ext/t_cose/test/run_tests.h
+        tf-m/lib/ext/t_cose_src/test/t_cose_make_test_messages.c
+        tf-m/lib/ext/t_cose_src/test/t_cose_make_test_messages.h
+        tf-m/lib/ext/t_cose_src/test/t_cose_make_psa_test_key.c
+        tf-m/lib/ext/t_cose_src/test/t_cose_make_test_pub_key.h
+        tf-m/lib/ext/t_cose_src/test/t_cose_sign_verify_test.c
+        tf-m/lib/ext/t_cose_src/test/t_cose_sign_verify_test.h
+        tf-m/lib/ext/t_cose_src/test/t_cose_test.c
+        tf-m/lib/ext/t_cose_src/test/t_cose_test.h
+        tf-m/lib/ext/t_cose_src/test/run_tests.c
+        tf-m/lib/ext/t_cose_src/test/run_tests.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES
-        tf-m/lib/ext/t_cose/test
+        tf-m/lib/ext/t_cose_src/test
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -2792,6 +2923,18 @@ if (CONFIG_MCUX_COMPONENT_middleware.psatest.ns.crypto)
         psa-arch-tests/api-tests/dev_apis/crypto/test_c061/test_c061.h
         psa-arch-tests/api-tests/dev_apis/crypto/test_c061/test_data.h
         psa-arch-tests/api-tests/dev_apis/crypto/test_c061/test_entry_c061.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c062/test_c062.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c062/test_c062.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c062/test_data.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c062/test_entry_c062.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c063/test_c063.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c063/test_c063.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c063/test_data.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c063/test_entry_c063.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c066/test_c066.c
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c066/test_c066.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c066/test_data.h
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c066/test_entry_c066.c
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
@@ -2859,6 +3002,9 @@ if (CONFIG_MCUX_COMPONENT_middleware.psatest.ns.crypto)
         psa-arch-tests/api-tests/dev_apis/crypto/test_c059
         psa-arch-tests/api-tests/dev_apis/crypto/test_c060
         psa-arch-tests/api-tests/dev_apis/crypto/test_c061
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c062
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c063
+        psa-arch-tests/api-tests/dev_apis/crypto/test_c066
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()
@@ -2919,13 +3065,18 @@ endif()
 if (CONFIG_MCUX_COMPONENT_middleware.psatest.ns.t_cose)
     mcux_add_source(
         SOURCES 
-        tf-m/lib/ext/t_cose/inc/t_cose_sign1_sign.h
-        tf-m/lib/ext/t_cose/inc/t_cose_common.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign1_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_sign_sign.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_key.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_main.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_main.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_signature_sign_eddsa.h
+        tf-m/lib/ext/t_cose_src/inc/t_cose/t_cose_common.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
     mcux_add_include(
         INCLUDES
-        tf-m/lib/ext/t_cose/inc
+        tf-m/lib/ext/t_cose_src/inc/t_cose
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
 endif()

@@ -1,5 +1,5 @@
 #
-# Copyright 2025 NXP
+# Copyright 2025-2026 NXP
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
@@ -23,8 +23,8 @@ include (${SdkRootDirPath}/middleware/tfm/tf-m/mcux/CMakeLists.txt OPTIONAL)
 
 #add common cc-define for tfm_s_reg_suites lib 
 mcux_add_macro(
-     CC "-DTFM_SPM_LOG_LEVEL=TFM_SPM_LOG_LEVEL_INFO\
-       -DTFM_SP_LOG_RAW_ENABLED\
+     CC "-DLOG_LEVEL=LOG_LEVEL_INFO\
+       -DLOG_LEVEL_UNPRIV=LOG_LEVEL_INFO\
        -DTFM_PARTITION_LOG_LEVEL=TFM_PARTITION_LOG_LEVEL_INFO\
        -DPLATFORM_NO_FLASH\
        -DDAUTH_CHIP_DEFAULT\

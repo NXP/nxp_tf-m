@@ -13,6 +13,7 @@ menu "TF-M (Trusted Firmware-M)"
 
     config MCUX_COMPONENT_middleware.tfm.common_headers
         bool
+        select MCUX_COMPONENT_middleware.mbedtls.tf_psa_crypto.common_headers
 
     menu "Secure Processing Environment"    
         config MCUX_COMPONENT_middleware.tfm.s
@@ -58,25 +59,18 @@ menu "TF-M (Trusted Firmware-M)"
         menu "Partitions"
             config MCUX_COMPONENT_middleware.tfm.s.platform
                 bool "Platform"
-                select MCUX_COMPONENT_middleware.tfm.s.platform.sp_common if (!(MCUX_HW_DEVICE_RW610 || MCUX_HW_DEVICE_RW612))
-                select MCUX_COMPONENT_middleware.tfm.s.platform.sp_rw61x if (MCUX_HW_DEVICE_RW610 || MCUX_HW_DEVICE_RW612)
-
-            config MCUX_COMPONENT_middleware.tfm.s.platform.sp_common
-                bool
-                depends on !(MCUX_HW_DEVICE_RW610 || MCUX_HW_DEVICE_RW612)
-
-            config MCUX_COMPONENT_middleware.tfm.s.platform.sp_rw61x
-                bool
-                depends on MCUX_HW_DEVICE_RW610 || MCUX_HW_DEVICE_RW612
+                default y if MCUX_COMPONENT_middleware.tfm.s
 
             config MCUX_COMPONENT_middleware.tfm.s.crypto
                 bool "Crypto"
                 select MCUX_COMPONENT_component.psa_crypto_driver.els_pkc if ((MCUX_HW_DEVICE_RW610 || MCUX_HW_DEVICE_RW612 || MCUX_HW_DEVICE_MCXN546 || MCUX_HW_DEVICE_MCXN547 || MCUX_HW_DEVICE_MCXN946 || MCUX_HW_DEVICE_MCXN947 || MCUX_HW_DEVICE_MCXN235 || MCUX_HW_DEVICE_MCXN236 || MCUX_HW_DEVICE_MCXN247 || MCUX_HW_DEVICE_MCXN526 || MCUX_HW_DEVICE_MCXN527 || MCUX_HW_DEVICE_MCXN536 || MCUX_HW_DEVICE_MCXN537 || MCUX_HW_DEVICE_MCXN556S || MCUX_HW_DEVICE_MCXN557S || MCUX_HW_DEVICE_MCXN556T || MCUX_HW_DEVICE_MCXN557T || MCUX_HW_DEVICE_MCXN246T || MCUX_HW_DEVICE_MCXN247T || MCUX_HW_DEVICE_MCXN527T || MCUX_HW_DEVICE_MCXN536T || MCUX_HW_DEVICE_MCXN537T || MCUX_HW_DEVICE_MCXN546T || MCUX_HW_DEVICE_MCXN547T || MCUX_HW_DEVICE_MCXN946T || MCUX_HW_DEVICE_MCXN947T || MCUX_HW_DEVICE_MIMXRT735S || MCUX_HW_DEVICE_MIMXRT758S || MCUX_HW_DEVICE_MIMXRT798S))
                 select MCUX_COMPONENT_component.psa_crypto_driver.ele_s200 if ((MCUX_HW_DEVICE_KW45Z41052 || MCUX_HW_DEVICE_KW45Z41053 || MCUX_HW_DEVICE_KW45Z41082 || MCUX_HW_DEVICE_KW45Z41083 || MCUX_HW_DEVICE_KW45B41Z82 || MCUX_HW_DEVICE_KW45B41Z52 || MCUX_HW_DEVICE_KW45B41Z53 || MCUX_HW_DEVICE_KW45B41Z83 || MCUX_HW_DEVICE_MCXW716C || MCUX_HW_DEVICE_MCXW716A || MCUX_HW_DEVICE_MCXW727A || MCUX_HW_DEVICE_MCXW727C || MCUX_HW_DEVICE_MCXW727D || MCUX_HW_DEVICE_KW47B42Z83 || MCUX_HW_DEVICE_KW47B42Z96 || MCUX_HW_DEVICE_KW47B42Z97 || MCUX_HW_DEVICE_KW47B42ZB2 || MCUX_HW_DEVICE_KW47B42ZB3 || MCUX_HW_DEVICE_KW47B42ZB6 || MCUX_HW_DEVICE_KW47B42ZB7 || MCUX_HW_DEVICE_KW47Z42082 || MCUX_HW_DEVICE_KW47Z42092 || MCUX_HW_DEVICE_KW47Z420B2 || MCUX_HW_DEVICE_KW47Z420B3))
-                select MCUX_COMPONENT_middleware.mbedtls3x.crypto
-                imply MCUX_COMPONENT_middleware.mbedtls3x.port.psa_crypto_config if (!MCUX_COMPONENT_middleware.tfm.s)
-                imply MCUX_COMPONENT_middleware.mbedtls3x.port.only_accelerator_config if (MCUX_COMPONENT_middleware.tfm.s)
-                select MCUX_COMPONENT_middleware.mbedtls3x.p256m if (MCUX_COMPONENT_middleware.tfm.profile_medium && MCUX_COMPONENT_middleware.tfm.s)
+                select MCUX_COMPONENT_middleware.mbedtls.tf_psa_crypto if (MCUX_COMPONENT_middleware.tfm.s)
+                select MCUX_COMPONENT_middleware.mbedtls.tf_psa_crypto.builtin_driver
+                select MCUX_COMPONENT_middleware.mbedtls.tf_psa_crypto.driver_p256m
+                #if (!MCUX_COMPONENT_middleware.tfm.s.accelerator)
+                #imply MCUX_COMPONENT_middleware.mbedtls3x.port.only_accelerator_config if (MCUX_COMPONENT_middleware.tfm.s)
+                #select MCUX_COMPONENT_middleware.mbedtls3x.p256m if (MCUX_COMPONENT_middleware.tfm.profile_medium && MCUX_COMPONENT_middleware.tfm.s)
 
             menu "Initial Attestation"
                 config MCUX_COMPONENT_middleware.tfm.s.initial_attestation
@@ -384,6 +378,7 @@ menu "TF-M (Trusted Firmware-M)"
     config MCUX_COMPONENT_middleware.tfm.ns
         bool "TF-M Non Secure"
         select MCUX_COMPONENT_middleware.tfm.ns.board
+
         if MCUX_COMPONENT_middleware.tfm.ns
             choice
                 prompt "OS Wrapper"
@@ -395,6 +390,7 @@ menu "TF-M (Trusted Firmware-M)"
                 config MCUX_COMPONENT_middleware.tfm.ns.os_wrapper.rtos
                     bool "RTOS"
             endchoice
+
         endif
 
     config MCUX_COMPONENT_middleware.tfm.ns.board
