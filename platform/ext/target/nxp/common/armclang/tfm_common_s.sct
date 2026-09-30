@@ -1,6 +1,6 @@
 /*
- * Copyright (c) 2017-2023 Arm Limited. All rights reserved.
- * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -35,6 +35,9 @@ LR_FLASH_CONFIG M_BOOT_FLASH_CONF_START {
 // --------- NXP end --------------
   
 LR_CODE S_CODE_START S_CODE_SIZE {
+    PT_RO_START +0 ALIGN TFM_LINKER_PT_RO_ALIGNMENT EMPTY 0x0 {
+        /* Position tag: code + RO-data */
+    }
 
     /****  This initial section contains common code for secure binary */
     ER_VECTORS S_CODE_START S_CODE_VECTOR_TABLE_SIZE {
@@ -79,7 +82,6 @@ LR_CODE S_CODE_START S_CODE_SIZE {
 
     /**** Unprivileged Secure code start here */
     TFM_UNPRIV_CODE_START +0 ALIGN TFM_LINKER_UNPRIV_CODE_ALIGNMENT {
-        *(SFN)
         * (+RO)
     }
 
@@ -96,10 +98,7 @@ LR_CODE S_CODE_START S_CODE_SIZE {
      * The first loaded partition will be inited at last in SFN model.
      */
     TFM_SP_LOAD_LIST +0 ALIGN 4 {
-        *(.part_load_priority_lowest)
-        *(.part_load_priority_low)
-        *(.part_load_priority_normal)
-        *(.part_load_priority_high)
+        *(.part_load)
     }
 
     /**** PSA RoT RO part (CODE + RODATA) start here */
@@ -114,6 +113,19 @@ LR_CODE S_CODE_START S_CODE_SIZE {
         *tfm_psa_rot_partition* (+RO-CODE, +RO-DATA)
         *libplatform_s* (TFM_*_PSA-ROT_ATTR_FN)
         *.o (TFM_*_PSA-ROT_ATTR_FN)
+        *tfm_psa_rot_partition* (+RO-CODE, +RO-DATA)
+        *libplatform_s* (TFM_*_PSA-ROT_ATTR_FN)
+        *.o (TFM_*_PSA-ROT_ATTR_FN)
+        *tfm_*partition_its.* (+RO-CODE, +RO-DATA)
+        *(TFM_SP_ITS_PSA-ROT_ATTR_FN)
+        *tfm_*partition_crypto.* (+RO-CODE, +RO-DATA)
+        *tfpsacrypto.* (+RO-CODE, +RO-DATA)
+        *tfpsacrypto*acceleration.* (+RO-CODE, +RO-DATA)
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_FN)
+        *tfm_*partition_platform.* (+RO-CODE, +RO-DATA)
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_FN)
+        *tfm_*partition_lds.* (+RO-CODE, +RO-DATA)
+        *(TFM_SP_LDS_PSA-ROT_ATTR_FN)
     }
 
     /*
@@ -135,6 +147,8 @@ LR_CODE S_CODE_START S_CODE_SIZE {
         *tfm_app_rot_partition* (+RO-CODE, +RO-DATA)
         *libplatform_s* (TFM_*_APP-ROT_ATTR_FN)
         *.o (TFM_*_APP-ROT_ATTR_FN)
+        *tfm_*partition_ps.* (+RO-CODE, +RO-DATA)
+        *(TFM_SP_PS_APP-ROT_ATTR_FN)
 // --------- NXP --------------
 // #ifdef TFM_PARTITION_PROTECTED_STORAGE
         *tfm_ps_req_mngr.*  (+RO)
@@ -269,6 +283,9 @@ LR_CODE S_CODE_START S_CODE_SIZE {
                   S_RAM_CODE_START + S_RAM_CODE_SIZE)
 #endif
 #endif /* S_RAM_CODE_START */
+    PT_RO_END +0 ALIGN TFM_LINKER_PT_RO_ALIGNMENT EMPTY 0x0 {
+        /* Position tag */
+    }
 
     /**** Base address of secure data area */
     TFM_SECURE_DATA_START S_DATA_START EMPTY 0x0{                 //NXP
@@ -295,12 +312,14 @@ LR_CODE S_CODE_START S_CODE_SIZE {
     }
 #endif
 
+#ifdef BOOT_TFM_SHARED_DATA_SIZE
     /* Shared area between BL2 and runtime to exchange data */
-    TFM_SHARED_DATA +0 ALIGN TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT OVERLAY EMPTY BOOT_TFM_SHARED_DATA_SIZE {
+    TFM_SHARED_DATA +0 ALIGN TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT EMPTY BOOT_TFM_SHARED_DATA_SIZE {
     }
+#endif
 
     /* MSP */
-    ARM_LIB_STACK +0 ALIGN TFM_LINKER_MSP_STACK_ALIGNMENT OVERLAY EMPTY S_MSP_STACK_SIZE - 0x8 {
+    ARM_LIB_STACK +0 ALIGN TFM_LINKER_MSP_STACK_ALIGNMENT EMPTY S_MSP_STACK_SIZE - 0x8 {
     }
 
     STACKSEAL +0 EMPTY 0x8 {
@@ -312,6 +331,12 @@ LR_CODE S_CODE_START S_CODE_SIZE {
 #if defined(CONFIG_TFM_PARTITION_META)
     TFM_SP_META_PTR +0 ALIGN TFM_LINKER_SP_META_PTR_ALIGNMENT {
         *(.bss.SP_META_PTR_SPRTL_INST)
+    }
+    /*
+     * This empty, zero long execution region is here to mark the end address
+     * of TFM partition metadata pointer region.
+     */
+    TFM_SP_META_PTR_END +0 ALIGN TFM_LINKER_SP_META_PTR_ALIGNMENT EMPTY 0x0 {
     }
 #endif
 
@@ -419,12 +444,14 @@ LR_CODE S_CODE_START S_CODE_SIZE {
      * Move BL2 shared area and MSP stack to the beginning of privileged data
      * area on Armv6-M/v7-M platforms.
      */
+#ifdef BOOT_TFM_SHARED_DATA_SIZE
     /* Shared area between BL2 and runtime to exchange data */
-    TFM_SHARED_DATA +0 ALIGN TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT OVERLAY EMPTY BOOT_TFM_SHARED_DATA_SIZE {
+    TFM_SHARED_DATA +0 ALIGN TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT EMPTY BOOT_TFM_SHARED_DATA_SIZE {
     }
+#endif
 
     /* MSP */
-    ARM_LIB_STACK +0 ALIGN TFM_LINKER_MSP_STACK_ALIGNMENT OVERLAY EMPTY S_MSP_STACK_SIZE {
+    ARM_LIB_STACK +0 ALIGN TFM_LINKER_MSP_STACK_ALIGNMENT EMPTY S_MSP_STACK_SIZE {
     }
 #endif /* defined(__ARM_ARCH_6M__) || defined(__ARM_ARCH_7M__) || \
         * defined(__ARM_ARCH_7EM__) */
@@ -442,18 +469,12 @@ LR_CODE S_CODE_START S_CODE_SIZE {
 
     /**** The runtime partition placed order is same as load partition */
     ER_PART_RT_POOL +0 ALIGN 4 {
-        *(.bss.part_runtime_priority_lowest)
-        *(.bss.part_runtime_priority_low)
-        *(.bss.part_runtime_priority_normal)
-        *(.bss.part_runtime_priority_high)
+        *(.bss.part_runtime)
     }
 
     /**** The runtime service placed order is same as load partition */
     ER_SERV_RT_POOL +0 ALIGN 4 {
-        *(.bss.serv_runtime_priority_lowest)
-        *(.bss.serv_runtime_priority_low)
-        *(.bss.serv_runtime_priority_normal)
-        *(.bss.serv_runtime_priority_high)
+        *(.bss.serv_runtime)
     }
 
     /**** PSA RoT DATA start here */
@@ -468,6 +489,17 @@ LR_CODE S_CODE_START S_CODE_SIZE {
         *tfm_psa_rot_partition* (+RW +ZI)
         *.o(TFM_*_PSA-ROT_ATTR_RW)
         *.o(TFM_*_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_its.* (+RW +ZI)
+        *(TFM_SP_ITS_PSA-ROT_ATTR_RW)
+        *(TFM_SP_ITS_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_crypto.* (+RW +ZI)
+        *tfpsacrypto.* (+RW +ZI)
+        *tfpsacrypto*acceleration.* (+RW +ZI)
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_RW)
+        *(TFM_SP_CRYPTO_PSA-ROT_ATTR_ZI)
+        *tfm_*partition_platform.* (+RW +ZI)
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_RW)
+        *(TFM_SP_PLATFORM_PSA-ROT_ATTR_ZI)
     }
 
     /*
@@ -498,7 +530,8 @@ LR_CODE S_CODE_START S_CODE_SIZE {
 LR_NS_PARTITION NS_PARTITION_START {
     /* Reserved place for NS application.
      * No code will be placed here, just address of this region is used in the
-     * secure code to configure certain HW components.
+     * secure code to configure certain HW components. This generates an empty
+     * execution region description warning during linking.
      */
     ER_NS_PARTITION NS_PARTITION_START EMPTY NS_PARTITION_SIZE {        //NXP to avoid warning
     }

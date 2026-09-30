@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2017-2023 Arm Limited. All rights reserved.
+ * Copyright (c) 2017-2024 Arm Limited. All rights reserved.
  * Copyright (c) 2020-2021 IAR Systems AB
- * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
+ * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,6 +25,10 @@
  * Note: it should be included after region_defs.h to let platform define
  * default values if needed. */
 #include "tfm_s_linker_alignments.h"
+
+/* position tag block : code + RO-data */
+define block PT_RO_START with alignment = TFM_LINKER_PT_RO_ALIGNMENT, size = 0 { };
+define block PT_RO_END with alignment = TFM_LINKER_PT_RO_ALIGNMENT, size = 0 { };
 
 // --------- NXP --------------
 #ifdef M_BOOT_FLASH_CONF_START
@@ -56,7 +60,6 @@ define block ER_TFM_CODE with fixed order, alignment = 8, maximum size = S_CODE_
 };
 
 define block TFM_UNPRIV_CODE_START with alignment = TFM_LINKER_UNPRIV_CODE_ALIGNMENT {
-       section SFN,
        readonly
        };
 
@@ -72,10 +75,7 @@ define block TFM_UNPRIV_CODE_END with alignment = TFM_LINKER_UNPRIV_CODE_ALIGNME
      * The first loaded partition will be inited at last in SFN model.
      */
 define block TFM_SP_LOAD_LIST with alignment = 4 {
-    ro section .part_load_priority_lowest object load_info_*.o,
-    ro section .part_load_priority_low object load_info_*.o,
-    ro section .part_load_priority_normal object load_info_*.o,
-    ro section .part_load_priority_high object load_info_*.o,
+    ro section .part_load object load_info_*.o,
 };
 
     /**** PSA RoT RO part (CODE + RODATA) start here */
@@ -246,9 +246,6 @@ define block TFM_SECURE_DATA_START with size = 0 { };
     /* Shared area between BL2 and runtime to exchange data */
 define block TFM_SHARED_DATA with alignment = TFM_LINKER_BL2_SHARED_DATA_ALIGNMENT, size = BOOT_TFM_SHARED_DATA_SIZE { };
 define block ARM_LIB_STACK with alignment = TFM_LINKER_MSP_STACK_ALIGNMENT, size = S_MSP_STACK_SIZE - 0x8 { };
-define overlay STACK_DATA {block TFM_SHARED_DATA};
-define overlay STACK_DATA {block ARM_LIB_STACK};
-
 define block STACKSEAL with size = 0x8 { };
 
 keep {block TFM_SHARED_DATA, block ARM_LIB_STACK};
@@ -260,6 +257,12 @@ keep {block TFM_SHARED_DATA, block ARM_LIB_STACK};
 define block TFM_SP_META_PTR with alignment = TFM_LINKER_SP_META_PTR_ALIGNMENT {
     zi section .bss.SP_META_PTR_SPRTL_INST
        };
+
+    /*
+     * This empty, zero long execution region is here to mark the end address
+     * of TFM partition metadata pointer region.
+     */
+define block TFM_SP_META_PTR_END with alignment = TFM_LINKER_SP_META_PTR_ALIGNMENT, size = 0 { };
 #endif
 
 define block TFM_APP_RW_STACK_START with alignment = TFM_LINKER_APP_ROT_LINKER_DATA_ALIGNMENT, size = 0 { };
@@ -345,9 +348,6 @@ define block TFM_SHARED_DATA with alignment = TFM_LINKER_BL2_SHARED_DATA_ALIGNME
     /* MSP */
 define block ARM_LIB_STACK with alignment = TFM_LINKER_MSP_STACK_ALIGNMENT, size = S_MSP_STACK_SIZE { };
 
-define overlay STACK_DATA {block TFM_SHARED_DATA};
-define overlay STACK_DATA {block ARM_LIB_STACK};
-
 keep {block TFM_SHARED_DATA, block ARM_LIB_STACK};
 #endif /* (defined(__ARM6M__) && (__CORE__ == __ARM6M__)) || \
         * (defined(__ARM7M__) && (__CORE__ == __ARM7M__)) || \
@@ -363,18 +363,12 @@ define block ER_TFM_DATA          with alignment = 8 {readwrite};
 
 /* The runtime partition placed order is same as load partition */
 define block ER_PART_RT_POOL      with alignment = 4 {
-    zi section .bss.part_runtime_priority_lowest,
-    zi section .bss.part_runtime_priority_low,
-    zi section .bss.part_runtime_priority_normal,
-    zi section .bss.part_runtime_priority_high,
+    zi section .bss.part_runtime
 };
 
 /* The runtime service placed order is same as load partition */
 define block ER_SERV_RT_POOL      with alignment = 4 {
-    zi section .bss.serv_runtime_priority_lowest,
-    zi section .bss.serv_runtime_priority_low,
-    zi section .bss.serv_runtime_priority_normal,
-    zi section .bss.serv_runtime_priority_high,
+    zi section .bss.serv_runtime
 };
 
 keep {block ER_PART_RT_POOL, block ER_SERV_RT_POOL};
@@ -443,6 +437,7 @@ define block LR_CODE with fixed order, maximum size = S_CODE_SIZE {
         */
 #endif
 #endif
+       block PT_RO_START,
        block ER_TFM_CODE,
        block TFM_UNPRIV_CODE_START,
        block TFM_UNPRIV_CODE_END,
@@ -472,13 +467,18 @@ define block LR_CODE with fixed order, maximum size = S_CODE_SIZE {
      * of APP RoT code.
      */
        block TFM_APP_CODE_END,
+       block PT_RO_END,
        };
 
 do not initialize  {
    section .noinit,
    rw section .ramvec
    };
-
+initialize by copy with packing = none { readwrite }
+#ifndef S_RAM_CODE_START
+       except { section .textrw }
+#endif
+       ;
 if (isdefinedsymbol(__USE_DLIB_PERTHREAD))
 {
   // Required in a multi-threaded application
@@ -506,7 +506,8 @@ define block DATA with fixed order {
      (defined(__ARM8M_BASELINE__) && (__CORE__ == __ARM8M_BASELINE__)) || \
      (defined(__ARM8EM_MAINLINE__) && (__CORE__ == __ARM8EM_MAINLINE__)))
     /* Shared area between BL2 and runtime to exchange data */
-    overlay STACK_DATA,
+    block TFM_SHARED_DATA,
+    block ARM_LIB_STACK,
     block STACKSEAL,
 #endif /* (defined(__ARM8M_MAINLINE__) && (__CORE__ == __ARM8M_MAINLINE__)) || \
         * (defined(__ARM8M_BASELINE__) && (__CORE__ == __ARM8M_BASELINE__)) || \
@@ -514,6 +515,7 @@ define block DATA with fixed order {
 
 #if defined(CONFIG_TFM_PARTITION_META)
     block TFM_SP_META_PTR,
+    block TFM_SP_META_PTR_END,
 #endif
 
     /**** APP RoT DATA start here */
