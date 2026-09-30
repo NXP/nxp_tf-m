@@ -38,10 +38,15 @@
  * this some of the values are redefined here with different names, these are
  * marked with comment.
  */
-
+#if defined(MCU_SDK_REGRESSION)
+/* Size of a Secure and of a Non-secure image */
+#define FLASH_S_PARTITION_SIZE              (224 * 1024)       /* S partition: 224 KB : (0x38000)  */
+#define FLASH_NS_PARTITION_SIZE             (160 * 1024)       /* NS partition: 160 KB : (0x28000)  */
+#else
 /* Size of a Secure and of a Non-secure image */
 #define FLASH_S_PARTITION_SIZE              (192 * 1024)       /* S partition: 192 KB : (0x30000)  */
 #define FLASH_NS_PARTITION_SIZE             (192 * 1024)       /* NS partition: 192 KB : (0x30000)  */
+#endif
 
 /* Sector size of flash hardware (erase/program) */
 #define FLASH_AREA_IMAGE_SECTOR_SIZE        (8192U)            /* 8k. Flash memory erase operation granularity. FSL_FEATURE_SYSCON_FLASH_SECTOR_SIZE_BYTES */

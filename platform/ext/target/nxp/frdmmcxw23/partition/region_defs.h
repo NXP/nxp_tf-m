@@ -29,7 +29,7 @@
 #define S_PSP_STACK_SIZE        (0x0000400)
 
 #define NS_HEAP_SIZE            (0x0000200)
-#define NS_STACK_SIZE           (0x0000100)
+#define NS_STACK_SIZE           (0x0000200)
 
 /* eFlash MPC granularity is 4 KB on Musca_B1. Alignment
 * of partitions is defined in accordance with this constraint.
