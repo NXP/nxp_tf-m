@@ -27,12 +27,8 @@
 #else
 #include "fsl_k4_flash.h"
 #endif
-#include "tfm_spm_log.h"
+#include "tfm_log.h"
 #include "critical_section.h"
-
-
-//#undef TARGET_DEBUG_LOG
-//#define TARGET_DEBUG_LOG 1 //DM
 
 #ifndef ARG_UNUSED
 #define ARG_UNUSED(arg)  ((void)arg)
@@ -184,15 +180,11 @@ static int32_t ARM_Flash_Initialize(ARM_Flash_SignalEvent_t cb_event)
         status = FLASH_Init(&FLASH0_DEV->flash_config);
         if (status == kStatus_FLASH_Success)
         {
-        #if TARGET_DEBUG_LOG
-            SPMLOG_DBGMSG("\r\n Successfully initialized flash\r\n ");
-        #endif
+            //INFO_RAW("[FLASH] Initialization success\r\n");
         }
         else
         {
-        #if TARGET_DEBUG_LOG
-            SPMLOG_DBGMSG("\r\n NOR Flash initialization failed!\r\n");
-        #endif
+            ERROR_RAW("[FLASH] Initialization failed: 0x%x\r\n", (unsigned)status);
             return ARM_DRIVER_ERROR;
         }
 
@@ -211,10 +203,6 @@ static int32_t ARM_Flash_Initialize(ARM_Flash_SignalEvent_t cb_event)
         flash_cache_disable();
 #endif
 #endif
-
-        #if TARGET_DEBUG_LOG
-            SPMLOG_DBGMSG("\r\n***NOR Flash Initialization Success!***\r\n");
-        #endif
 
         flash_init_is_done = true;
     }
@@ -254,9 +242,8 @@ static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
     /* Check Flash memory boundaries */
     is_valid = is_range_valid(FLASH0_DEV, addr + cnt);
     if(is_valid != true) {
-    #if TARGET_DEBUG_LOG
-        SPMLOG_DBGMSG("\r\n***NOR Flash Read error parameters!***\r\n");
-    #endif
+        ERROR_RAW("[FLASH] ReadData: invalid range addr=0x%x cnt=0x%x\r\n",
+                  (unsigned)addr, (unsigned)cnt);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
@@ -280,9 +267,8 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
     if(!(is_range_valid(FLASH0_DEV, addr + cnt) &&
          is_write_aligned(FLASH0_DEV, addr)     &&
          is_write_aligned(FLASH0_DEV, cnt)      )) {
-    #if TARGET_DEBUG_LOG
-        SPMLOG_DBGMSG("\r\n***NOR Flash Program error parameters!***\r\n");
-    #endif
+        ERROR_RAW("[FLASH] ProgramData: invalid params addr=0x%x cnt=0x%x\r\n",
+                  (unsigned)addr, (unsigned)cnt);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
@@ -296,6 +282,8 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
 #endif    
     CRITICAL_SECTION_LEAVE(cs);
     if (status != kStatus_FLASH_Success) {
+        ERROR_RAW("[FLASH] ProgramData: FLASH_Program failed: 0x%x addr=0x%x\r\n",
+                  (unsigned)status, (unsigned)addr);
         return ARM_DRIVER_ERROR;
     }    
 
@@ -308,9 +296,8 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
             void *dst = (void *)addr;
 	    if (memcmp(dst, data, cnt))
             {
-            #if TARGET_DEBUG_LOG
-                SPMLOG_DBGMSG("\r\n***NOR Flash program Check Failed!***\r\n");
-            #endif
+                ERROR_RAW("[FLASH] ProgramData: verify failed at addr=0x%x\r\n",
+                          (unsigned)addr);
                 break;
             }
         }
@@ -327,9 +314,8 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
 
     if(!(is_range_valid(FLASH0_DEV, addr) &&
          is_erase_aligned(FLASH0_DEV, addr) )) {
-    #if TARGET_DEBUG_LOG
-        SPMLOG_DBGMSG("\r\n***NOR Flash Erase error parameters!***\r\n");
-    #endif
+        ERROR_RAW("[FLASH] EraseSector: invalid params addr=0x%x\r\n",
+                  (unsigned)addr);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
@@ -339,6 +325,8 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
     status = FLASH_Erase(&FLASH0_DEV->flash_config, FMU0, addr, FLASH0_DEV->data->sector_size, kFLASH_ApiEraseKey);
     CRITICAL_SECTION_LEAVE(cs);
     if (status != kStatus_FLASH_Success) {
+        ERROR_RAW("[FLASH] EraseSector: FLASH_Erase failed: 0x%x addr=0x%x\r\n",
+                  (unsigned)status, (unsigned)addr);
         return ARM_DRIVER_ERROR;
     }
 
@@ -347,6 +335,8 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
     status = FLASH_VerifyEraseSector(&FLASH0_DEV->flash_config, FMU0, addr, FLASH0_DEV->data->sector_size);
     CRITICAL_SECTION_LEAVE(cs);
     if (kStatus_FLASH_Success != status) {
+        ERROR_RAW("[FLASH] EraseSector: verify erase failed: 0x%x addr=0x%x\r\n",
+                  (unsigned)status, (unsigned)addr);
         return ARM_DRIVER_ERROR;
     }
     
