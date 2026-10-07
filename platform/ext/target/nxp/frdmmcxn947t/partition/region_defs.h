@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2017-2023 Arm Limited. All rights reserved.
- * Copyright 2019-2025 NXP
+ * Copyright 2019-2026 NXP
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,10 @@
 
 #include "flash_layout.h"
 
+#ifdef BL2
+#define BL2_HEAP_SIZE           (0x0001000)
+#define BL2_MSP_STACK_SIZE      (0x0001800)
+#endif
 
 #ifdef ENABLE_HEAP
     #define S_HEAP_SIZE         (0x0001000)
@@ -68,8 +72,6 @@
  * by the bootloader.
  */
 #ifdef BL2
-#define BL2_HEADER_SIZE      (0x400)       /* 1 KB */
-#define BL2_TRAILER_SIZE     (0x400)       /* 1 KB */
 #if (MCUBOOT_IMAGE_NUMBER == 1) && \
     (NS_IMAGE_PRIMARY_PARTITION_OFFSET > S_IMAGE_PRIMARY_PARTITION_OFFSET)
 /* If secure image and nonsecure image are concatenated, and nonsecure image
@@ -79,10 +81,14 @@
 #define IMAGE_S_CODE_SIZE \
             (FLASH_S_PARTITION_SIZE - BL2_HEADER_SIZE)
 #endif
-#else
+#else /* BL2 */
+#ifndef BL2_HEADER_SIZE /* if BL2_HEADER_SIZE is not defined by config.cmake, then define it*/
 /* No header if no bootloader, but keep IMAGE_CODE_SIZE the same */
 #define BL2_HEADER_SIZE      (0x0)
+#endif /* !def BL2_HEADER_SIZE*/
+#ifndef BL2_TRAILER_SIZE
 #define BL2_TRAILER_SIZE     (0x0)
+#endif /* !def BL2_TRAILER_SIZE*/
 #endif /* BL2 */
 
 #ifndef IMAGE_S_CODE_SIZE
@@ -112,7 +118,6 @@
 #define S_CODE_LIMIT    (S_CODE_START + S_CODE_SIZE - 1)
 
 #define S_DATA_START                    (S_RAM_ALIAS(S_DATA_OFFSET + RESERVED_RAM_SIZE))
-/* Allocate first 196KB for tf-m secure*/
 #define S_DATA_SIZE                     (0x30000 - RESERVED_RAM_SIZE)
 #define S_DATA_LIMIT                    (S_DATA_START + S_DATA_SIZE - 1)
 
@@ -131,14 +136,14 @@
 #define NS_DATA_LIMIT                   (NS_DATA_START + NS_DATA_SIZE - 1)
 
 /* Flash is divided into 32 kB sub-regions. Each sub-region can be assigned individual
-security tier by programing corresponding registers in secure AHB controller.*/
+security tier by programming corresponding registers in secure AHB controller.*/
 #define FLASH_SUBREGION_SIZE    (0x8000)     /* 32 kB */
 
 #define FLASH_REGION0_SUBREGION_NUMBER          32
 #define FLASH_REGION0_SIZE                      (1024 * 1024)
-                          
+
 #define FLASH_REGION1_SUBREGION_NUMBER          32
-#define FLASH_REGION1_SIZE                      (1024 * 1024)                           
+#define FLASH_REGION1_SIZE                      (1024 * 1024)
 
 /* RAM is divided into 4 kB sub-regions. Each sub-region can be assigned individual
 security tier by programing corresponding registers in secure AHB controller. */
@@ -166,7 +171,7 @@ security tier by programing corresponding registers in secure AHB controller. */
 #define BL2_CODE_SIZE     (FLASH_AREA_BL2_SIZE)
 #define BL2_CODE_LIMIT    (BL2_CODE_START + BL2_CODE_SIZE - 1)
 
-#define BL2_DATA_START    (S_RAM_ALIAS(0x0))
+#define BL2_DATA_START    (S_RAM_ALIAS(S_DATA_OFFSET + RESERVED_RAM_SIZE))
 #define BL2_DATA_SIZE     (TOTAL_RAM_SIZE)
 #define BL2_DATA_LIMIT    (BL2_DATA_START + BL2_DATA_SIZE - 1)
 #endif /* BL2 */
@@ -189,5 +194,17 @@ security tier by programing corresponding registers in secure AHB controller. */
 #define EL2GO_CMPA_REGION_START		(TFM_EL2GO_NV_CMPA_ADDR)
 #define EL2GO_CMPA_REGION_SIZE		(TFM_EL2GO_NV_CMPA_SIZE)
 #endif /* TFM_EL2GO_CMPA_REGION */
+
+/* Shared data area between bootloader and runtime firmware.
+ * Shared data area is allocated at the beginning of the RAM, it is overlapping
+ * with TF-M Secure code's MSP stack
+ */
+#define BOOT_TFM_SHARED_DATA_BASE S_RAM_ALIAS_BASE
+#define BOOT_TFM_SHARED_DATA_SIZE (0x400)
+#define BOOT_TFM_SHARED_DATA_LIMIT (BOOT_TFM_SHARED_DATA_BASE + \
+                                    BOOT_TFM_SHARED_DATA_SIZE - 1)
+#define SHARED_BOOT_MEASUREMENT_BASE BOOT_TFM_SHARED_DATA_BASE
+#define SHARED_BOOT_MEASUREMENT_SIZE BOOT_TFM_SHARED_DATA_SIZE
+#define SHARED_BOOT_MEASUREMENT_LIMIT BOOT_TFM_SHARED_DATA_LIMIT
 
 #endif /* __REGION_DEFS_H__ */

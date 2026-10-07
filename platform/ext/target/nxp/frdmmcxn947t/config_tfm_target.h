@@ -32,7 +32,7 @@
 #undef PS_STACK_SIZE
 #define PS_STACK_SIZE                          0x780
 
-/* The maximum asset size to be stored in the Internal Trusted Storage */
+/* The maximum asset size to be stored in the Internal Trusted Storage, the large size is due to el2go use case */
 #undef ITS_MAX_ASSET_SIZE
 #define ITS_MAX_ASSET_SIZE                     0xB80
 
@@ -44,7 +44,6 @@
 
 /* The maximum number of assets to be stored in the Internal Trusted Storage */
 #define ITS_NUM_ASSETS       5
-
 
 #ifdef PLATFORM_NO_FLASH
 /* Enable emulated RAM FS for platforms that don't have flash for Internal Trusted Storage partition */

@@ -55,9 +55,15 @@
 /* FLASH size */
 #define FLASH_TOTAL_SIZE                    (1 * 512 * 1024)   /* 512 KB */
 #else
+#if defined(MCU_SDK_REGRESSION)
+/* Size of a Secure and of a Non-secure image for regression example*/
+#define FLASH_S_PARTITION_SIZE              (320 * 1024)       /* S partition: 320 KB : (0x50000)  */
+#define FLASH_NS_PARTITION_SIZE             (384 * 1024)       /* NS partition: 384 KB : (0x60000)  */
+#else
 /* Size of a Secure and of a Non-secure image */
 #define FLASH_S_PARTITION_SIZE              (288 * 1024)       /* S partition: 288 KB : (0x48000)  */
 #define FLASH_NS_PARTITION_SIZE             (416 * 1024)       /* NS partition: 416 KB : (0x68000)  */
+#endif
 /* FLASH size */
 #define FLASH_TOTAL_SIZE                    (1 * 1024 * 1024)  /* 1 MB */
 #endif
