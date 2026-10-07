@@ -126,11 +126,11 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     sau_and_idau_cfg();
 
     if (mpc_init_cfg() != ARM_DRIVER_OK) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     if (ppc_init_cfg() != ARM_DRIVER_OK) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     /* Set up static isolation boundaries inside SPE */
@@ -148,7 +148,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
      * data asset.
      */
     if (ARRAY_SIZE(isolation_regions) >= MPU_REGION_NUM) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     for (i = 0; i < ARRAY_SIZE(isolation_regions); i++) {
         /* Update region number */
@@ -156,7 +156,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
         /* Enable regions */
         FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &isolation_regions[i]);
         if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
     }
     n_configured_regions = i;
@@ -174,7 +174,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_OK;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 
@@ -196,7 +196,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_OK;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 
@@ -218,7 +218,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_OK;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 
@@ -240,7 +240,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_NEVER;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 
@@ -260,7 +260,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_NEVER;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 
@@ -283,7 +283,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     region_cfg.attr_exec = MPU_ARMV8M_XN_EXEC_NEVER;
     FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &region_cfg);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     n_configured_regions++;
 #endif /* CONFIG_TFM_PARTITION_META */
@@ -293,13 +293,13 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_set_up_static_boundaries(
     FIH_CALL(mpu_armv8m_enable, fih_rc, &dev_mpu_s,
              PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
     if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 #endif
 
     *p_spm_boundary = (uintptr_t)PROT_BOUNDARY_VAL;
 
-    FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+    FIH_RET((fih_ret)TFM_HAL_SUCCESS);
 }
 
 /*
@@ -354,7 +354,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_bind_boundary(
 #endif
 
     if (!p_ldinf || !p_boundary) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
 #if TFM_ISOLATION_LEVEL == 1
@@ -384,7 +384,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_bind_boundary(
 
         if (j == ARRAY_SIZE(partition_named_mmio_list)) {
             /* The MMIO asset is not in the allowed list of platform. */
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
         /* Assume PPC & MPC settings are required even under level 1 */
         plat_data_ptr = REFERENCE_TO_PTR(p_asset[i].dev.dev_ref,
@@ -406,7 +406,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_bind_boundary(
 
             FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &localcfg);
             if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-                FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+                FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
             }
         }
 #elif TFM_ISOLATION_LEVEL == 3
@@ -426,7 +426,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_bind_boundary(
      * must have exceeded the limit of 5.
      */
     if (partition_attrs & HANDLE_INDEX_MASK) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
     HANDLE_ENCODE_INDEX(partition_attrs, idx_boundary_handle);
 #endif
@@ -437,7 +437,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_bind_boundary(
                         HANDLE_ATTR_NS_MASK;
     *p_boundary = (uintptr_t)partition_attrs;
 
-    FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+    FIH_RET((fih_ret)TFM_HAL_SUCCESS);
 }
 
 FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_activate_boundary(
@@ -463,16 +463,16 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_activate_boundary(
 
 #if TFM_ISOLATION_LEVEL == 3
     if (is_spm) {
-        FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+        FIH_RET((fih_ret)TFM_HAL_SUCCESS);
     }
 
     if (!p_ldinf) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     /* Update regions, for unprivileged partitions only */
     if (privileged) {
-        FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+        FIH_RET((fih_ret)TFM_HAL_SUCCESS);
     }
 
     /* Setup runtime memory first */
@@ -493,11 +493,11 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_activate_boundary(
         localcfg.region_limit = rt_mem[i].mem.limit;
 
         if (mpu_armv8m_region_enable(&dev_mpu_s, &localcfg) != MPU_ARMV8M_OK) {
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
         FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &localcfg);
         if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
     }
 
@@ -521,7 +521,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_activate_boundary(
 
         FIH_CALL(mpu_armv8m_region_enable, fih_rc, &dev_mpu_s, &localcfg);
         if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
 
         local_handle >>= HANDLE_PER_ATTR_BITS;
@@ -532,11 +532,11 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_activate_boundary(
     while (i < MPU_REGION_NUM) {
         FIH_CALL(mpu_armv8m_region_disable, fih_rc, &dev_mpu_s, i++);
         if (FIH_NOT_EQ(fih_rc, (MPU_ARMV8M_OK))) {
-            FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+            FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
         }
     }
 #endif
-    FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+    FIH_RET((fih_ret)TFM_HAL_SUCCESS);
 }
 
 FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_memory_check(
@@ -547,11 +547,11 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_memory_check(
 
     /* If size is zero, this indicates an empty buffer and base is ignored */
     if (size == 0) {
-        FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+        FIH_RET((fih_ret)TFM_HAL_SUCCESS);
     }
 
     if (!base) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_INVALID_INPUT));
+        FIH_RET(TFM_HAL_ERROR_INVALID_INPUT);
     }
 
     if ((access_type & TFM_HAL_ACCESS_READWRITE) == TFM_HAL_ACCESS_READWRITE) {
@@ -559,7 +559,7 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_memory_check(
     } else if (access_type & TFM_HAL_ACCESS_READABLE) {
         flags |= CMSE_MPU_READ;
     } else {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_INVALID_INPUT));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_INVALID_INPUT);
     }
 
     if (!((uint32_t)boundary & HANDLE_ATTR_PRIV_MASK)) {
@@ -578,9 +578,9 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_memory_check(
     }
 
     if (cmse_check_address_range((void *)base, size, flags) != NULL) {
-        FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+        FIH_RET((fih_ret)TFM_HAL_SUCCESS);
     } else {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_MEM_FAULT));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_MEM_FAULT);
     }
 }
 
@@ -588,14 +588,14 @@ FIH_RET_TYPE(bool) tfm_hal_boundary_need_switch(uintptr_t boundary_from,
                                                 uintptr_t boundary_to)
 {
     if (boundary_from == boundary_to) {
-        FIH_RET(fih_int_encode(false));
+        FIH_RET((fih_ret)false);
     }
 
     if (((uint32_t)boundary_from & HANDLE_ATTR_PRIV_MASK) &&
         ((uint32_t)boundary_to & HANDLE_ATTR_PRIV_MASK)) {
-        FIH_RET(fih_int_encode(false));
+        FIH_RET((fih_ret)false);
     }
-    FIH_RET(fih_int_encode(true));
+    FIH_RET((fih_ret)true);
 }
 
 /*------------------- SAU/IDAU configuration functions -----------------------*/
@@ -708,7 +708,7 @@ __attribute__((weak)) void ppc_configure_to_secure(struct platform_data_t *platf
 
 #ifdef TFM_FIH_PROFILE_ON
 /* This function is responsible for checking all critical isolation configurations. */
-fih_int tfm_hal_verify_static_boundaries(void)
+fih_ret  tfm_hal_verify_static_boundaries(void)
 {
     int32_t result = TFM_HAL_ERROR_GENERIC;
 
@@ -728,7 +728,7 @@ fih_int tfm_hal_verify_static_boundaries(void)
        result = TFM_HAL_SUCCESS;
     }
 
-    FIH_RET(fih_int_encode(result));
+    FIH_RET((fih_ret)result);
 }
 #endif /* TFM_FIH_PROFILE_ON */
 

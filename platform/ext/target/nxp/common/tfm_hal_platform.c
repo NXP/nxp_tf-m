@@ -94,32 +94,32 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_platform_init(void)
 
     plat_err = enable_fault_handlers();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     plat_err = system_reset_cfg();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     plat_err = init_debug();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     __enable_irq();
 
     plat_err = nvic_interrupt_target_state_cfg();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
     plat_err = nvic_interrupt_enable();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        FIH_RET(fih_int_encode(TFM_HAL_ERROR_GENERIC));
+        FIH_RET((fih_ret)TFM_HAL_ERROR_GENERIC);
     }
 
-    FIH_RET(fih_int_encode(TFM_HAL_SUCCESS));
+    FIH_RET((fih_ret)TFM_HAL_SUCCESS);
 }
 
 uint32_t tfm_hal_get_ns_VTOR(void)
@@ -210,12 +210,17 @@ enum tfm_plat_err_t nvic_interrupt_enable(void)
 #if defined(FIH_ENABLE_CFI) & defined(FIH_CFI_ALT) & defined(CDOG)
 
 #include "fsl_cdog.h"
-
+/* Own SW counter — replaces the removed extern _fih_cfi_ctr */
+//static fih_int s_fih_cfi_ctr = FIH_INT_INIT(0);
+static fih_int s_fih_cfi_ctr;
 static volatile bool cdog_init_is_done = false;
 static void fih_cdog_init(void)
 {
     status_t result = kStatus_Fail;
     cdog_config_t conf;
+
+    /* Runtime-initialize the SW counter (mask is set at runtime in v2.3.1) */
+    s_fih_cfi_ctr = fih_int_encode(0);
 
     /* Initialize CDOG */
     CDOG_GetDefaultConfig(&conf);
@@ -278,26 +283,27 @@ void CDOG_DriverIRQHandler(void)
     FIH_PANIC;
 }
 
-fih_int fih_cfi_get_and_increment(uint8_t cnt)
+fih_int fih_cfi_get_and_increment(void)
 {
-    fih_int saved_ctr = _fih_cfi_ctr;
-
     /* HW */
     if(cdog_init_is_done == false)
     {
         fih_cdog_init();
     }
 
+     fih_int saved_ctr = s_fih_cfi_ctr;   /* snapshot BEFORE increment */
+
     /* Start if in the IDLE state */
     if((CDOG->STATUS & CDOG_STATUS_CURST_MASK) == CDOG_STATUS_CURST(0x5)) {
         CDOG_Start(CDOG, 0xFFFFFFFF, fih_int_decode(saved_ctr));
     }
 
-    CDOG_Add(CDOG, cnt);
+    CDOG_Add(CDOG, 1);
 
     /* SW */
-    _fih_cfi_ctr = fih_int_encode(fih_int_decode(_fih_cfi_ctr) + cnt);
-
+    s_fih_cfi_ctr = fih_int_encode(fih_int_decode(s_fih_cfi_ctr) + 1);
+    
+    /* return value BEFORE increment, for validate */
     return saved_ctr;
 }
 
@@ -312,12 +318,12 @@ void fih_cfi_decrement(void)
     /* HW */
     /* Start if in the IDLE state */
     if((CDOG->STATUS & CDOG_STATUS_CURST_MASK) == CDOG_STATUS_CURST(0x5)) {
-        CDOG_Start(CDOG, 0xFFFFFFFF, (fih_int_decode(_fih_cfi_ctr)));
+        CDOG_Start(CDOG, 0xFFFFFFFF, fih_int_decode(s_fih_cfi_ctr));
     }
     CDOG_Sub1(CDOG);
 
     /* SW */
-    _fih_cfi_ctr = fih_int_encode(fih_int_decode(_fih_cfi_ctr) - 1);
+    s_fih_cfi_ctr = fih_int_encode(fih_int_decode(s_fih_cfi_ctr) - 1);
 }
 #endif /* defined(FIH_ENABLE_CFI) & defined(FIH_CFI_ALT) & defined(CDOG) */
 

@@ -25,6 +25,7 @@ void C_SEC_VIO_IRQHandler(void)
     tfm_core_panic();
 }
 
+EXCEPTION_INFO_IAR_REQUIRED
 __attribute__((naked)) void SEC_VIO_IRQHandler(void)
 {
     EXCEPTION_INFO();
