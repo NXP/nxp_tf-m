@@ -26,7 +26,7 @@ extern int32_t tfm_initial_attest_get_public_key(uint8_t      *public_key_buff,
                                          size_t           *public_key_len,
                                          psa_ecc_family_t *elliptic_family_type)
 {
-    psa_key_handle_t handle = TFM_BUILTIN_KEY_ID_IAK;
+    psa_key_id_t handle = TFM_BUILTIN_KEY_ID_IAK;
     psa_status_t crypto_res;
 
     /* Configures the supported ECC family */

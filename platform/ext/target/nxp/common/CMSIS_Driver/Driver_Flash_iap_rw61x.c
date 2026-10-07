@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2013-2018 ARM Limited. All rights reserved.
- * Copyright 2019-2023, 2025 NXP
+ * Copyright 2019-2025 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -24,7 +24,11 @@
 #include "flash_layout.h"
 #include "fsl_romapi_iap.h"
 #include "fsl_cache.h"
-#include "tfm_spm_log.h"
+
+#if !defined(BL2)
+#include "tfm_log.h"
+#endif /* BL2 */
+
 #include "app.h"
 
 #ifndef ARG_UNUSED
@@ -197,7 +201,7 @@ static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
     if (is_valid != true)
     {
 #if TARGET_DEBUG_LOG
-        SPMLOG_DBGMSG("\r\n***NOR Flash Read error parameters!***\r\n");
+        VERBOSE_RAW("\r\n***NOR Flash Read error parameters!***\r\n");
 #endif
         return ARM_DRIVER_ERROR_PARAMETER;
     }
@@ -228,6 +232,10 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
     __enable_irq();
     if (kStatus_Success != status)
     {
+#if TARGET_DEBUG_LOG
+        ERROR_RAW("\r\n iap_mem_write(fail) : ARM_FLASH0_DEV.memory_base + addr : 0x%x cnt : 0x%x\r\n",(ARM_FLASH0_DEV.memory_base + addr), cnt);
+        ERROR_RAW("\r\n iap_mem_write : status: %d \r\n",status);
+#endif
         return ARM_DRIVER_ERROR;
     }
     return ARM_DRIVER_OK;
@@ -246,6 +254,10 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
     __enable_irq();
     if (kStatus_Success != status)
     {
+#if TARGET_DEBUG_LOG
+        ERROR_RAW("\r\n iap_mem_erase (fail) : ARM_FLASH0_DEV.memory_base + addr : 0x%x \r\n",ARM_FLASH0_DEV.memory_base + addr);
+        ERROR_RAW("\r\n iap_mem_erase : status: %d \r\n",status);
+#endif
         return ARM_DRIVER_ERROR;
     }
     return ARM_DRIVER_OK;

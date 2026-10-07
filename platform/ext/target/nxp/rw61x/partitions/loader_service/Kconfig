@@ -8,4 +8,4 @@
 
 menuconfig TFM_PARTITION_LOADER_SERVICE
     bool "Loader Service secure partition"
-    default n
+    default y

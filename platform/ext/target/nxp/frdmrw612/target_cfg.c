@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2018-2022 Arm Limited. All rights reserved.
- * Copyright 2024, 2026 NXP.
+ * Copyright 2019-2026 NXP
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,8 +22,9 @@
 #include "device_definition.h"
 #include "region_defs.h"
 #include "tfm_plat_defs.h"
-#include "target_cfg_common.h"
 #include "utilities.h"
+#include "target_cfg_common.h"
+#include "tfm_log.h"
 
 extern const struct memory_region_limits memory_regions;
 
@@ -57,7 +58,7 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
     /* Set to non-secure and non-privileged user access allowed */
     for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++) /* == Region 0 == */
     {
-        if (ns_region_id < 8) 
+        if (ns_region_id < 8)
         {
             /* Set regions in the AHB controller for flash memory 0x0800 0000 - 0x080F FFFF */
             AHB_SECURE_CTRL->FLEXSPI_RULES[0].REGION0_MEM_RULE[0] &= ~(0xF << (ns_region_id * 4));
@@ -87,14 +88,14 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
             }
             else
             {
-                ns_region_start_id = 0;   
+                ns_region_start_id = 0;
             }
-            
+
             ns_region_end_id = ((memory_region_limit
                                 - NS_ROM_ALIAS_BASE
                                 - FLASH_REGION0_SIZE
                       			) / FLASH_REGION1_SUBREGION_SIZE) + 1;
-            
+
             for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++)
             {
                 if (ns_region_id < FLASH_REGION1_SUBREGION_NUMBER)
@@ -113,15 +114,15 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
                     }
                     else
                     {
-                        ns_region_start_id = 0;   
+                        ns_region_start_id = 0;
                     }
-                    
+
                     ns_region_end_id = ((memory_region_limit
                                         - NS_ROM_ALIAS_BASE
                                         - (FLASH_REGION0_SIZE + FLASH_REGION1_SIZE)
                                         ) / FLASH_REGION2_SUBREGION_SIZE) + 1;
-                    
-                    for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++) 
+
+                    for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++)
                     {
                         if (ns_region_id < FLASH_REGION2_SUBREGION_NUMBER)
                         {
@@ -140,9 +141,9 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
                             }
                             else
                             {
-                                ns_region_start_id = 0;   
+                                ns_region_start_id = 0;
                             }
-                        
+
                             ns_region_end_id = ((memory_region_limit
                                                 - NS_ROM_ALIAS_BASE
                                                 - (FLASH_REGION0_SIZE
@@ -150,7 +151,7 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
                                                    + FLASH_REGION2_SIZE)
                                                 ) / FLASH_REGION3_SUBREGION_SIZE) + 1;
 
-                            for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++) 
+                            for (ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++)
                             {
                                 if (ns_region_id < FLASH_REGION3_SUBREGION_NUMBER)
                                 {
@@ -170,7 +171,7 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
                                     }
                                     else
                                     {
-                                        ns_region_start_id = 0;   
+                                        ns_region_start_id = 0;
                                     }
 
                                     ns_region_end_id = ((memory_region_limit
@@ -206,7 +207,7 @@ void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t memory_
             }
             break;
         }
-    }  	
+    }
 }
 
 /*------------------- Memory configuration functions -------------------------*/
@@ -259,7 +260,7 @@ int32_t mpc_init_cfg(void)
     {
         AHB_SECURE_CTRL->BOOTROM0_MEM_RULE[i] = 0x33333333U;
     }
-    
+
     /* == Flash region == */
 
     /* FlexSPI 0x0800 0000 to 0x0BFF FFFF 64 MB
@@ -295,7 +296,7 @@ int32_t mpc_init_cfg(void)
     assert(((memory_regions.non_secure_partition_base - NS_ROM_ALIAS_BASE) % FLASH_REGION0_SUBREGION_SIZE) == 0);
     assert(((memory_regions.non_secure_partition_limit - NS_ROM_ALIAS_BASE + 1) % FLASH_REGION0_SUBREGION_SIZE)
                == 0);
-    enable_mem_rule_for_partition(memory_regions.non_secure_partition_base, memory_regions.non_secure_partition_limit);
+	enable_mem_rule_for_partition(memory_regions.non_secure_partition_base, memory_regions.non_secure_partition_limit);
 
 #ifdef TFM_WIFI_FLASH_REGION
 	enable_mem_rule_for_partition(memory_regions.wifi_flash_region_base, memory_regions.wifi_flash_region_limit);
@@ -304,6 +305,16 @@ int32_t mpc_init_cfg(void)
 #ifdef TFM_EL2GO_DATA_IMPORT_REGION
 	enable_mem_rule_for_partition(memory_regions.el2go_data_import_region_base, memory_regions.el2go_data_import_region_limit);
 #endif /* TFM_EL2GO_DATA_IMPORT_REGION */
+
+#ifdef BL2 /* Set secondary image region to NS, when BL2 is enabled */
+    /* The regions have to be alligned to 32 kB to cover the AHB Flash Region. */
+    assert(memory_regions.secondary_partition_base >= NS_ROM_ALIAS_BASE);
+    assert(((memory_regions.secondary_partition_base - NS_ROM_ALIAS_BASE) % FLASH_REGION0_SUBREGION_SIZE) == 0);
+    assert(((memory_regions.secondary_partition_limit - NS_ROM_ALIAS_BASE + 1) % FLASH_REGION0_SUBREGION_SIZE)
+               == 0);
+    enable_mem_rule_for_partition(memory_regions.secondary_partition_base, memory_regions.secondary_partition_limit);
+
+#endif
 
     /* == SRAM region == */
     /* RAM0 to RAM18 ~1 MB, each 64 KB (32 * 2 KB) */
@@ -318,7 +329,7 @@ int32_t mpc_init_cfg(void)
           for (j = 0; j < ARRAY_SIZE(AHB_SECURE_CTRL->RAM00_RULE); j++)
         {
             *(ram_rule_sfr[i] + j) = 0x33333333U;
-        }        
+        }
     }
 
     /* == Region 0 == */
@@ -335,13 +346,15 @@ int32_t mpc_init_cfg(void)
     }
 
 #if TARGET_DEBUG_LOG
-    SPMLOG_DBGMSG("=== [AHB MPC NS] =======\r\n");
-    SPMLOG_DBGMSGVAL("NS ROM starts from : ", memory_regions.non_secure_partition_base);
-    SPMLOG_DBGMSGVAL("NS ROM ends at : ",
-                     memory_regions.non_secure_partition_base + memory_regions.non_secure_partition_limit);
-    SPMLOG_DBGMSGVAL("NS DATA start from : ", NS_DATA_START);
-    SPMLOG_DBGMSGVAL("NS DATA ends at : ", NS_DATA_START + NS_DATA_LIMIT);
-#endif /* TARGET_DEBUG_LOG */
+    VERBOSE_RAW("=== [AHB MPC NS] =======\r\n");
+    VERBOSE_RAW("NS ROM starts from : 0x%08x\r\n",
+                                      memory_regions.non_secure_partition_base);
+    VERBOSE_RAW("NS ROM ends at : 0x%08x\r\n",
+                                      memory_regions.non_secure_partition_base +
+                                     memory_regions.non_secure_partition_limit);
+    VERBOSE_RAW("NS DATA start from : 0x%08x\r\n", NS_DATA_START);
+    VERBOSE_RAW("NS DATA ends at : 0x%08x\r\n", NS_DATA_START + NS_DATA_LIMIT);
+#endif
 
     /* Add barriers to assure the MPC configuration is done before continue the execution. */
     __DSB();
@@ -359,9 +372,9 @@ int32_t ppc_init_cfg(void)
      *  1    Non-secure, privileged access allowed.
      *  2    Secure, user access allowed.
      *  3    Secure, privileged access allowed. */
-    
-    /* Write access attributes for AHB_SECURE_CTRL module are tier-4 (secure privileged). */ 
-    
+
+    /* Write access attributes for AHB_SECURE_CTRL module are tier-4 (secure privileged). */
+
     // TODO GG: All rules needs to be checked once more with the documentation are all of them met and set for RW612 --
     /* Security access rules for APB Bridge 0 peripherals. */
     AHB_SECURE_CTRL->APB_GRP0_MEM_RULE0 =
@@ -373,8 +386,8 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE0_IOCON_RULE4(TFM_SEC_ACCESS_LVL_USER_NS)   |        /* IOCON */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE0_PUFCTRL_RULE6(TFM_SEC_ACCESS_LVL_PRIV_S)  |        /* PUF */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE0_ELS_RULE7(TFM_SEC_ACCESS_LVL_PRIV_S);              /* ELS */
-                                                                                              
-    AHB_SECURE_CTRL->APB_GRP0_MEM_RULE1 =                                                     
+
+    AHB_SECURE_CTRL->APB_GRP0_MEM_RULE1 =
         (0x00330000U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE1_USIM_RULE8(TFM_SEC_ACCESS_LVL_USER_NS)   |         /* USIM */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE1_PKC_RULE9(TFM_SEC_ACCESS_LVL_PRIV_S)     |         /* PKC */
@@ -382,8 +395,8 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE1_OCOTP_ADAP_RULE11(TFM_SEC_ACCESS_LVL_USER_NS) |    /* OCOTP ADAP */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE1_WWDT0_RULE14(TFM_SEC_ACCESS_LVL_USER_NS) |         /* Watchdog timer 0 */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE1_UTICK_RULE15(TFM_SEC_ACCESS_LVL_USER_NS);          /* U-Tick timer */
-                                                                                              
-    AHB_SECURE_CTRL->APB_GRP0_MEM_RULE2 =                                                     
+
+    AHB_SECURE_CTRL->APB_GRP0_MEM_RULE2 =
         (0x00003333U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE2_TRNG_RULE20(TFM_SEC_ACCESS_LVL_USER_NS);           /* TRNG */
 
@@ -391,42 +404,42 @@ int32_t ppc_init_cfg(void)
         (0x33300333U) |                                                                             /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE3_C0_DOMAIN_TESTCON_RULE27(TFM_SEC_ACCESS_LVL_USER_NS) |   /* C0 DOMAIN TESTCON */
         AHB_SECURE_CTRL_APB_GRP0_MEM_RULE3_C0AON_DOMAIN_TESTCON_RULE28(TFM_SEC_ACCESS_LVL_USER_NS); /* C0 AON DOMAIN TESTCON */
-                                                                                       
-    /* Security access rules for APB Bridge 1 peripherals */                           
-    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE0 =                                              
+
+    /* Security access rules for APB Bridge 1 peripherals */
+    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE0 =
         (0x30003000U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_RSTCTL1_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)       |  /* RSTCTL1 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_CLKCTL1_RULE1(TFM_SEC_ACCESS_LVL_USER_NS)       |  /* CLKCTL1 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_SYSCTL1_RULE2(TFM_SEC_ACCESS_LVL_USER_NS)       |  /* SYSCTL1 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_ITRC_RULE4(TFM_SEC_ACCESS_LVL_PRIV_S)           |  /* ITRC */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_GPIO_INTR_CTRL_RULE5(TFM_SEC_ACCESS_LVL_USER_NS)|  /* GPIO pin interrupts (PINT) */
-        AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_PERIPH_INPUT_MUX_RULE6(TFM_SEC_ACCESS_LVL_USER_NS);/* Input Muxes */               
-                                                                                       
-    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE1 =                                              
-        (0x03030000U) |                                                                
+        AHB_SECURE_CTRL_APB_GRP1_MEM_RULE0_PERIPH_INPUT_MUX_RULE6(TFM_SEC_ACCESS_LVL_USER_NS);/* Input Muxes */
+
+    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE1 =
+        (0x03030000U) |
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_CT32BIT0_RULE0(TFM_SEC_ACCESS_LVL_USER_NS) |       /* CTIMER0 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_CT32BIT1_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |       /* CTIMER1 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_CT32BIT2_RULE2(TFM_SEC_ACCESS_LVL_USER_NS) |       /* CTIMER2 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_CT32BIT3_RULE3(TFM_SEC_ACCESS_LVL_USER_NS) |       /* CTIMER3 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_MRT_RULE5(TFM_SEC_ACCESS_LVL_USER_NS)      |       /* MRT */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE1_FREQME_RULE7(TFM_SEC_ACCESS_LVL_USER_NS);          /* Frequency measure */
-                                                                                       
+
     AHB_SECURE_CTRL->APB_GRP1_MEM_RULE2 =
         (0x33300300U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE2_RTC_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)          |   /* RTC */
-        AHB_SECURE_CTRL_APB_GRP1_MEM_RULE2_PMU_RULE1(TFM_SEC_ACCESS_LVL_USER_NS)          |   /* PMU */
+        AHB_SECURE_CTRL_APB_GRP1_MEM_RULE2_PMU_RULE1(TFM_SEC_ACCESS_LVL_USER_NS)          |   /* PMU — Allow access to NS for wifi use case */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE2_FLASH_CACHE0_RULE3(TFM_SEC_ACCESS_LVL_USER_NS) |   /* FLASH CACHE0 */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE2_FLASH_CACHE1_RULE4(TFM_SEC_ACCESS_LVL_USER_NS);    /* FLASH CACHE1 */
-                                                                                       
-    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE3 =                                              
+
+    AHB_SECURE_CTRL->APB_GRP1_MEM_RULE3 =
         (0x03330330U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE3_GAU_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)      |       /* GAU */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE3_RF_SYSCON_RULE3(TFM_SEC_ACCESS_LVL_USER_NS)|       /* RF SYSCON */
         AHB_SECURE_CTRL_APB_GRP1_MEM_RULE3_FREEMRT_RULE7(TFM_SEC_ACCESS_LVL_USER_NS);         /* FREEMRT */
-                                                                                       
-    /* Security access rules for AHB peripherals */                                    
-    AHB_SECURE_CTRL->AHB_PERIPH0_SLAVE_RULE =                                          
-        (0x00000000U) |                                                                
+
+    /* Security access rules for AHB peripherals */
+    AHB_SECURE_CTRL->AHB_PERIPH0_SLAVE_RULE =
+        (0x00000000U) |
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_HSGPIO_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)    |  /* High-speed GPIO */
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_DMA0_RULE1(TFM_SEC_ACCESS_LVL_USER_NS)      |  /* DMAC0 */
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_DMA1_RULE2(TFM_SEC_ACCESS_LVL_USER_NS)      |  /* DMAC1 */
@@ -435,7 +448,7 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_FLEXCOMM2_RULE5(TFM_SEC_ACCESS_LVL_USER_NS) |  /* Flexcomm Interface 2 */
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_FLEXCOMM3_RULE6(TFM_SEC_ACCESS_LVL_USER_NS) |  /* Flexcomm Interface 3 */
         AHB_SECURE_CTRL_AHB_PERIPH0_SLAVE_RULE_DEBUG_MAILBOX_RULE7(TFM_SEC_ACCESS_LVL_USER_NS); /* Debug mailbox */
-                                                                                       
+
     /* Security access rules for AHB peripherals */
     AHB_SECURE_CTRL->AHB_PERIPH1_SLAVE_RULE =
         (0x33003300U) |                                                                       /* Bits have to be set to '1' according to UM.*/
@@ -443,61 +456,60 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_AHB_PERIPH1_SLAVE_RULE_DMIC_RULE1(TFM_SEC_ACCESS_LVL_USER_NS)      |  /* DMIC and HWVAD */
         AHB_SECURE_CTRL_AHB_PERIPH1_SLAVE_RULE_FLEXCOMM14_RULE4(TFM_SEC_ACCESS_LVL_USER_NS)|  /* Flexcomm Interface 14 */
         AHB_SECURE_CTRL_AHB_PERIPH1_SLAVE_RULE_LCD_RULE5(TFM_SEC_ACCESS_LVL_USER_NS);         /* LCD */
-
-                                                                                       
-    /* Security access rules for AIPS peripherals */                                   
-    AHB_SECURE_CTRL->AIPS_BRIDGE_MEM_RULE0 =                                           
+		
+    /* Security access rules for AIPS peripherals */
+    AHB_SECURE_CTRL->AIPS_BRIDGE_MEM_RULE0 =
         (0x33303333U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_AIPS_BRIDGE_MEM_RULE0_OSPI_AND_OTFAD_RULE4(TFM_SEC_ACCESS_LVL_USER_NS); /* FlexSPI and OTFAD */
-                                                                                       
+
     AHB_SECURE_CTRL->AIPS_BRIDGE_MEM_RULE1 =                                           
         (0x33300330U) |                                                                       /* Bits have to be set to '1' according to UM.*/
-        AHB_SECURE_CTRL_AIPS_BRIDGE_MEM_RULE1_ENET_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)     |    /* ENET */
+        AHB_SECURE_CTRL_AIPS_BRIDGE_MEM_RULE1_ENET_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)           |    /* ENET */
         AHB_SECURE_CTRL_AIPS_BRIDGE_MEM_RULE1_OSTIMER_RULE3(TFM_SEC_ACCESS_LVL_USER_NS)  |    /* OSTIMER */
         AHB_SECURE_CTRL_AIPS_BRIDGE_MEM_RULE1_ROM_CTRL_RULE4(TFM_SEC_ACCESS_LVL_USER_NS);     /* ROM CTRL */
 
-    /* Security access rules for AHB peripherals */                                    
-    AHB_SECURE_CTRL->AHB_PERIPH2_SLAVE_RULE =                                          
+    /* Security access rules for AHB peripherals */
+    AHB_SECURE_CTRL->AHB_PERIPH2_SLAVE_RULE =
         (0x33000000U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_AHB_PERIPH2_SLAVE_RULE_USBOTG(TFM_SEC_ACCESS_LVL_USER_NS) |           /* High Speed USB RAM */
         AHB_SECURE_CTRL_AHB_PERIPH2_SLAVE_RULE_SCT(TFM_SEC_ACCESS_LVL_USER_NS)    |           /* High Speed USB Device registers */
         AHB_SECURE_CTRL_AHB_PERIPH2_SLAVE_RULE_GDMA(TFM_SEC_ACCESS_LVL_USER_NS)   |           /* High Speed USB Host registers */
         AHB_SECURE_CTRL_AHB_PERIPH2_SLAVE_RULE_CDOG(TFM_SEC_ACCESS_LVL_PRIV_S);               /* CDOG */
-                                                                                              
-    /* Security access rules for memory */                                                    
-    AHB_SECURE_CTRL->SECURITY_CTRL_MEM_RULE =                                                 
+
+    /* Security access rules for memory */
+    AHB_SECURE_CTRL->SECURITY_CTRL_MEM_RULE =
         (0x33330000U) |                                                                       /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_SECURITY_CTRL_MEM_RULE_RULE0(TFM_SEC_ACCESS_LVL_PRIV_S) |             /* MEM 0 */
         AHB_SECURE_CTRL_SECURITY_CTRL_MEM_RULE_RULE1(TFM_SEC_ACCESS_LVL_PRIV_S) |             /* MEM 1 */
         AHB_SECURE_CTRL_SECURITY_CTRL_MEM_RULE_RULE2(TFM_SEC_ACCESS_LVL_PRIV_S) |             /* MEM 2 */
         AHB_SECURE_CTRL_SECURITY_CTRL_MEM_RULE_RULE3(TFM_SEC_ACCESS_LVL_PRIV_S);              /* MEM 3 */
-                                                                                       
-    /* Security access rules for AHB peripherals */                                    
-    AHB_SECURE_CTRL->AHB_PERIPH3_SLAVE_RULE =                                          
+
+    /* Security access rules for AHB peripherals */
+    AHB_SECURE_CTRL->AHB_PERIPH3_SLAVE_RULE =
         (0x33300000U) |                                                                         /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_AHB_PERIPH3_SLAVE_RULE_PQ_COPRO_RULE0(TFM_SEC_ACCESS_LVL_USER_NS)    |  /* PowerQuad coprocessor registers */
         AHB_SECURE_CTRL_AHB_PERIPH3_SLAVE_RULE_SECURE_GPIO_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |  /* Secure GPIO */
         AHB_SECURE_CTRL_AHB_PERIPH3_SLAVE_RULE_SDIO_RULE2(TFM_SEC_ACCESS_LVL_USER_NS)        |  /* SDIO */
         AHB_SECURE_CTRL_AHB_PERIPH3_SLAVE_RULE_HPU_RULE3(TFM_SEC_ACCESS_LVL_USER_NS)         |  /* HPU */
         AHB_SECURE_CTRL_AHB_PERIPH3_SLAVE_RULE_PKC_RULE4(TFM_SEC_ACCESS_LVL_PRIV_S);            /* PKC */
-                                                                                       
-    /* Security access rules for AON memory */                                         
-    AHB_SECURE_CTRL->AON_MEM_RULE =                                                    
+
+    /* Security access rules for AON memory */
+    AHB_SECURE_CTRL->AON_MEM_RULE =
         (0x33330000U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_AON_MEM_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS) |                 /* MEM 0 */
         AHB_SECURE_CTRL_AON_MEM_RULE_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |                 /* MEM 1 */
         AHB_SECURE_CTRL_AON_MEM_RULE_RULE2(TFM_SEC_ACCESS_LVL_USER_NS) |                 /* MEM 2 */
         AHB_SECURE_CTRL_AON_MEM_RULE_RULE3(TFM_SEC_ACCESS_LVL_USER_NS);                  /* MEM 3 */
-                                                                                       
-    /* Security access rules for WLAN Slave */                                         
-    AHB_SECURE_CTRL->WLAN_S0_SLAVE_RULE =                                              
+
+    /* Security access rules for WLAN Slave */
+    AHB_SECURE_CTRL->WLAN_S0_SLAVE_RULE =
         (0x33333330U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_WLAN_S0_SLAVE_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS);            /* WLAN S0 Slave */
-                                                                                       
-    /* Security access rules for WLAN Memory */                                        
-    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->WLAN_S1_MEM_RULE); i++)        
-    {                                                                                  
-        AHB_SECURE_CTRL->WLAN_S1_MEM_RULE[i] =                                         
+
+    /* Security access rules for WLAN Memory */
+    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->WLAN_S1_MEM_RULE); i++)
+    {
+        AHB_SECURE_CTRL->WLAN_S1_MEM_RULE[i] =
         (0x00000000U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_WLAN_S1_MEM_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS) |             /* WLAN S1 MEM 0 */
         AHB_SECURE_CTRL_WLAN_S1_MEM_RULE_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |             /* WLAN S1 MEM 1 */
@@ -513,11 +525,11 @@ int32_t ppc_init_cfg(void)
     AHB_SECURE_CTRL->BLE_S0_SLAVE_RULE =
         (0x33333330U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_BLE_S0_SLAVE_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS);             /* BLE S0 Slave */
-                                                                                       
-    /* Security access rules for BLE Memory */                                         
-    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->BLE_S1_MEM_RULE); i++)         
-    {                                                                                  
-        AHB_SECURE_CTRL->BLE_S1_MEM_RULE[i] =                                          
+
+    /* Security access rules for BLE Memory */
+    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->BLE_S1_MEM_RULE); i++)
+    {
+        AHB_SECURE_CTRL->BLE_S1_MEM_RULE[i] =
         (0x00000000U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_BLE_S1_MEM_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS) |              /* BLE S1 MEM 0 */
         AHB_SECURE_CTRL_BLE_S1_MEM_RULE_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |              /* BLE S1 MEM 1 */
@@ -527,12 +539,12 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_BLE_S1_MEM_RULE_RULE5(TFM_SEC_ACCESS_LVL_USER_NS) |              /* BLE S1 MEM 5 */
         AHB_SECURE_CTRL_BLE_S1_MEM_RULE_RULE6(TFM_SEC_ACCESS_LVL_USER_NS) |              /* BLE S1 MEM 6 */
         AHB_SECURE_CTRL_BLE_S1_MEM_RULE_RULE7(TFM_SEC_ACCESS_LVL_USER_NS);               /* BLE S1 MEM 7 */
-    }                                                                                  
-                                                                                       
-    /* Security access rules for SoC TOP Memory */                                     
-    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->SOC_TOP_MEM_RULE); i++)        
-    {                                                                                  
-        AHB_SECURE_CTRL->SOC_TOP_MEM_RULE[i] =                                         
+    }
+
+    /* Security access rules for SoC TOP Memory */
+    for (uint8_t i = 0; i < ARRAY_SIZE(AHB_SECURE_CTRL->SOC_TOP_MEM_RULE); i++)
+    {
+        AHB_SECURE_CTRL->SOC_TOP_MEM_RULE[i] =
         (0x00000000U) |                                                                /* Bits have to be set to '1' according to UM.*/
         AHB_SECURE_CTRL_SOC_TOP_MEM_RULE_RULE0(TFM_SEC_ACCESS_LVL_USER_NS) |             /* SOC TOP MEM 0 */
         AHB_SECURE_CTRL_SOC_TOP_MEM_RULE_RULE1(TFM_SEC_ACCESS_LVL_USER_NS) |             /* SOC TOP MEM 1 */
@@ -544,18 +556,18 @@ int32_t ppc_init_cfg(void)
         AHB_SECURE_CTRL_SOC_TOP_MEM_RULE_RULE7(TFM_SEC_ACCESS_LVL_USER_NS);              /* SOC TOP MEM 7 */
     }
 
-    /* Secure GPIO mask for pins. 
+    /* Secure GPIO mask for pins.
      * This register is used to block leakage of Secure interface (GPIOs, I2C, UART configured as secure peripherals)
-     * pin states to non-secure world. 
+     * pin states to non-secure world.
      * 0: GPIO can't read PIOn_PIN,
      * 1: GPIO can read PIOn_PIN 0x1
      */
     AHB_SECURE_CTRL->SEC_GPIO_MASK0 = 0xFFFFFFFFU; /* Reset value */
     AHB_SECURE_CTRL->SEC_GPIO_MASK1 = 0xFFFFFFFFU;
-    
+
     /* m33 lock control register (0x2: CM33 Non-secure VTOR is not locked.) */
     AHB_SECURE_CTRL->CM33_LOCK_REG = 0x800002AAU; /* Reset value */
-    
+
     /* Set Master Security Level of PKC and ELS Security Level to secure and privileged master, and lock it. */
     SECURE_READ_MODIFY_WRITE_REGISTER(&(AHB_SECURE_CTRL->MASTER_SEC_LEVEL),
         (AHB_SECURE_CTRL_MASTER_SEC_LEVEL_MASTER_SEC_LEVEL_LOCK_MASK |
@@ -631,15 +643,16 @@ int32_t ppc_init_cfg(void)
     return ARM_DRIVER_OK;
 }
 
+
 /* HARDENING_MACROS_ENABLED is defined*/
 #ifdef HARDENING_MACROS_ENABLED
-/* NOTE: __attribute__((used)) is used because IAR toolchain inline assembly 
+/* NOTE: __attribute__((used)) is used because IAR toolchain inline assembly
 is not able to extern the function via MACRO defined in target_cfg_common.h*/
 /* fault_detect handling function
  */
 __attribute__((used)) static void fault_detect_handling(void)
 {
-    SPMLOG_ERRMSG("fault detected during secure REG write!!\n");
+    VERBOSE_RAW("fault detected during secure REG write!!\n");
     tfm_core_panic();  
 }
 #endif

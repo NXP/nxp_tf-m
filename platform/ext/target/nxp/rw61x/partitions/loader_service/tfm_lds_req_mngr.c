@@ -9,6 +9,7 @@
 #include "config_tfm.h"
 #include "tfm_platform_api.h"
 #include "service_api.h"
+#include "tfm_veneers.h"
 #include "psa/service.h"
 #include "compiler_ext_defs.h"
 #include "tfm_lds_req_mngr.h"

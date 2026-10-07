@@ -16,7 +16,7 @@ extern "C" {
 /******** TFM_SP_LDS ********/
 #define TFM_LOADER_SERVICE_SID                 (0x000000B0U)
 #define TFM_LOADER_SERVICE_VERSION             (1U)
-#define TFM_LOADER_SERVICE_HANDLE              (0x4000010BU)
+#define TFM_LOADER_SERVICE_HANDLE              (0x4000010AU)
 
 
 #ifdef __cplusplus

@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2013-2018 ARM Limited. All rights reserved.
- * Copyright 2019-2023, 2025-2026 NXP
+ * Copyright 2019-2026 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -28,8 +28,11 @@
 #include "fsl_romapi_iap.h"
 #include "fsl_cache.h"
 #include "fsl_iped.h"
-#include "tfm_spm_log.h"
+#if !defined(BL2)
+#include "tfm_log.h"
+#endif /* !defined(BL2) end*/
 #include "tfm_platform_api.h"
+
 #include "tfm_plat_nv_counters.h"
 
 #include "app.h"
@@ -81,63 +84,69 @@ static const ARM_FLASH_CAPABILITIES DriverCapabilities = {
     DATA_WIDTH_8BIT, /*Data width set to 8 bit for RW610, as it being used in evaluating read size*/
     CHIP_ERASE_NOT_SUPPORTED};
 
-#define TRACE_SECTOR_WRITE(msg, val)
-#define TRACE_SECTOR_ERASE(msg, val)
-#define TRACE_PAGE_WRITE(msg, val)
-#define TRACE_IPED_CONFIG(msg, val)
-#define TRACE_READ(msg, val)
+#define TRACE_SECTOR_WRITE(...)
+#define TRACE_SECTOR_ERASE(...)
+#define TRACE_PAGE_WRITE(...)
+#define TRACE_IPED_CONFIG(...)
+#define TRACE_READ(...)
 #define TRACE_CACHE_CLEAR()
 #define TRACE_AHB_BUFFER_CLEAR()
 #define TRACE_DATA(name, addr, size)
-#define TRACE_ROLLBACK_PROTECTION(msg, val)
+#define TRACE_ROLLBACK_PROTECTION(...)
 
-#define PLOG_ERROR(msg, val)
-
-// Uncomment those for tracing. Note, some of those rely on the logging functions of the TF-M test framework.
+#define PLOG_ERROR(...)
+#if !defined(BL2)
 #define TRACE_ENABLED (0u)
 #if TRACE_ENABLED
-#include "test_framework_helpers.h"
 #undef TRACE_SECTOR_WRITE
-#define TRACE_SECTOR_WRITE(msg, val) SPMLOG_DBGMSGVAL(msg, val)
+#define TRACE_SECTOR_WRITE(...)       INFO_RAW(__VA_ARGS__); INFO_RAW("\r\n")
 #undef TRACE_SECTOR_ERASE
-#define TRACE_SECTOR_ERASE(msg, val) SPMLOG_DBGMSGVAL(msg, val)
+#define TRACE_SECTOR_ERASE(...)       INFO_RAW(__VA_ARGS__); INFO_RAW("\r\n")
 #undef TRACE_PAGE_WRITE
-#define TRACE_PAGE_WRITE(msg, val) SPMLOG_DBGMSGVAL(msg, val)
+#define TRACE_PAGE_WRITE(...)         VERBOSE_RAW(__VA_ARGS__)
 #undef TRACE_IPED_CONFIG
-#define TRACE_IPED_CONFIG(msg, val) SPMLOG_DBGMSGVAL(msg, val)
+#define TRACE_IPED_CONFIG(...)        VERBOSE_RAW(__VA_ARGS__)
 #undef TRACE_READ
-#define TRACE_READ(msg, val) SPMLOG_DBGMSGVAL(msg, val)
-#undef TRACE_CACHE_CLEAR
-#define TRACE_CACHE_CLEAR() SPMLOG_DBGMSGVAL("clear cache64 ", 0)
-#undef TRACE_AHB_BUFFER_CLEAR
-#define TRACE_AHB_BUFFER_CLEAR() SPMLOG_DBGMSGVAL("clear AHB buffer ", 0)
+#define TRACE_READ(...)               VERBOSE_RAW(__VA_ARGS__)
 #undef TRACE_DATA
-#define TRACE_DATA(name, addr, size) printf_buffer(name, addr, size)
+#define TRACE_DATA(name, addr, size)   printf_buffer(name, addr, size)
 #undef TRACE_ROLLBACK_PROTECTION
-#define TRACE_ROLLBACK_PROTECTION(msg, val) SPMLOG_DBGMSGVAL(msg, val)
+#define TRACE_ROLLBACK_PROTECTION(...) INFO_RAW(__VA_ARGS__); INFO_RAW("\r\n")
 #endif
 
 // Uncomment those for enabling printout of error messages
 #undef PLOG_ERROR
-#define PLOG_ERROR(msg, val) SPMLOG_ERRMSGVAL(msg, val)
+#define PLOG_ERROR(...) ERROR_RAW(__VA_ARGS__); INFO_RAW("\r\n")
+#endif /* !defined(BL2) end*/
 
-#define ASSERT_OR_EXIT(condition, msg, val) \
-    {                                       \
-        if (!(condition))                   \
-        {                                   \
-            PLOG_ERROR(msg, (uint32_t)val); \
-            status = ARM_DRIVER_ERROR;      \
-            goto exit;                      \
-        }                                   \
+#define ASSERT_OR_EXIT(condition, ...)                   \
+    {                                                    \
+        if (!(condition))                                \
+        {                                                \
+            PLOG_ERROR(__VA_ARGS__);                     \
+            status = ARM_DRIVER_ERROR;                   \
+            goto exit;                                   \
+        }                                                \
     }
 
-#define ASSERT_STATUS_OK_OR_EXIT(msg)           \
-    {                                           \
-        if (status != ARM_DRIVER_OK)            \
-        {                                       \
-            PLOG_ERROR(msg, (uint32_t)status);  \
-            goto exit;                          \
-        }                                       \
+#define ASSERT_OR_EXIT_EN_IRQ(condition, ...)            \
+    {                                                    \
+        if (!(condition))                                \
+        {                                                \
+            __enable_irq();                              \
+            PLOG_ERROR(__VA_ARGS__);                     \
+            status = ARM_DRIVER_ERROR;                   \
+            goto exit;                                   \
+        }                                                \
+    }
+
+#define ASSERT_STATUS_OK_OR_EXIT(...)                    \
+    {                                                    \
+        if (status != ARM_DRIVER_OK)                     \
+        {                                                \
+            PLOG_ERROR(__VA_ARGS__);                     \
+            goto exit;                                   \
+        }                                                \
     }
 
 // User configurations can be passed via yml/cmake to configure certain features
@@ -200,9 +209,11 @@ static_assert(SECTOR_VERSIONS_ELEMENT_COUNT <= MAX_SECTOR_COUNT,
 static_assert(METADATA_IV_SIZE == (96U / 8U), "This implementation is designed to work with IV size of 96 bits!");
 #endif
 
+#if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
 // The rollback counters designated for ITS rollback protection as identified by the platform service.
 #define ROLLBACK_COUNTER_0 PLAT_NV_COUNTER_ITS_0
 #define ROLLBACK_COUNTER_1 PLAT_NV_COUNTER_ITS_1
+#endif
 
 #if TRACE_ENABLED
 
@@ -231,7 +242,7 @@ void printf_buffer(const char *name, const unsigned char *buffer, size_t size)
             *dst++ = nibble_to_char[(*src++) & 0x0f];
         }
         *dst = 0x00;
-        tfm_log_printf("%s (0x%p): %s\r\n", name, src, chunk);
+       VERBOSE_RAW("%s (0x%p): %s\r\n", name, src, chunk);
         remaining -= block_size;
     }
 }
@@ -317,11 +328,12 @@ static uint32_t sector_versions[SECTOR_VERSIONS_ELEMENT_COUNT] = {0};
 static ahb_configuration_t ahb_configuration = {.sector_nr = UINT32_MAX};
 
 /* Functions */
+
 #if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
 static int32_t increment_rollback_counter(uint32_t counter_id);
 static int32_t get_rollback_counter(uint32_t counter_id, uint32_t *val);
 static int32_t align_rollback_counters();
-#endif
+#endif // FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
 
 static bool is_valid_addr_range(uint32_t addr_log, uint32_t cnt);
 static bool is_sector_start_addr(uint32_t addr_log);
@@ -394,8 +406,7 @@ static int32_t increment_sector_version(uint32_t sector_nr);
 
 /** Set the version number of a given sector in the sector_versions list. */
 static int32_t set_sector_version(uint32_t sector_nr, uint32_t sector_version);
-#endif
-
+#endif /* FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED */
 /** Callback to perform operations before programming a sector update. This is used to increment sector versions. For
  * main sectors this also increments a rollback counter. */
 static int32_t pre_update_sector(uint32_t sector_nr);
@@ -442,7 +453,7 @@ static void clear_cache();
 #if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
 static int32_t increment_rollback_counter(uint32_t counter_id)
 {
-    TRACE_ROLLBACK_PROTECTION("increment_rollback_counter counter_id: ", counter_id);
+    TRACE_ROLLBACK_PROTECTION("increment_rollback_counter counter_id: %d", counter_id);
     enum tfm_platform_err_t err = tfm_platform_nv_counter_increment(counter_id);
     if (err != TFM_PLATFORM_ERR_SUCCESS)
     {
@@ -453,38 +464,39 @@ static int32_t increment_rollback_counter(uint32_t counter_id)
 
 static int32_t get_rollback_counter(uint32_t counter_id, uint32_t *val)
 {
-    TRACE_ROLLBACK_PROTECTION("get counter_id: ", counter_id);
+    TRACE_ROLLBACK_PROTECTION("get counter_id: %d", counter_id);
     enum tfm_platform_err_t err = tfm_platform_nv_counter_read(counter_id, sizeof(*val), (uint8_t *)val);
     if (err != TFM_PLATFORM_ERR_SUCCESS)
     {
         return err;
     }
-    TRACE_ROLLBACK_PROTECTION("    counter value: ", *val);
+    TRACE_ROLLBACK_PROTECTION("    counter value: %d", *val);
     return ARM_DRIVER_OK;
 }
 
 static int32_t align_rollback_counters()
 {
-    TRACE_ROLLBACK_PROTECTION("align_rollback_counters", 0);
+    TRACE_ROLLBACK_PROTECTION("align_rollback_counters");
     int32_t status                = ARM_DRIVER_OK;
     uint32_t rollback_counters[2] = {0};
 
     status = get_rollback_counter(ROLLBACK_COUNTER_0, &rollback_counters[0]);
-    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
 
     status = get_rollback_counter(ROLLBACK_COUNTER_1, &rollback_counters[1]);
-    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
 
-    ASSERT_OR_EXIT(rollback_counters[0] >= rollback_counters[1], "rollback counter 0 < rollback counter 1",
-                   rollback_counters[0]);
+    ASSERT_OR_EXIT(rollback_counters[0] >= rollback_counters[1],
+                   "rollback counter 0 (%d) < rollback counter 1 (%d)",
+                   rollback_counters[0], rollback_counters[1]);
 
     while (rollback_counters[1] < rollback_counters[0])
     {
         status = increment_rollback_counter(ROLLBACK_COUNTER_1);
-        ASSERT_STATUS_OK_OR_EXIT("increment_rollback_counter failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("increment_rollback_counter failed: 0x%x (%d)", status, status);
 
         status = get_rollback_counter(ROLLBACK_COUNTER_1, &rollback_counters[1]);
-        ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
     }
 
 exit:
@@ -561,7 +573,7 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
                                         bool is_encrypt)
 {
     int32_t status = ARM_DRIVER_OK;
-    ASSERT_OR_EXIT(is_iv_encryption_key_loaded(), "is_iv_encryption_key_loaded returned false: ", 0);
+    ASSERT_OR_EXIT(is_iv_encryption_key_loaded(), "is_iv_encryption_key_loaded returned false");
 
     mcuxClCss_AeadOption_t options               = {.word = 0U};
     uint8_t css_ctx[MCUXCLCSS_AEAD_CONTEXT_SIZE] = {0U};
@@ -583,12 +595,12 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
         mcuxClCss_Aead_Init_Async(options, iv_encryption_key_slot, NULL, 0, iv_buffer, sizeof(iv_buffer), css_ctx));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Aead_Init_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Aead_Init_Async failed: ", result);
+        "mcuxClCss_Aead_Init_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     /* Setup the AAD */
@@ -600,12 +612,12 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
         mcuxClCss_Aead_UpdateAad_Async(options, iv_encryption_key_slot, NULL, 0, aad, aad_size, css_ctx));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Aead_UpdateAad_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Aead_UpdateAad_Async failed: ", result);
+        "mcuxClCss_Aead_UpdateAad_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     /* Perform the encryption/decryption  */
@@ -622,12 +634,12 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
                                         block_buffer, css_ctx));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Aead_UpdateData_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Aead_UpdateData_Async failed: ", result);
+        "mcuxClCss_Aead_UpdateData_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
     memcpy(dst, block_buffer, data_size);
 
@@ -638,12 +650,12 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
                                                                    data_size, tag_buffer, css_ctx));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Aead_Finalize_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Aead_Finalize_Async failed: ", result);
+        "mcuxClCss_Aead_Finalize_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     /* In case of an encrypt, return the calculated tag. */
@@ -651,10 +663,10 @@ static int32_t perform_crypto_operation(const uint8_t *iv,
     {
         memcpy(tag, tag_buffer, tag_size);
     }
-    /* In case of an encrypt, return the calculated tag. */
+    /* In case of a decrypt, verify the tag. */
     else
     {
-        ASSERT_OR_EXIT(memcmp(tag, tag_buffer, tag_size) == 0, "Tag verification failed: ", 0);
+        ASSERT_OR_EXIT(memcmp(tag, tag_buffer, tag_size) == 0, "Tag verification failed");
     }
 exit:
     return status;
@@ -672,19 +684,19 @@ static int32_t encrypt_sector_metadata(uint32_t sector_nr, const cached_metadata
                                      mcuxClCss_Rng_DrbgRequest_Async(dst->metadata_iv, sizeof(dst->metadata_iv)));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Rng_DrbgRequest_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Rng_DrbgRequest_Async failed: ", result);
+        "mcuxClCss_Rng_DrbgRequest_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     status = perform_crypto_operation(dst->metadata_iv, sizeof(dst->metadata_iv), (uint8_t *)sector_versions,
                                       sizeof(sector_versions), src->plain_iv, dst->sector_iv, sizeof(src->plain_iv),
                                       dst->tag, sizeof(dst->tag), true);
 
-    ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: ", status);
+    ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: 0x%x", status);
 
 exit:
     return status;
@@ -704,13 +716,13 @@ static int32_t decrypt_sector_metadata(uint32_t sector_nr, const persistent_meta
     int32_t status = ARM_DRIVER_OK;
 
     ASSERT_OR_EXIT(src->sector_versions[sector_nr] == sector_versions[sector_nr],
-                   "Unexpected sector version: ", src->sector_versions[sector_nr]);
+                   "Unexpected sector version: %d", src->sector_versions[sector_nr]);
 
     status = perform_crypto_operation(src->metadata_iv, sizeof(src->metadata_iv), (uint8_t *)&src->sector_versions[0],
                                       sizeof(src->sector_versions), src->sector_iv, dst->plain_iv,
                                       sizeof(src->sector_iv), (uint8_t *)src->tag, sizeof(src->tag), false);
 
-    ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: ", status);
+    ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: 0x%x", status);
 
 exit:
     return status;
@@ -722,7 +734,7 @@ exit:
 
 static bool is_valid_sector_metadata(const persistent_metadata_t *metadata)
 {
-    TRACE_IPED_CONFIG("found metadata id: ", metadata->id);
+    TRACE_IPED_CONFIG("found metadata id: 0x%x", metadata->id);
     return metadata->id == SECTOR_METADATA_ID;
 }
 
@@ -768,7 +780,7 @@ static const cached_metadata_t *metadata_cache_update_from_flash(uint32_t sector
         int32_t status = decrypt_sector_metadata(sector_nr, persistent_metadata, &cached_metadata);
         if (ARM_DRIVER_OK != status)
         {
-            PLOG_ERROR("decrypt_sector_metadata failed: ", (uint32_t)status);
+            PLOG_ERROR("decrypt_sector_metadata failed: 0x%x", (uint32_t)status);
             return NULL;
         }
     }
@@ -782,6 +794,7 @@ void metadata_cache_clear()
         metadata_cache[i].sector_nr = UINT32_MAX;
     }
 }
+
 static bool is_ahb_configured_for_sector_read(uint32_t sector_nr, bool use_iped)
 {
     return ahb_configuration.sector_nr == sector_nr && ahb_configuration.use_iped == use_iped;
@@ -789,7 +802,6 @@ static bool is_ahb_configured_for_sector_read(uint32_t sector_nr, bool use_iped)
 
 static void clear_ahb_buffer()
 {
-    TRACE_AHB_BUFFER_CLEAR();
     __ISB();
     __DMB();
     *((volatile uint32_t*)0x18000000);
@@ -814,7 +826,11 @@ static int32_t setup_ahb_for_sector_read(uint32_t sector_nr, bool use_iped)
             {
                 setup_ahb_for_sector_read(sector_nr, false);
                 cached_metadata = metadata_cache_update_from_flash(sector_nr);
-                ASSERT_OR_EXIT((cached_metadata != NULL), "metadata_cache_update_from_flash failed: ", 0);
+                if (cached_metadata == NULL)
+                {
+                    status = ARM_DRIVER_ERROR;
+                    goto exit;
+                }
             }
             if (cached_metadata->sector_is_encrypted)
             {
@@ -853,13 +869,13 @@ static void enable_iped(uint32_t sector_nr, const cached_metadata_t *cfg)
 
     IPED_SetRegionEnable(EXAMPLE_FLEXSPI, region_nr, true);
 
-    TRACE_IPED_CONFIG("set parameters for region nr: ", region_nr);
-    TRACE_IPED_CONFIG("    iv 0:  ", get_iped_context_regs_r(region_nr)->IV0);
-    TRACE_IPED_CONFIG("    iv 1:  ", get_iped_context_regs_r(region_nr)->IV1);
-    TRACE_IPED_CONFIG("    aad 0: ", get_iped_context_regs_r(region_nr)->AAD0);
-    TRACE_IPED_CONFIG("    aad 1: ", get_iped_context_regs_r(region_nr)->AAD1);
-    TRACE_IPED_CONFIG("    start: ", get_iped_context_regs_r(region_nr)->START);
-    TRACE_IPED_CONFIG("    end:   ", get_iped_context_regs_r(region_nr)->END);
+    TRACE_IPED_CONFIG("set parameters for region nr: 0x%x", region_nr);
+    TRACE_IPED_CONFIG("    iv 0:  0x%x", get_iped_context_regs_r(region_nr)->IV0);
+    TRACE_IPED_CONFIG("    iv 1:  0x%x", get_iped_context_regs_r(region_nr)->IV1);
+    TRACE_IPED_CONFIG("    aad 0: 0x%x", get_iped_context_regs_r(region_nr)->AAD0);
+    TRACE_IPED_CONFIG("    aad 1: 0x%x", get_iped_context_regs_r(region_nr)->AAD1);
+    TRACE_IPED_CONFIG("    start: 0x%x", get_iped_context_regs_r(region_nr)->START);
+    TRACE_IPED_CONFIG("    end:   0x%x", get_iped_context_regs_r(region_nr)->END);
 
     clear_cache();
 #endif
@@ -876,12 +892,12 @@ static int32_t enable_iped_for_writing_new_sector(uint32_t sector_nr, const cach
                                      mcuxClCss_Rng_DrbgRequest_Async(metadata.plain_iv, sizeof(metadata.plain_iv)));
     ASSERT_OR_EXIT(
         MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_Rng_DrbgRequest_Async) == token && MCUXCLCSS_STATUS_OK_WAIT == result,
-        "mcuxClCss_Rng_DrbgRequest_Async failed: ", result);
+        "mcuxClCss_Rng_DrbgRequest_Async failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(result, token, mcuxClCss_WaitForOperation(MCUXCLCSS_ERROR_FLAGS_CLEAR));
     ASSERT_OR_EXIT(MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClCss_WaitForOperation) == token && MCUXCLCSS_STATUS_OK == result,
-                   "mcuxClCss_WaitForOperation failed: ", result);
+                   "mcuxClCss_WaitForOperation failed: 0x%x", result);
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     enable_iped(sector_nr, &metadata);
@@ -897,56 +913,53 @@ static int32_t get_valid_sector_version_range(uint32_t *min_version_nr, uint32_t
     uint32_t rollback_counters[2] = {0};
 
     status = get_rollback_counter(ROLLBACK_COUNTER_0, &rollback_counters[0]);
-    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
 
     status = get_rollback_counter(ROLLBACK_COUNTER_1, &rollback_counters[1]);
-    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+    ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
 
     if (rollback_counters[0] == rollback_counters[1])
     {
-        // Default case, the counters are aligned, the sector version must match the
-        // rollback counter number.
         *min_version_nr = rollback_counters[0];
         *max_version_nr = rollback_counters[0];
     }
     else if (rollback_counters[0] > rollback_counters[1])
     {
-        // An power-loss happened, the counters are out of sync. This can happen, in that case all in between the
-        // rollback counters is valid versions. The counters will be aligned again on the next write.
         *min_version_nr = rollback_counters[1];
         *max_version_nr = rollback_counters[0];
     }
     else
     {
-        PLOG_ERROR("rollback counter 0 < rollback counter 1", rollback_counters[0]);
+        PLOG_ERROR("rollback counter 0 (%d) < rollback counter 1 (%d)", rollback_counters[0], rollback_counters[1]);
         *min_version_nr = UINT32_MAX;
         *max_version_nr = UINT32_MAX;
         status          = ARM_DRIVER_ERROR;
         goto exit;
     }
-    TRACE_ROLLBACK_PROTECTION("read rollback counters: ", 0);
-    TRACE_ROLLBACK_PROTECTION("    min_version_nr: ", *min_version_nr);
-    TRACE_ROLLBACK_PROTECTION("    max_version_nr: ", *max_version_nr);
+    TRACE_ROLLBACK_PROTECTION("read rollback counters: ");
+    TRACE_ROLLBACK_PROTECTION("    min_version_nr: %d", *min_version_nr);
+    TRACE_ROLLBACK_PROTECTION("    max_version_nr: %d", *max_version_nr);
 exit:
     return status;
 #else
     *min_version_nr = 0;
     *max_version_nr = UINT32_MAX;
-    TRACE_ROLLBACK_PROTECTION("rollback protection disabled. ", 0);
+    TRACE_ROLLBACK_PROTECTION("rollback protection disabled.");
     return ARM_DRIVER_OK;
 #endif
 }
 
 static int32_t get_most_recent_main_sector_nr(uint32_t *sector_nr)
 {
-    bool sector_valid[2]        = {0};
+    bool sector_valid[2]              = {0};
     uint32_t local_sector_versions[2] = {0};
     for (uint32_t i = 0; i < 2; i++)
     {
-        uint32_t local_sector_nr                         = i;
-        persistent_metadata_t *persistent_metadata = (persistent_metadata_t *)get_sector_metadata_addr_phy(local_sector_nr);
+        uint32_t local_sector_nr           = i;
+        persistent_metadata_t *persistent_metadata =
+            (persistent_metadata_t *)get_sector_metadata_addr_phy(local_sector_nr);
 
-        sector_valid[i]    = is_valid_sector_metadata(persistent_metadata);
+        sector_valid[i]          = is_valid_sector_metadata(persistent_metadata);
         local_sector_versions[i] = persistent_metadata->sector_versions[local_sector_nr];
     }
 
@@ -956,20 +969,24 @@ static int32_t get_most_recent_main_sector_nr(uint32_t *sector_nr)
         {
             *sector_nr = 1;
             TRACE_ROLLBACK_PROTECTION(
-                "both sectors valid, sector_version[1] > sector_version[2], resulting sector_nr: ", *sector_nr);
+                "both sectors valid, sector_version[1] (%d) > sector_version[0] (%d), resulting sector_nr: %d",
+                local_sector_versions[1], local_sector_versions[0], *sector_nr);
         }
-        *sector_nr = 0;
-        TRACE_ROLLBACK_PROTECTION("both sectors valid, resulting sector_nr: ", *sector_nr);
+        else
+        {
+            *sector_nr = 0;
+            TRACE_ROLLBACK_PROTECTION("both sectors valid, resulting sector_nr: %d", *sector_nr);
+        }
     }
     else if (sector_valid[0])
     {
         *sector_nr = 0;
-        TRACE_ROLLBACK_PROTECTION("only sector 0 valid, resulting sector_nr: ", *sector_nr);
+        TRACE_ROLLBACK_PROTECTION("only sector 0 valid, resulting sector_nr: %d", *sector_nr);
     }
     else if (sector_valid[1])
     {
         *sector_nr = 1;
-        TRACE_ROLLBACK_PROTECTION("only sector 1 valid, resulting sector_nr: ", *sector_nr);
+        TRACE_ROLLBACK_PROTECTION("only sector 1 valid, resulting sector_nr: %d", *sector_nr);
     }
     else
     {
@@ -990,7 +1007,7 @@ static int32_t initialize_sector_versions()
     clear_ahb_buffer();
 
     status = get_valid_sector_version_range(&min_main_sector_version, &max_main_sector_version);
-    ASSERT_STATUS_OK_OR_EXIT("get_min_main_sector_version failed: ");
+    ASSERT_STATUS_OK_OR_EXIT("get_min_main_sector_version failed: 0x%x (%d)", status, status);
 
     status = get_most_recent_main_sector_nr(&main_sector_nr);
     if (status != ARM_DRIVER_OK)
@@ -999,8 +1016,7 @@ static int32_t initialize_sector_versions()
         // the sector versions the same as the current rollback counter. There should no sector with valid metadata
         // exist.
         TRACE_ROLLBACK_PROTECTION(
-            "no valid sector found, falling back to min rollback counter value 0 for all sector versions. ",
-            min_main_sector_version);
+            "no valid sector found, falling back to min rollback counter value 0 for all sector versions.");
         memset(sector_versions, min_main_sector_version, sizeof(sector_versions));
         status = ARM_DRIVER_OK;
         goto exit;
@@ -1008,29 +1024,29 @@ static int32_t initialize_sector_versions()
 
     // Copy the list of sector versions to RAM for easier manipulation and lookup. Also, the authentication of the
     // sector is done already with the copy in RAM.
-    persistent_metadata_t *persistent_metadata = (persistent_metadata_t *)get_sector_metadata_addr_phy(main_sector_nr);
-    memcpy(sector_versions, persistent_metadata->sector_versions, sizeof(sector_versions));
+    {
+        persistent_metadata_t *persistent_metadata =
+            (persistent_metadata_t *)get_sector_metadata_addr_phy(main_sector_nr);
+        memcpy(sector_versions, persistent_metadata->sector_versions, sizeof(sector_versions));
 
 #if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
-    // If the most recent sector's version is not at least as big as the min allowed version from the rollback
-    // protection, then there is an issue.
-    ASSERT_OR_EXIT(persistent_metadata->sector_versions[main_sector_nr] >= min_main_sector_version,
-                   "sector version is too small for rollback counter: ", 0);
-    // The sector also cannot be "newer" than the rollback counter.
-    ASSERT_OR_EXIT(persistent_metadata->sector_versions[main_sector_nr] <= max_main_sector_version,
-                   "sector version is too big for rollback counter: ", 0);
+        ASSERT_OR_EXIT(persistent_metadata->sector_versions[main_sector_nr] >= min_main_sector_version,
+                       "sector version is too small for rollback counter");
+        ASSERT_OR_EXIT(persistent_metadata->sector_versions[main_sector_nr] <= max_main_sector_version,
+                       "sector version is too big for rollback counter");
 #endif
 
 #if FLASH0_IPED_IV_ENCRYPT_ENABLED
-
-    // decrypt and - more-importantly - authenticate the sector_versions
-    cached_metadata_t dst = {0};
-    status                = perform_crypto_operation(
-        persistent_metadata->metadata_iv, sizeof(persistent_metadata->metadata_iv), (uint8_t *)&sector_versions[0],
-        sizeof(sector_versions), persistent_metadata->sector_iv, dst.plain_iv, sizeof(persistent_metadata->sector_iv),
-        (uint8_t *)persistent_metadata->tag, sizeof(persistent_metadata->tag), false);
-    ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: ", status);
+        // decrypt and - more-importantly - authenticate the sector_versions
+        cached_metadata_t dst = {0};
+        status                = perform_crypto_operation(
+            persistent_metadata->metadata_iv, sizeof(persistent_metadata->metadata_iv),
+            (uint8_t *)&sector_versions[0], sizeof(sector_versions),
+            persistent_metadata->sector_iv, dst.plain_iv, sizeof(persistent_metadata->sector_iv),
+            (uint8_t *)persistent_metadata->tag, sizeof(persistent_metadata->tag), false);
+        ASSERT_OR_EXIT(status == ARM_DRIVER_OK, "perform_crypto_operation failed: 0x%x", status);
 #endif
+    }
 
 exit:
     return status;
@@ -1040,7 +1056,8 @@ exit:
 static int32_t increment_sector_version(uint32_t sector_nr)
 {
     int32_t status = ARM_DRIVER_OK;
-    ASSERT_OR_EXIT(sector_versions[sector_nr] < UINT32_MAX, "Overflow for sector version.", sector_versions[sector_nr]);
+    ASSERT_OR_EXIT(sector_versions[sector_nr] < UINT32_MAX,
+                   "Overflow for sector version (%d).", sector_versions[sector_nr]);
     sector_versions[sector_nr]++;
     return ARM_DRIVER_OK;
 exit:
@@ -1050,32 +1067,33 @@ exit:
 static int32_t set_sector_version(uint32_t sector_nr, uint32_t sector_version)
 {
     int32_t status = ARM_DRIVER_OK;
-    ASSERT_OR_EXIT(sector_versions[sector_nr] < UINT32_MAX, "Overflow for sector version.", sector_versions[sector_nr]);
+    ASSERT_OR_EXIT(sector_versions[sector_nr] < UINT32_MAX,
+                   "Overflow for sector version. (%d)", sector_versions[sector_nr]);
     sector_versions[sector_nr] = sector_version;
     return ARM_DRIVER_OK;
 exit:
     return status;
 }
-#endif
+#endif // FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
 
 static int32_t pre_update_sector(uint32_t sector_nr)
 {
 #if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
-    int32_t  status = ARM_DRIVER_OK;
+    int32_t status = ARM_DRIVER_OK;
     if (sector_nr == 0 || sector_nr == 1)
     {
         status = increment_rollback_counter(ROLLBACK_COUNTER_0);
-        ASSERT_STATUS_OK_OR_EXIT("increment_rollback_counter failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("increment_rollback_counter failed: 0x%x (%d)", status, status);
         uint32_t sector_version = 0;
         status                  = get_rollback_counter(ROLLBACK_COUNTER_0, &sector_version);
-        ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("get_rollback_counter failed: 0x%x (%d)", status, status);
         set_sector_version(sector_nr, sector_version);
-        ASSERT_STATUS_OK_OR_EXIT("set_sector_version failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("set_sector_version failed: 0x%x (%d)", status, status);
     }
     else
     {
         status = increment_sector_version(sector_nr);
-        ASSERT_STATUS_OK_OR_EXIT("increment_sector_version failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("increment_sector_version failed: 0x%x (%d)", status, status);
     }
 exit:
     return status;
@@ -1087,11 +1105,11 @@ exit:
 static int32_t post_update_sector(uint32_t sector_nr)
 {
 #if FLASH0_IPED_ROLLBACK_PROTECTION_ENABLED
-    int32_t  status = ARM_DRIVER_OK;
+    int32_t status = ARM_DRIVER_OK;
     if (sector_nr == 0 || sector_nr == 1)
     {
         status = align_rollback_counters();
-        ASSERT_STATUS_OK_OR_EXIT("align_rollback_counters failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("align_rollback_counters failed: 0x%x (%d)", status, status);
     }
 exit:
     return status;
@@ -1102,7 +1120,6 @@ exit:
 
 static void clear_cache()
 {
-    TRACE_CACHE_CLEAR();
     setup_ahb_for_sector_read(0, false);
     CACHE64_InvalidateCache(CACHE64_CTRL0);
 }
@@ -1124,7 +1141,6 @@ static int32_t ARM_Flash_Initialize(ARM_Flash_SignalEvent_t cb_event)
     {
         return arm_status;
     }
-
     metadata_cache_clear();
     setup_ahb_for_sector_read(0, false);
     IPED_EncryptEnable(EXAMPLE_FLEXSPI);
@@ -1159,19 +1175,20 @@ static int32_t ARM_Flash_PowerControl(ARM_POWER_STATE state)
 
 static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
 {
-    if (! is_valid_addr_range(addr, cnt)) {
-        PLOG_ERROR("invalid addr range: ", addr);
+    if (!is_valid_addr_range(addr, cnt))
+    {
+        PLOG_ERROR("invalid addr range: addr: 0x%x, cnt: 0x%x", addr, cnt);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
     uint32_t remaining = cnt;
-    uint8_t *dst_pos = data;
+    uint8_t *dst_pos   = data;
     while (remaining > 0)
     {
         uint32_t sector_nr             = get_sector_nr(addr);
         uint32_t sector_start_addr_phy = get_sector_start_addr_phy(sector_nr);
         uint32_t offset_in_sector      = get_offset_in_sector(addr);
-        TRACE_READ("read: ", sector_start_addr_phy + offset_in_sector);
+        TRACE_READ("read: 0x%x", sector_start_addr_phy + offset_in_sector);
 
         uint32_t free_in_sector          = sector_size_log - offset_in_sector;
         uint32_t count_in_this_iteration = free_in_sector > remaining ? remaining : free_in_sector;
@@ -1188,8 +1205,8 @@ static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
         }
 
         remaining -= count_in_this_iteration;
-        addr += count_in_this_iteration;
-        dst_pos += count_in_this_iteration;
+        addr      += count_in_this_iteration;
+        dst_pos   += count_in_this_iteration;
     }
 
     TRACE_DATA("read data", data, cnt);
@@ -1198,8 +1215,9 @@ static int32_t ARM_Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
 
 static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t cnt)
 {
-    if (! is_valid_addr_range(addr, cnt)) {
-        PLOG_ERROR("invalid addr range: ", addr);
+    if (!is_valid_addr_range(addr, cnt))
+    {
+        PLOG_ERROR("invalid addr range: addr: 0x%x, cnt: 0x%x", addr, cnt);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
@@ -1219,36 +1237,38 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
         const cached_metadata_t *cached_metadata = NULL;
 
         uint32_t sector_start_addr_phy = get_sector_start_addr_phy(sector_nr);
-        TRACE_SECTOR_WRITE("program sector: ", sector_start_addr_phy);
+        TRACE_SECTOR_WRITE("program sector: 0x%x", sector_start_addr_phy);
 
         status = pre_update_sector(sector_nr);
-        ASSERT_STATUS_OK_OR_EXIT("pre_update_sector failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("pre_update_sector failed: 0x%x (%d)", status, status);
 
         status = enable_iped_for_writing_new_sector(sector_nr, &cached_metadata);
-        ASSERT_STATUS_OK_OR_EXIT("iap_mem_write failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("enable_iped_for_writing_new_sector failed: 0x%x (%d)", status, status);
 
         uint32_t dst_address     = sector_start_addr_phy;
         uint32_t remaining_pages = pages_per_sector;
 
-        /* Switch execution to RAM/ROM and program Flash in blocks of 
-           4 pages (FLASH0_IPED_ALIGNED_PAGE_COUNT). This ensures IPWR_EN is 
-           enabled only once before the write sequence, and after the 4-page 
-           write completes (handled by ROM), IPWR_EN is disabled again before 
+        /* Switch execution to RAM/ROM and program Flash in blocks of
+           4 pages (FLASH0_IPED_ALIGNED_PAGE_COUNT). This ensures IPWR_EN is
+           enabled only once before the write sequence, and after the 4-page
+           write completes (handled by ROM), IPWR_EN is disabled again before
            returning to Flash execution. */
         while (remaining_pages >= FLASH0_IPED_ALIGNED_PAGE_COUNT)
         {
-            TRACE_PAGE_WRITE("program page: ", dst_address);
-            TRACE_DATA("programmed data", src_pos, page_size*FLASH0_IPED_ALIGNED_PAGE_COUNT);
+            TRACE_PAGE_WRITE("program page: 0x%x", dst_address);
+            TRACE_DATA("programmed data", src_pos, page_size * FLASH0_IPED_ALIGNED_PAGE_COUNT);
 
             __disable_irq();
             clear_cache();
-            status_t status = iap_mem_write_blocked(&g_context, dst_address, page_size*FLASH0_IPED_ALIGNED_PAGE_COUNT, src_pos, kMemoryID_FlexspiNor);
-            ASSERT_OR_EXIT(kStatus_Success == status, "iap_mem_write failed: ", status);
+            status_t iap_status = iap_mem_write_blocked(&g_context, dst_address,
+                                                        page_size * FLASH0_IPED_ALIGNED_PAGE_COUNT,
+                                                        src_pos, kMemoryID_FlexspiNor);
+            ASSERT_OR_EXIT_EN_IRQ(kStatus_Success == iap_status, "iap_mem_write failed: 0x%x", iap_status);
             clear_cache();
             __enable_irq();
 
-            dst_address += page_size*FLASH0_IPED_ALIGNED_PAGE_COUNT;
-            src_pos += page_size*FLASH0_IPED_ALIGNED_PAGE_COUNT;
+            dst_address     += page_size * FLASH0_IPED_ALIGNED_PAGE_COUNT;
+            src_pos         += page_size * FLASH0_IPED_ALIGNED_PAGE_COUNT;
             remaining_pages -= FLASH0_IPED_ALIGNED_PAGE_COUNT;
         }
 
@@ -1257,29 +1277,29 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
 
         persistent_metadata_t persistent_metadata = {0};
         status = encrypt_sector_metadata(sector_nr, cached_metadata, &persistent_metadata);
-        ASSERT_STATUS_OK_OR_EXIT("encrypt_sector_metadata failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("encrypt_sector_metadata failed: 0x%x (%d)", status, status);
 
         uint32_t metadata_address = get_sector_metadata_addr_phy(sector_nr);
-        TRACE_PAGE_WRITE("program metadata: ", metadata_address);
+        TRACE_PAGE_WRITE("program metadata: 0x%x", metadata_address);
         TRACE_DATA("    programmed metadata", (uint8_t *)&persistent_metadata, sizeof(persistent_metadata));
 
         __disable_irq();
         clear_cache();
-        status = iap_mem_write(&g_context, metadata_address, sizeof(persistent_metadata), (uint8_t *)&persistent_metadata,
-                               kMemoryID_FlexspiNor);
-        ASSERT_OR_EXIT(kStatus_Success == status, "iap_mem_write failed: ", status);
+        status_t iap_status = iap_mem_write(&g_context, metadata_address, sizeof(persistent_metadata),
+                                            (uint8_t *)&persistent_metadata, kMemoryID_FlexspiNor);
+        ASSERT_OR_EXIT_EN_IRQ(kStatus_Success == iap_status, "iap_mem_write failed: 0x%x", iap_status);
         clear_cache();
-        status = iap_mem_flush(&g_context);
-        ASSERT_OR_EXIT(kStatus_Success == status, "iap_mem_flush failed: ", status);
+        iap_status = iap_mem_flush(&g_context);
+        ASSERT_OR_EXIT_EN_IRQ(kStatus_Success == iap_status, "iap_mem_flush failed: 0x%x", iap_status);
         clear_cache();
         __enable_irq();
-
 #endif
+
         status = post_update_sector(sector_nr);
-        ASSERT_STATUS_OK_OR_EXIT("post_update_sector failed: ");
+        ASSERT_STATUS_OK_OR_EXIT("post_update_sector failed: 0x%x (%d)", status, status);
 
         remaining_sector_count -= 1;
-        sector_nr += 1;
+        sector_nr              += 1;
     }
 
 exit:
@@ -1290,24 +1310,25 @@ exit:
 
 static int32_t ARM_Flash_EraseSector(uint32_t addr)
 {
-    if (! is_valid_addr_range(addr, 0)) {
-        PLOG_ERROR("invalid addr range: ", addr);
+    if (!is_valid_addr_range(addr, 0))
+    {
+        PLOG_ERROR("invalid erase addr: 0x%x", addr);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
     // We may only erase complete sectors!
     if (!is_sector_start_addr(addr))
     {
-        PLOG_ERROR("unaligned erase addr: ", addr);
+        PLOG_ERROR("unaligned erase addr: 0x%x", addr);
         return ARM_DRIVER_ERROR_PARAMETER;
     }
 
     uint32_t sector_nr             = get_sector_nr(addr);
     uint32_t sector_start_addr_phy = get_sector_start_addr_phy(sector_nr);
 
+    TRACE_SECTOR_ERASE("erase: 0x%x", sector_start_addr_phy);
     __disable_irq();
     clear_cache();
-    TRACE_SECTOR_ERASE("erase:", sector_start_addr_phy);
     status_t status = iap_mem_erase(&g_context, sector_start_addr_phy, sector_size_log, kMemoryID_FlexspiNor);
     clear_cache();
     __enable_irq();

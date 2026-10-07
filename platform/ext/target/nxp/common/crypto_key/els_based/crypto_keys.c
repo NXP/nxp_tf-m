@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2017-2022 Arm Limited. All rights reserved.
- * Copyright 2023, 2025 NXP
+ * Copyright 2023-2025 NXP
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,12 +19,15 @@
 #include "fsl_device_registers.h"
 #include "tfm_plat_crypto_keys.h"
 #include "tfm_builtin_key_ids.h"
-#include "mcuxClPsaDriver_Oracle_Interface_builtin_key_ids.h"
-#include "mcuxClEls_Types.h"
-#include "mcuxClEls_Kdf.h"
 #include "tfm_plat_otp.h"
 #include "psa_manifest/pid.h"
 #include "tfm_builtin_key_loader.h"
+
+#include "mcuxClPsaDriver_Oracle_Interface_builtin_key_ids.h"
+
+#include <mcuxClEls.h>
+#include <mcuxCsslFlowProtection.h>
+#include <mcuxClEls_mapping.h>
 
 #define NUMBER_OF_ELEMENTS_OF(x) sizeof(x)/sizeof(*x)
 #define MAPPED_TZ_NS_AGENT_DEFAULT_CLIENT_ID -0x3c000000
@@ -76,7 +79,7 @@ enum tfm_plat_err_t tfm_plat_get_huk_els_pkc(uint8_t *buf, size_t buf_len, size_
     uint8_t key_buf[32]; /* 256-bit key. */
 
     // clang-format off
-    const uint8_t label_buf[32] = { 
+    const uint8_t label_buf[32] = {
           0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
           0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
           0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
@@ -176,15 +179,17 @@ exit:
 }
 
 #endif
-//ST end
 
-static enum tfm_plat_err_t tfm_plat_get_huk(uint8_t *buf, size_t buf_len,
+static enum tfm_plat_err_t tfm_plat_get_huk(const void *ctx,
+                                            uint8_t *buf, size_t buf_len,
                                             size_t *key_len,
                                             psa_key_bits_t *key_bits,
                                             psa_algorithm_t *algorithm,
                                             psa_key_type_t *type)
 {
     enum tfm_plat_err_t err;
+
+    (void)ctx;
 #if defined(PSA_CRYPTO_DRIVER_ELS_PKC) && USE_ELS_PKC_HUK
     err = tfm_plat_get_huk_els_pkc(buf, buf_len, key_len);
     if (err != TFM_PLAT_ERR_SUCCESS)
@@ -211,7 +216,8 @@ static enum tfm_plat_err_t tfm_plat_get_huk(uint8_t *buf, size_t buf_len,
 }
 
 #if defined(TFM_PARTITION_INITIAL_ATTESTATION)
-static enum tfm_plat_err_t tfm_plat_get_iak(uint8_t *buf, size_t buf_len,
+static enum tfm_plat_err_t tfm_plat_get_iak(const void *ctx,
+                                            uint8_t *buf, size_t buf_len,
                                             size_t *key_len,
                                             psa_key_bits_t *key_bits,
                                             psa_algorithm_t *algorithm,
@@ -221,6 +227,8 @@ static enum tfm_plat_err_t tfm_plat_get_iak(uint8_t *buf, size_t buf_len,
 #ifndef SYMMETRIC_INITIAL_ATTESTATION
     psa_ecc_family_t curve_type;
 #endif /* SYMMETRIC_INITIAL_ATTESTATION */
+
+    (void)ctx;
 
     err = tfm_plat_otp_read(PLAT_OTP_ID_IAK_LEN,
                             sizeof(size_t), (uint8_t*)key_len);
@@ -301,14 +309,16 @@ static const tfm_plat_builtin_key_descriptor_t g_builtin_keys_desc[] = {
     {.key_id = TFM_BUILTIN_KEY_ID_HUK,
      .slot_number = TFM_BUILTIN_KEY_SLOT_HUK,
      .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
-     .loader_key_func = tfm_plat_get_huk},
+     .loader_key_func = tfm_plat_get_huk,
+     .loader_key_ctx = NULL},
      /* Would be nice to add EL2GO_CONN_AUTH change via pre-processor*/
     {.key_id = TFM_BUILTIN_KEY_ID_EL2GO_CONN_AUTH,
      .slot_number = 0U,
      .lifetime = PSA_KEY_LIFETIME_FROM_PERSISTENCE_AND_LOCATION(
                         PSA_KEY_LIFETIME_PERSISTENT,
                         PSA_KEY_LOCATION_S50_KEY_GEN_STORAGE),
-     .loader_key_func = NULL/*tfm_plat_get_el2go_auth*/},
+     .loader_key_func = NULL,/*tfm_plat_get_el2go_auth*/
+     .loader_key_ctx = NULL},
 #ifdef TFM_PARTITION_INITIAL_ATTESTATION
     {.key_id = TFM_BUILTIN_KEY_ID_IAK,
      .slot_number = TFM_BUILTIN_KEY_SLOT_IAK,
@@ -319,7 +329,8 @@ static const tfm_plat_builtin_key_descriptor_t g_builtin_keys_desc[] = {
 #else
      .lifetime = TFM_BUILTIN_KEY_LOADER_LIFETIME,
 #endif /* USE_ELS_PKC_IAK */
-     .loader_key_func = tfm_plat_get_iak},
+     .loader_key_func = tfm_plat_get_iak,
+     .loader_key_ctx = NULL},
 #endif /* TFM_PARTITION_INITIAL_ATTESTATION */
 };
 

@@ -1,5 +1,8 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ * Copyright (c) 2021-2023 Cypress Semiconductor Corporation (an Infineon
+ * company) or an affiliate of Cypress Semiconductor Corporation. All rights
+ * reserved.
  * Copyright 2024 NXP
  *
  * SPDX-License-Identifier: BSD-3-Clause
@@ -10,6 +13,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "config_tfm.h"
 #include "region.h"
 #include "region_defs.h"
 #include "spm.h"
@@ -17,13 +21,12 @@
 #include "load/partition_defs.h"
 #include "load/service_defs.h"
 #include "load/asset_defs.h"
+#include "ns_mailbox_client_id.h"
 #include "tfm_peripherals_def.h"
 #include "psa_manifest/pid.h"
 #include "psa_manifest/sid.h"
-#include "tfm_lds_config.h"
-#include "tfm_lds_pid.h"
-#include "tfm_lds_sid.h"
 #include "psa_manifest/tfm_loader_service.h"
+#include "tfm_lds_pid.h"
 
 #define TFM_SP_LDS_NDEPS                                        (1)
 #define TFM_SP_LDS_NSERVS                                       (1)
@@ -63,11 +66,11 @@ struct partition_tfm_sp_lds_load_info_t {
 
 /* Partition load, deps, service load data. Put to a dedicated section. */
 #if defined(__ICCARM__)
-#pragma location = ".part_load_priority_02"
+#pragma location = ".part_load"
 __root
 #endif /* __ICCARM__ */
 const struct partition_tfm_sp_lds_load_info_t tfm_sp_lds_load
-    __attribute__((used, section(".part_load_priority_02"))) = {
+    __attribute__((used, section(".part_load"))) = {
     .load_info = {
         .psa_ff_ver                 = 0x0101 | PARTITION_INFO_MAGIC,
         .pid                        = TFM_SP_LDS,
@@ -75,12 +78,13 @@ const struct partition_tfm_sp_lds_load_info_t tfm_sp_lds_load
                                     | PARTITION_MODEL_PSA_ROT
                                     | PARTITION_PRI_NORMAL,
         .entry                      = ENTRY_TO_POSITION(tfm_lds_entry),
-        .stack_size                 = LDS_STACK_SIZE,
+        .stack_size                 = 0xC00,
         .heap_size                  = 0,
         .ndeps                      = TFM_SP_LDS_NDEPS,
         .nservices                  = TFM_SP_LDS_NSERVS,
         .nassets                    = TFM_SP_LDS_NASSETS,
         .nirqs                      = TFM_SP_LDS_NIRQS,
+        .load_order                 = 7938,
     },
     .stack_addr                     = (uintptr_t)tfm_sp_lds_stack,
     .heap_addr                      = 0,
@@ -96,7 +100,7 @@ const struct partition_tfm_sp_lds_load_info_t tfm_sp_lds_load
             .sid                    = 0x000000B0,
             .flags                  = 0
                                     | SERVICE_FLAG_NS_ACCESSIBLE
-                                    | SERVICE_FLAG_STATELESS | 0xb
+                                    | SERVICE_FLAG_STATELESS | 0xa
                                     | SERVICE_FLAG_MM_IOVEC
                                     | SERVICE_VERSION_POLICY_STRICT,
             .version                = 1,
@@ -105,8 +109,8 @@ const struct partition_tfm_sp_lds_load_info_t tfm_sp_lds_load
 #if TFM_ISOLATION_LEVEL == 3
     .assets                         = {
         {
-            .mem.start              = (uintptr_t)&REGION_NAME(Image$$,PT_TFM_SP_LDS_PRIVATE, _DATA_START$$Base),
-            .mem.limit              = (uintptr_t)&REGION_NAME(Image$$,PT_TFM_SP_LDS_PRIVATE, _DATA_END$$Base),
+            .mem.start              = (uintptr_t)&REGION_NAME(Image$$, PT_TFM_SP_LDS_PRIVATE, _DATA_START$$Base),
+            .mem.limit              = (uintptr_t)&REGION_NAME(Image$$, PT_TFM_SP_LDS_PRIVATE, _DATA_END$$Base),
             .attr                   = ASSET_ATTR_READ_WRITE,
         },
     },
@@ -116,14 +120,15 @@ const struct partition_tfm_sp_lds_load_info_t tfm_sp_lds_load
 
 /* Placeholder for partition and service runtime space. Do not reference it. */
 #if defined(__ICCARM__)
-#pragma location=".bss.part_runtime_priority_02"
+#pragma location=".bss.part_runtime"
 __root
 #endif /* __ICCARM__ */
 static struct partition_t tfm_sp_lds_partition_runtime_item
-    __attribute__((used, section(".bss.part_runtime_priority_02")));
+    __attribute__((used, section(".bss.part_runtime")));
 #if defined(__ICCARM__)
-#pragma location = ".bss.serv_runtime_priority_02"
+#pragma location = ".bss.serv_runtime"
 __root
 #endif /* __ICCARM__ */
 static struct service_t tfm_sp_lds_service_runtime_item[TFM_SP_LDS_NSERVS]
-    __attribute__((used, section(".bss.serv_runtime_priority_02")));
+    __attribute__((used, section(".bss.serv_runtime")));
+

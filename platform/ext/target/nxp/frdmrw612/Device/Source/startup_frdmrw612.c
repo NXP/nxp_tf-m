@@ -1,8 +1,8 @@
 /*
  * Copyright (c) 2022 Arm Limited. All rights reserved.
+ * Copyright 2023-2024 NXP
  *
  * SPDX-License-Identifier: Apache-2.0
- * Copyright 2024 NXP.
  *
  * Licensed under the Apache License, Version 2.0 (the License); you may
  * not use this file except in compliance with the License.
@@ -30,7 +30,7 @@
 #include "cmsis_override.h"
 #endif
 
-#include "cmsis.h"
+#include "tfm_hal_device_header.h"
 
 /*----------------------------------------------------------------------------
   External References
