@@ -84,12 +84,12 @@ int trdc_set_mbc_nse(uint32_t region_start, uint32_t region_end)
     trdc_mbc_memory_block_config_t mbcBlockConfig;
     (void)memset(&mbcBlockConfig, 0, sizeof(mbcBlockConfig));
 
-    if (region_start >= TCM_CODE_START && region_start <= TCM_CODE_END &&
-        region_end >= TCM_CODE_START && region_end <= TCM_CODE_END)
+    if (region_start >= TCM_CODE_START && region_start < (TCM_CODE_START + TCM_CODE_SIZE) && 
+        region_end >= TCM_CODE_START && region_end <= (TCM_CODE_START + TCM_CODE_SIZE))
     {
-	/* The regions have to be alligned to TCM_SUBREGION_SIZE*/
+    	/* The regions have to be alligned to TCM_SUBREGION_SIZE*/
 	    assert(((region_start - TCM_CODE_START) % TCM_SUBREGION_SZ) == 0);
-	assert(((region_end - TCM_CODE_START) % TCM_SUBREGION_SZ) == 0);
+    	assert(((region_end - TCM_CODE_START) % TCM_SUBREGION_SZ) == 0);
 
         /* Check TF-A for GLBAC config for this memory */
         mbcBlockConfig.memoryAccessControlSelect = TCM_GLBAC_ALL_PERM_IDX;
@@ -110,8 +110,8 @@ int trdc_set_mbc_nse(uint32_t region_start, uint32_t region_end)
         }
     }
     else
-    if (region_start >= TCM_DATA_START && region_start <= TCM_DATA_END &&
-	region_end >= TCM_DATA_START && region_end <= TCM_DATA_END)
+    if (region_start >= TCM_DATA_START && region_start < (TCM_DATA_START + TCM_DATA_SIZE) &&
+    	region_end >= TCM_DATA_START && region_end <= (TCM_DATA_START + TCM_DATA_SIZE))
     {
         /* Check TF-A for GLBAC config for this memory */
         mbcBlockConfig.memoryAccessControlSelect = TCM_GLBAC_ALL_PERM_IDX;
@@ -121,9 +121,9 @@ int trdc_set_mbc_nse(uint32_t region_start, uint32_t region_end)
         mbcBlockConfig.mbcIdx         = TCM_MBC_IDX;
         mbcBlockConfig.domainIdx      = TRDC_GetCurrentMasterDomainId(TRDC1);
 
-	/* The regions have to be aligned to TCM_SUBREGION_SIZE*/
+    	/* The regions have to be aligned to TCM_SUBREGION_SIZE*/
 	    assert(((region_start - TCM_DATA_START) % TCM_SUBREGION_SZ) == 0);
-	assert(((region_end - TCM_DATA_START) % TCM_SUBREGION_SZ) == 0);
+    	assert(((region_end - TCM_DATA_START) % TCM_SUBREGION_SZ) == 0);
 
         ns_region_start_id = (region_start - TCM_DATA_START)/TCM_SUBREGION_SZ;
         ns_region_end_id = (region_end - TCM_DATA_START)/TCM_SUBREGION_SZ;
@@ -136,11 +136,12 @@ int trdc_set_mbc_nse(uint32_t region_start, uint32_t region_end)
         }
     }
     else
-    if (region_start >= OCRAM_START && region_start <= OCRAM_END)
+    if (region_start >= OCRAM_START && region_start < (OCRAM_START + OCRAM_SIZE) &&
+		region_end >= OCRAM_START && region_end <= (OCRAM_START + OCRAM_SIZE))
     {
-	/* The regions have to be aligned to OCRAM_SUBREGION_SIZE*/
+    	/* The regions have to be aligned to OCRAM_SUBREGION_SIZE*/
 	    assert(((region_start - OCRAM_START) % OCRAM_SUBREGION_SZ) == 0);
-	assert(((region_end - OCRAM_START) % OCRAM_SUBREGION_SZ) == 0);
+    	assert(((region_end - OCRAM_START) % OCRAM_SUBREGION_SZ) == 0);
 
         ns_region_start_id = (region_start - OCRAM_START)/OCRAM_SUBREGION_SZ;
         ns_region_end_id = (region_end - OCRAM_START)/OCRAM_SUBREGION_SZ;
@@ -181,7 +182,7 @@ int32_t mpc_init_cfg(void)
     int i;
     uint32_t ns_region_start = 0;
     uint32_t ns_region_end = 0;
-    /*
+    /* 
      * Assumption:
      * TRDC is owned by Cortex A core. { TF-A has already requested ownership of Cortex A core from Sentinel/
      * Basic TRDC configuration for DID already done by TF-A.
@@ -196,7 +197,7 @@ int32_t mpc_init_cfg(void)
     }
 
     /* Code Region for NS priv/user access  */
-
+    
     ns_region_start = memory_regions.non_secure_partition_base;      /* NS region start */
     ns_region_end = memory_regions.non_secure_partition_limit + 1;
 
@@ -228,16 +229,16 @@ void ppc_configure_to_secure(struct platform_data_t *platform_data, bool privile
         trdc_mbc_memory_block_config_t mbcBlockConfig;
 
         (void)memset(&mbcBlockConfig, 0, sizeof(mbcBlockConfig));
-
+    
         mbcBlockConfig.nseEnable  = false;
-
+    
         mbcBlockConfig.domainIdx      = TRDC_GetCurrentMasterDomainId(TRDC4);
         mbcBlockConfig.mbcIdx = platform_data->mbcIdx;
         mbcBlockConfig.slaveMemoryIdx = platform_data->slaveMemoryIdx;
         mbcBlockConfig.memoryBlockIdx = platform_data->memoryBlockIdx;
-
-        mbcBlockConfig.memoryAccessControlSelect = platform_data->glbacIdx;
-
+ 
+        mbcBlockConfig.memoryAccessControlSelect = platform_data->glbacIdx; 
+        
         TRDC_MbcSetMemoryBlockConfig((TRDC_Type *)platform_data->trdc_base, &mbcBlockConfig);
     }
 }
@@ -245,12 +246,12 @@ void ppc_configure_to_secure(struct platform_data_t *platform_data, bool privile
 
 /* HARDENING_MACROS_ENABLED is defined*/
 #ifdef HARDENING_MACROS_ENABLED
-/* NOTE: __attribute__((used)) is used because IAR toolchain inline assembly
+/* NOTE: __attribute__((used)) is used because IAR toolchain inline assembly 
 is not able to extern the function via MACRO defined in target_cfg_common.h*/
 /* fault_detect handling function
  */
 __attribute__((used)) static void fault_detect_handling(void)
 {
-    tfm_core_panic();
+    tfm_core_panic();  
 }
 #endif
