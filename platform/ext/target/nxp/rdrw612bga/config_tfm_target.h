@@ -28,20 +28,28 @@
 #define ITS_MAX_ASSET_SIZE                     0xB80
 
 /* The maximum asset size to be stored in the Protected Storage area. */
+#undef PS_MAX_ASSET_SIZE
 #define PS_MAX_ASSET_SIZE    2048
 
 /* The maximum number of assets to be stored in the Protected Storage area. */
+#undef PS_NUM_ASSETS
 #define PS_NUM_ASSETS        10
 
 /* The maximum number of assets to be stored in the Internal Trusted Storage */
+#undef ITS_NUM_ASSETS
 #define ITS_NUM_ASSETS       10
 
+/* The stack size of the Platform Secure Partition */
+#undef PLATFORM_SP_STACK_SIZE
+#define PLATFORM_SP_STACK_SIZE                 0x800
 
 #ifdef PLATFORM_NO_FLASH
 /* Enable emulated RAM FS for platforms that don't have flash for Internal Trusted Storage partition */
+#undef ITS_RAM_FS
 #define ITS_RAM_FS           1
 
 /* Enable emulated RAM FS for platforms that don't have flash for Protected Storage partition */
+#undef PS_RAM_FS
 #define PS_RAM_FS            1
 
 /* Enable OTP/NV_COUNTERS emulation in RAM */
@@ -51,5 +59,10 @@
 
 /* Enable TFM ITS tests in Regression suite */
 #define TFM_INTERNAL_TRUSTED_STORAGE_SERVICE 1
+/* els_pkc lib requires this for rsa key generation. */
+#if CRYPTO_STACK_SIZE < 0x2000
+#undef CRYPTO_STACK_SIZE
+#define CRYPTO_STACK_SIZE 0x2000
+#endif
 
 #endif /* __CONFIG_TFM_TARGET_H__ */

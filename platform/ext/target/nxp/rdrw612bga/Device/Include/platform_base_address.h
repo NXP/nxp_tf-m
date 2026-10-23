@@ -26,6 +26,9 @@
 #include "platform_regs.h"           /* Platform registers */
 #include "RW612.h"
 
+/* Define USART base */
+#define USART_BASE          (USART3)
+
 /* External Flash memory */
 #define FLASH0_BASE_S           (S_ROM_ALIAS_BASE)  
 #define FLASH0_BASE_NS          (NS_ROM_ALIAS_BASE) 
@@ -36,7 +39,6 @@
 #define FLASH0_PROGRAM_UNIT     (FLASH0_PAGE_SIZE)              /* Minimum write size */
 
 #define CACHE_BASE              (CACHE64_CTRL0)
-#define USART_BASE              (USART3)
 
 /* Encrypted part of Flash */
 #define FLASH0_IPED_OFFSET           (FLASH_ITS_AREA_OFFSET)
