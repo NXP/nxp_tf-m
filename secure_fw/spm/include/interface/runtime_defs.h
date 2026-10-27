@@ -1,11 +1,9 @@
 /*
- * Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
- *
- * SPDX-License-Identifier: BSD-3-Clause
- *
  */
 
 #ifndef __RUNTIME_DEFS_H__
@@ -38,6 +36,7 @@ struct psa_api_tbl_t {
     void             (*psa_write)(psa_handle_t msg_handle, uint32_t outvec_idx, const void *buffer,
                                   size_t num_bytes);
     void             (*psa_reply)(psa_handle_t msg_handle, psa_status_t retval);
+    __attribute__((__noreturn__))
     void             (*psa_panic)(void);
     uint32_t         (*psa_rot_lifecycle_state)(void);
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
@@ -49,7 +48,7 @@ struct psa_api_tbl_t {
     void             (*psa_notify)(int32_t partition_id);
     void             (*psa_clear)(void);
 #endif /* CONFIG_TFM_DOORBELL_API == 1 */
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
     void             (*psa_irq_enable)(psa_signal_t irq_signal);
     psa_irq_status_t (*psa_irq_disable)(psa_signal_t irq_signal);
 #if CONFIG_TFM_FLIH_API == 1
@@ -60,7 +59,7 @@ struct psa_api_tbl_t {
 #endif /* CONFIG_TFM_SLIH_API == 1 */
 #endif /* CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1 */
 #if PSA_FRAMEWORK_HAS_MM_IOVEC
-    void *           (*psa_map_invec)(psa_handle_t msg_handle, uint32_t invec_idx);
+    const void *     (*psa_map_invec)(psa_handle_t msg_handle, uint32_t invec_idx);
     void             (*psa_unmap_invec)(psa_handle_t msg_handle, uint32_t invec_idx);
     void *           (*psa_map_outvec)(psa_handle_t msg_handle, uint32_t outvec_idx);
     void             (*psa_unmap_outvec)(psa_handle_t msg_handle, uint32_t outvec_idx, size_t len);

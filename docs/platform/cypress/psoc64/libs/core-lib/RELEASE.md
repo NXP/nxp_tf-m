@@ -1,6 +1,8 @@
 # Core Library Release Notes
 The Core Library provides basic types and utilities that can be used between different devices. This allows different libraries to share common items between themselves to avoid reimplementation and promote consistency.
 
+##
+
 ### What's Included?
 * Common result type for reporting errors or status
 * Common utility MACROs for
@@ -72,10 +74,10 @@ Minimum required ModusToolbox Software Environment: v2.0
 
 ### More information
 Use the following links for more information, as needed:
-* [API Reference Guide](https://cypresssemiconductorco.github.io/core-lib/html/modules.html)
-* [Cypress Semiconductor, an Infineon Technologies Company](http://www.cypress.com)
+* [API Reference Guide](https://infineon.github.io/core-lib/html/modules.html)
+* [Cypress Semiconductor, an Infineon Technologies Company](https://www.infineon.com/cms/en/product/promopages/cypress-product-families/)
 * [Cypress Semiconductor GitHub](https://github.com/cypresssemiconductorco)
-* [ModusToolbox](https://www.cypress.com/products/modustoolbox-software-environment)
+* [ModusToolbox](https://www.infineon.com/cms/en/design-support/tools/sdk/modustoolbox-software/)
 
 ---
 © Cypress Semiconductor Corporation, 2019-2020.

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -14,7 +14,7 @@
 
 #ifdef TFM_MEASURED_BOOT_API
 #include "boot_hal.h"
-#include "boot_measurement.h"
+#include "tfm_boot_measurement.h"
 #include "bootutil/crypto/sha.h"
 #include "bootutil_priv.h"
 #include "psa/crypto.h"
@@ -170,20 +170,21 @@ static int collect_image_measurement_and_metadata(
  * @param[in]  hdr           Pointer to the image header stored in RAM.
  * @param[in]  fap           Pointer to the flash area where image is stored.
  * @param[in]  active_slot   Which slot is active (to boot).
- * @param[in]  max_app_size  Maximum allowed size of application for update
- *                           slot.
+ * @param[in]  max_app_sizes The maximum sizes of images that can be loaded.
  *
  * @return                0 on success; nonzero on failure.
  */
 int boot_save_shared_data(const struct image_header *hdr,
                           const struct flash_area *fap,
                           const uint8_t active_slot,
-                          const int max_app_size)
+                          const struct image_max_size *max_app_sizes)
 {
     const struct flash_area *temp_fap;
     uint8_t mcuboot_image_id = 0;
     uint8_t i;
+#if defined(TFM_PARTITION_FIRMWARE_UPDATE) || defined(TFM_MEASURED_BOOT_API)
     int32_t rc;
+#endif
 #ifdef TFM_PARTITION_FIRMWARE_UPDATE
     struct image_version image_ver;
     uint16_t fwu_minor;
@@ -201,16 +202,16 @@ int boot_save_shared_data(const struct image_header *hdr,
 #endif /* TFM_MEASURED_BOOT_API */
 
     (void)active_slot;
-    (void)max_app_size;
+    (void)max_app_sizes;
 
-    if (hdr == NULL || fap == NULL) {
+    if ((hdr == NULL) || (fap == NULL)) {
         return -1;
     }
 
     /* Look for the given flash area to determine the image ID. */
     for (i = 0; i < MCUBOOT_IMAGE_NUMBER; i++) {
-        if (flash_area_open(FLASH_AREA_IMAGE_PRIMARY(i), &temp_fap) == 0 &&
-            fap == temp_fap) {
+        if ((flash_area_open(FLASH_AREA_IMAGE_PRIMARY(i), &temp_fap) == 0) &&
+            (fap == temp_fap)) {
             mcuboot_image_id = i;
             break;
         }
@@ -245,29 +246,16 @@ int boot_save_shared_data(const struct image_header *hdr,
     /* Determine the index of the measurement slot. */
     slot_id = BOOT_MEASUREMENT_SLOT_RT_0 + mcuboot_image_id;
 
-    switch (slot_id) {
-    case BOOT_MEASUREMENT_SLOT_RT_0:
-        if (sizeof(metadata.sw_type) < sizeof("RT_0")) {
-            return 1;
-        }
-        memcpy(metadata.sw_type, "RT_0", sizeof("RT_0"));
-        break;
-    case BOOT_MEASUREMENT_SLOT_RT_1:
-        if (sizeof(metadata.sw_type) < sizeof("RT_1")) {
-            return 1;
-        }
-        memcpy(metadata.sw_type, "RT_1", sizeof("RT_1"));
-        break;
-    case BOOT_MEASUREMENT_SLOT_RT_2:
-        if (sizeof(metadata.sw_type) < sizeof("RT_2")) {
-            return 1;
-        }
-        memcpy(metadata.sw_type, "RT_2", sizeof("RT_2"));
-        break;
-    default:
-        /* Proceed without this piece of data. */
-        break;
+    if (slot_id > sizeof(boot_measurement_sw_type)/sizeof(boot_measurement_sw_type[0])) {
+        return 1;
     }
+
+    if (sizeof(metadata.sw_type) < sizeof(boot_measurement_sw_type[slot_id])) {
+        return 1;
+    }
+
+    memcpy(metadata.sw_type, boot_measurement_sw_type[slot_id],
+           sizeof(boot_measurement_sw_type[slot_id]));
 
     rc = collect_image_measurement_and_metadata(hdr, fap,
                                                 &metadata,

@@ -10,7 +10,9 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+
 #include "config_spm.h"
+#include "cmsis_compiler.h"
 #ifdef TFM_PARTITION_NS_AGENT_MAILBOX
 #include "ffm/mailbox_agent_api.h"
 #endif
@@ -18,7 +20,6 @@
 #include "psa/service.h"
 
 #if PSA_FRAMEWORK_HAS_MM_IOVEC
-
 /*
  * The MM-IOVEC status
  * The max total number of invec and outvec is 8.
@@ -61,15 +62,19 @@
 #define IOVEC_IS_ACCESSED(handle, iovec_idx)    \
     ((((handle)->iovec_status) >> ((iovec_idx) * IOVEC_STATUS_BITS)) &  \
                                IOVEC_ACCESSED_BIT)
-#define SET_IOVEC_MAPPED(handle, iovec_idx)     \
-    (((handle)->iovec_status) |= (IOVEC_MAPPED_BIT <<   \
-                              ((iovec_idx) * IOVEC_STATUS_BITS)))
-#define SET_IOVEC_UNMAPPED(handle, iovec_idx)   \
-    (((handle)->iovec_status) |= (IOVEC_UNMAPPED_BIT << \
-                              ((iovec_idx) * IOVEC_STATUS_BITS)))
 #define SET_IOVEC_ACCESSED(handle, iovec_idx)   \
     (((handle)->iovec_status) |= (IOVEC_ACCESSED_BIT << \
                               ((iovec_idx) * IOVEC_STATUS_BITS)))
+#define SET_IOVEC_MAPPED(handle, iovec_idx) \
+    do { \
+        ((handle)->iovec_status) |= (IOVEC_MAPPED_BIT << ((iovec_idx) * IOVEC_STATUS_BITS)); \
+        ((handle)->iovec_status) &= ~(IOVEC_UNMAPPED_BIT << ((iovec_idx) * IOVEC_STATUS_BITS)); \
+    } while (0)
+#define SET_IOVEC_UNMAPPED(handle, iovec_idx) \
+    do { \
+        ((handle)->iovec_status) |= (IOVEC_UNMAPPED_BIT << ((iovec_idx) * IOVEC_STATUS_BITS)); \
+        ((handle)->iovec_status) &= ~(IOVEC_MAPPED_BIT << ((iovec_idx) * IOVEC_STATUS_BITS)); \
+    } while (0)
 
 #endif /* PSA_FRAMEWORK_HAS_MM_IOVEC */
 
@@ -121,7 +126,7 @@ psa_status_t tfm_spm_agent_psa_call(psa_handle_t handle,
  *                              supported, or the caller is not permitted to
  *                              access the service.
  */
-psa_handle_t tfm_spm_agent_psa_connect(uint32_t sid, uint32_t version,
+psa_status_t tfm_spm_agent_psa_connect(uint32_t sid, uint32_t version,
                                        int32_t ns_client_id,
                                        const void *client_data);
 
@@ -156,11 +161,9 @@ psa_status_t tfm_spm_agent_psa_close(psa_handle_t handle, int32_t ns_client_id);
  *
  * \param[in] status            Standard error codes for the SPM.
  *
- * \retval void                 Status will not cause SPM panic
- * \retval "SPM panic"          Following programmer errors are triggered by SP:
- * \arg                           PSA_ERROR_PROGRAMMER_ERROR
- * \arg                           PSA_ERROR_CONNECTION_REFUSED
- * \arg                           PSA_ERROR_CONNECTION_BUSY
+ * \note This call will panic if the SP operation resulted in:
+ *        - PSA_ERROR_PROGRAMMER_ERROR
+ *        - PSA_ERROR_CONNECTION_REFUSED
  */
 void spm_handle_programmer_errors(psa_status_t status);
 
@@ -265,8 +268,8 @@ psa_status_t tfm_spm_client_psa_close(psa_handle_t handle);
 
 /* PSA Partition API function body, for privileged use only. */
 
-#if CONFIG_TFM_SPM_BACKEND_IPC == 1 \
-    || CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_SPM_BACKEND_IPC == 1) \
+    || (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
 /**
  * \brief Function body of \ref psa_wait.
  *
@@ -397,8 +400,8 @@ psa_status_t tfm_spm_partition_psa_write(psa_handle_t msg_handle, uint32_t outve
  * \arg                         An invalid status code is specified for the
  *                              type of message.
  */
-int32_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
-                                    psa_status_t status);
+psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
+                                         psa_status_t status);
 
 #if CONFIG_TFM_DOORBELL_API == 1
 /**
@@ -431,7 +434,7 @@ psa_status_t tfm_spm_partition_psa_clear(void);
  *
  * \retval "Should not return"
  */
-psa_status_t tfm_spm_partition_psa_panic(void);
+__NO_RETURN void tfm_spm_partition_psa_panic(void);
 
 /* psa_set_rhandle is only needed by connection-based services */
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
@@ -452,7 +455,7 @@ psa_status_t tfm_spm_partition_psa_set_rhandle(psa_handle_t msg_handle, void *rh
 #define tfm_spm_partition_psa_set_rhandle       NULL
 #endif /* CONFIG_TFM_CONNECTION_BASED_SERVICE_API */
 
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
 /**
  * \brief Function body of \ref psa_irq_enable.
  *

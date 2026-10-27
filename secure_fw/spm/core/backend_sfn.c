@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022-2023 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -9,7 +9,7 @@
  */
 
 #include <stdint.h>
-#include "compiler_ext_defs.h"
+#include <assert.h>
 #include "current.h"
 #include "runtime_defs.h"
 #include "tfm_hal_platform.h"
@@ -23,7 +23,8 @@
 #include "psa/service.h"
 #include "spm.h"
 #include "memory_symbols.h"
-#include "private/assert.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 /* SFN Partition state */
 #define SFN_PARTITION_STATE_NOT_INITED        0
@@ -51,7 +52,7 @@ psa_status_t backend_messaging(struct connection_t *p_connection)
     }
 
     p_target = p_connection->service->partition;
-    p_target->p_handles = p_connection;
+    p_target->p_reqs = p_connection;
 
     SET_CURRENT_COMPONENT(p_target);
 
@@ -68,13 +69,13 @@ psa_status_t backend_messaging(struct connection_t *p_connection)
 
     status = ((service_fn_t)p_connection->service->p_ldinf->sfn)(&p_connection->msg);
 
-    p_connection->status = TFM_HANDLE_STATUS_ACTIVE;
-
     return status;
 }
 
 psa_status_t backend_replying(struct connection_t *handle, int32_t status)
 {
+    assert(handle != NULL);
+
     SET_CURRENT_COMPONENT(handle->p_client);
 
     /*
@@ -125,12 +126,18 @@ static uint32_t spm_init_function(uint32_t param)
 
 /* Parameters are treated as assuredly */
 void backend_init_comp_assuredly(struct partition_t *p_pt,
-                                 uint32_t service_set)
+                                 uint32_t service_setting)
 {
     const struct partition_load_info_t *p_pldi = p_pt->p_ldinf;
 
-    p_pt->p_handles = NULL;
+    (void)service_setting;
+
+    p_pt->p_reqs = NULL;
     p_pt->state = SFN_PARTITION_STATE_NOT_INITED;
+
+#ifdef CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS
+    memset((uint8_t *)LOAD_ALLOCED_STACK_ADDR(p_pldi), 0, p_pldi->stack_size);
+#endif
 
     watermark_stack(p_pt);
 
@@ -155,7 +162,7 @@ uint32_t backend_system_run(void)
     const struct partition_load_info_t *pldi;
     struct partition_t *partition = GET_CURRENT_COMPONENT();
 
-    SPM_ASSERT(partition != NULL);
+    assert(partition != NULL);
 
     pldi = partition->p_ldinf;
 

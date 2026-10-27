@@ -19,7 +19,7 @@ target_include_directories(platform_region_defs
         ${PLATFORM_DIR}
 )
 
-target_sources(tfm_ns
+target_sources(platform_ns
     PRIVATE
         ${CORSTONE300_COMMON_DIR}/device/source/startup_corstone300.c
         ${CORSTONE300_COMMON_DIR}/device/source/system_core_init.c
@@ -70,7 +70,6 @@ target_include_directories(platform_ns
         ${PLATFORM_DIR}/ext/cmsis/Include/m-profile
         ${CORSTONE300_COMMON_DIR}/partition
         ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/ext/driver
         ${CMAKE_CURRENT_SOURCE_DIR}/ext/common
         ${CORSTONE300_COMMON_DIR}/cmsis_drivers/config/non_secure
 )

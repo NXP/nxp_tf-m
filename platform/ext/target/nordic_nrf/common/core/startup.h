@@ -13,6 +13,9 @@
 #ifndef __STARTUP_H__
 #define __STARTUP_H__
 
+#include <stdint.h>
+#include "cmsis.h"
+
 extern uint32_t __INITIAL_SP;
 extern uint32_t __STACK_LIMIT;
 
@@ -24,8 +27,19 @@ typedef void(*VECTOR_TABLE_Type)(void);
 
 __NO_RETURN void __PROGRAM_START(void);
 
-#define DEFAULT_IRQ_HANDLER(handler_name)  \
-__NO_RETURN void __attribute__((weak, alias("default_tfm_IRQHandler"))) handler_name(void);
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+__NO_RETURN void default_tfm_IRQHandler(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#define DEFAULT_IRQ_HANDLER(handler_name) \
+void handler_name(void) __attribute__((weak)); \
+void handler_name(void) { default_tfm_IRQHandler(); }
 
 __NO_RETURN void Reset_Handler(void);
 __NO_RETURN void HardFault_Handler(void);
@@ -35,6 +49,15 @@ __NO_RETURN void UsageFault_Handler(void);
 __NO_RETURN void SecureFault_Handler(void);
 
 void SPU_IRQHandler(void);
+
+void SPU00_IRQHandler(void);
+void SPU10_IRQHandler(void);
+void SPU20_IRQHandler(void);
+void SPU30_IRQHandler(void);
+
+void MPC00_IRQHandler(void);
+
+void CRACEN_IRQHandler(void);
 
 /*
  * The default irq handler is used as a backup in case of

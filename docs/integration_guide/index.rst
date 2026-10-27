@@ -14,6 +14,7 @@ with other hardware platforms and operating systems.
     Floating-Point Support  <tfm_fpu_support.rst>
     Secure Interrupt        <tfm_secure_irq_integration_guide.rst>
     Platform Provisioning   <platform_provisioning.rst>
+    Branch Protection       <branch_protection.rst>
 
 .. toctree::
     :maxdepth: 2
@@ -82,7 +83,7 @@ its own implementation of ``tfm_ns_interface_dispatch()`` function.
 
 TF-M provides a reference implementation of NS mailbox on multi-core platforms,
 under folder ``interface/src/multi_core``.
-See :doc:`Mailbox design </design_docs/dual-cpu/mailbox_design_on_dual_core_system>`
+See :doc:`Mailbox design </design_docs/multi-cpu/mailbox_design>`
 for TF-M multi-core mailbox design.
 
 Interface with non-secure world regression tests
@@ -132,7 +133,17 @@ with specific constraints, it may be desirable to run the scheduler in this
 situation, which can be done by setting
 ``CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED`` to 1. This could be done if the
 NSPE is known to be a simple, single-threaded application or if non-secure
-interrupts cannot pre-empt the SPE, for example.
+interrupts cannot preempt the SPE, for example.
+
+When CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED is set to 0, the SPM traces
+scheduling events triggered by interrupts into a cookie.
+This feature prevents the system from missing events if interrupts from both SPE
+and NSPE occur at the same time.
+
+Note that scheduling also depends on the system topology. If your system has
+multiple cores running multiple NSPEs, then refer to
+:doc:`Scheduling Hybrid Platforms </design_docs/multi-cpu/hybrid_platform_solution>`
+for more details.
 
 **********************************
 Integration with non-Cmake systems

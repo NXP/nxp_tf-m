@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -8,13 +8,16 @@
  *
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "async.h"
 #include "bitops.h"
 #include "config_impl.h"
 #include "config_spm.h"
 #include "critical_section.h"
+#include "current.h"
 #include "internal_status_code.h"
+#include "interrupt.h"
 #include "psa/lifecycle.h"
 #include "psa/service.h"
 #include "spm.h"
@@ -32,8 +35,8 @@
 
 void spm_handle_programmer_errors(psa_status_t status)
 {
-    if (status == PSA_ERROR_PROGRAMMER_ERROR ||
-        status == PSA_ERROR_CONNECTION_REFUSED) {
+    if ((status == PSA_ERROR_PROGRAMMER_ERROR) ||
+        (status == PSA_ERROR_CONNECTION_REFUSED)) {
         if (!tfm_spm_is_ns_caller()) {
             tfm_core_panic();
         }
@@ -67,8 +70,8 @@ uint32_t tfm_spm_get_lifecycle_state(void)
 
 /* PSA Partition API function body */
 
-#if CONFIG_TFM_SPM_BACKEND_IPC == 1 \
-    || CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_SPM_BACKEND_IPC == 1) \
+    || (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
 psa_signal_t tfm_spm_partition_psa_wait(psa_signal_t signal_mask,
                                         uint32_t timeout)
 {
@@ -86,15 +89,20 @@ psa_signal_t tfm_spm_partition_psa_wait(psa_signal_t signal_mask,
     /*
      * signals_allowed can be 0 for TF-M internal partitions for special usages.
      * Regular Secure Partitions should have at least one signal.
-     * This is gauranteed by the manifest tool.
+     * This is guaranteed by the manifest tool.
      * It is a PROGRAMMER ERROR if the signal_mask does not include any assigned
      * signals.
      */
     if ((partition->signals_allowed) &&
-        (partition->signals_allowed & signal_mask) == 0) {
+        ((partition->signals_allowed & signal_mask) == 0)) {
         tfm_core_panic();
     }
 
+#if (CONFIG_TFM_SPM_BACKEND_IPC == 1) && (CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED == 0) && \
+    ((CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1))
+        /* Unconditionally get the cookie, consume it later if required */
+        bool isr_cookie = tfm_get_isr_cookie();
+#endif
     /*
      * After new signal(s) are available, the return value will be updated in
      * PendSV and blocked thread gets to run.
@@ -106,6 +114,14 @@ psa_signal_t tfm_spm_partition_psa_wait(psa_signal_t signal_mask,
         }
     } else {
         signal = partition->signals_asserted & signal_mask;
+
+#if (CONFIG_TFM_SPM_BACKEND_IPC == 1) && (CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED == 0) && \
+    ((CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1))
+        /* PSA_POLL and no signals, check if there are cookies left from ISR */
+        if ((signal == 0) && isr_cookie) {
+            signal = (psa_signal_t)STATUS_NEED_SCHEDULE;
+        }
+#endif
     }
 
     return signal;
@@ -118,7 +134,7 @@ psa_status_t tfm_spm_partition_psa_get(psa_signal_t signal, psa_msg_t *msg)
     psa_status_t ret = PSA_ERROR_GENERIC_ERROR;
     struct connection_t *handle = NULL;
     struct partition_t *partition = NULL;
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     /*
      * Only one message could be retrieved every time for psa_get(). It is a
@@ -137,7 +153,7 @@ psa_status_t tfm_spm_partition_psa_get(psa_signal_t signal, psa_msg_t *msg)
     FIH_CALL(tfm_hal_memory_check, fih_rc,
              partition->boundary, (uintptr_t)msg,
              sizeof(psa_msg_t), TFM_HAL_ACCESS_READWRITE);
-    if (fih_not_eq(fih_rc, fih_int_encode(PSA_SUCCESS))) {
+    if (FIH_NOT_EQ(fih_rc, PSA_SUCCESS)) {
         tfm_core_panic();
     }
 
@@ -158,26 +174,9 @@ psa_status_t tfm_spm_partition_psa_get(psa_signal_t signal, psa_msg_t *msg)
     }
 
     if (signal == ASYNC_MSG_REPLY) {
-        struct connection_t **pr_handle_iter, **prev = NULL;
-        struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
-
-        /* Remove tail of the list, which is the first item added */
-        CRITICAL_SECTION_ENTER(cs_assert);
-        if (!partition->p_handles) {
-            tfm_core_panic();
-        }
-        UNI_LIST_FOREACH_NODE_PNODE(pr_handle_iter, handle,
-                                    partition, p_handles) {
-            prev = pr_handle_iter;
-        }
-        handle = *prev;
-        UNI_LIST_REMOVE_NODE_BY_PNODE(prev, p_handles);
-        ret = handle->reply_value;
-        /* Clear the signal if there are no more asynchronous responses waiting */
-        if (!partition->p_handles) {
-            partition->signals_asserted &= ~ASYNC_MSG_REPLY;
-        }
-        CRITICAL_SECTION_LEAVE(cs_assert);
+        handle = spm_get_async_replied_handle(partition);
+        msg->rhandle = handle;
+        ret = PSA_SUCCESS;
     } else {
         /*
          * Get message by signal from partition. It is a fatal error if getting
@@ -189,13 +188,61 @@ psa_status_t tfm_spm_partition_psa_get(psa_signal_t signal, psa_msg_t *msg)
         } else {
             return PSA_ERROR_DOES_NOT_EXIST;
         }
-    }
 
-    spm_memcpy(msg, &handle->msg, sizeof(psa_msg_t));
+        spm_memcpy(msg, &handle->msg, sizeof(psa_msg_t));
+    }
 
     return ret;
 }
 #endif
+
+static void update_caller_outvec_len(struct connection_t *handle)
+{
+    uint32_t i;
+
+#if PSA_FRAMEWORK_HAS_MM_IOVEC
+    /*
+     * If no unmapping call was made, output vectors will report that no data
+     * has been written.
+     */
+    for (i = OUTVEC_IDX_BASE; i < (PSA_MAX_IOVEC * 2); i++) {
+        if (!IOVEC_IS_UNMAPPED(handle, i) && !IOVEC_IS_ACCESSED(handle, i)) {
+            handle->outvec_written[i - OUTVEC_IDX_BASE] = 0;
+        }
+    }
+#endif
+
+    /*
+     * The total number of bytes written to a single parameter must be reported
+     * to the client by updating the len member of the psa_outvec structure for
+     * the parameter before returning from psa_call().
+     */
+    for (i = 0; i < PSA_MAX_IOVEC; i++) {
+        if (handle->msg.out_size[i] == 0) {
+            continue;
+        }
+
+        assert(handle->caller_outvec[i].base == handle->outvec_base[i]);
+
+        handle->caller_outvec[i].len = handle->outvec_written[i];
+    }
+}
+
+static inline psa_status_t psa_reply_error_connection(
+    struct connection_t *handle,
+    psa_status_t status,
+    bool *del_conn)
+{
+#if CONFIG_TFM_SPM_BACKEND_SFN == 1
+    *del_conn = true;
+#else
+    (void)del_conn;
+#endif
+
+    handle->status = TFM_HANDLE_STATUS_TO_FREE;
+
+    return status;
+}
 
 psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
                                          psa_status_t status)
@@ -204,6 +251,7 @@ psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
     struct connection_t *handle;
     psa_status_t ret = PSA_SUCCESS;
     struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
+    bool delete_connection = false;
 
     /* It is a fatal error if message handle is invalid */
     handle = spm_msg_handle_to_connection(msg_handle);
@@ -232,18 +280,22 @@ psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
             ret = msg_handle;
         } else if (status == PSA_ERROR_CONNECTION_REFUSED) {
             /* Refuse the client connection, indicating a permanent error. */
-            ret = PSA_ERROR_CONNECTION_REFUSED;
-            handle->status = TFM_HANDLE_STATUS_TO_FREE;
+            ret = psa_reply_error_connection(handle, status, &delete_connection);
         } else if (status == PSA_ERROR_CONNECTION_BUSY) {
             /* Fail the client connection, indicating a transient error. */
-            ret = PSA_ERROR_CONNECTION_BUSY;
+            ret = psa_reply_error_connection(handle, status, &delete_connection);
         } else {
             tfm_core_panic();
         }
         break;
     case PSA_IPC_DISCONNECT:
-        /* Service handle is not used anymore */
+#if CONFIG_TFM_SPM_BACKEND_IPC == 1
+        /* Service handle will be freed in the backend */
         handle->status = TFM_HANDLE_STATUS_TO_FREE;
+#else
+        /* Service handle is not used anymore */
+        delete_connection = true;
+#endif
 
         /*
          * If the message type is PSA_IPC_DISCONNECT, then the status code is
@@ -252,29 +304,15 @@ psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
         break;
     default:
         if (handle->msg.type >= PSA_IPC_CALL) {
-
-#if PSA_FRAMEWORK_HAS_MM_IOVEC
-            /*
-             * Any output vectors that are still mapped will report that
-             * zero bytes have been written.
-             */
-            for (int i = OUTVEC_IDX_BASE; i < PSA_MAX_IOVEC * 2; i++) {
-                if (IOVEC_IS_MAPPED(handle, i) && (!IOVEC_IS_UNMAPPED(handle, i))) {
-                    handle->outvec_written[i - OUTVEC_IDX_BASE] = 0;
-                }
-            }
-#endif
             /* Reply to a request message. Return values are based on status */
             ret = status;
-            /*
-             * The total number of bytes written to a single parameter must be
-             * reported to the client by updating the len member of the
-             * psa_outvec structure for the parameter before returning from
-             * psa_call().
-             */
+
             update_caller_outvec_len(handle);
             if (SERVICE_IS_STATELESS(service->p_ldinf->flags)) {
                 handle->status = TFM_HANDLE_STATUS_TO_FREE;
+#if CONFIG_TFM_SPM_BACKEND_SFN == 1
+                delete_connection = true;
+#endif /* CONFIG_TFM_SPM_BACKEND_SFN == 1 */
             }
         } else {
             tfm_core_panic();
@@ -305,19 +343,22 @@ psa_status_t tfm_spm_partition_psa_reply(psa_handle_t msg_handle,
      * until the response has been collected by the agent.
      */
 #if CONFIG_TFM_SPM_BACKEND_IPC == 1
-    if (tfm_spm_is_rpc_msg(handle)) {
+    if (IS_NS_AGENT_MAILBOX(handle->p_client->p_ldinf)) {
         return ret;
     }
 #endif
 
+    if (handle->status != TFM_HANDLE_STATUS_TO_FREE) {
+        handle->status = TFM_HANDLE_STATUS_IDLE;
+    }
     /*
      * When the asynchronous agent API is not used or when in SFN model, free
      * the connection handle immediately.
      */
-    if (handle->status == TFM_HANDLE_STATUS_TO_FREE) {
-        spm_free_connection(handle);
-    } else {
+    if (delete_connection) {
         handle->status = TFM_HANDLE_STATUS_IDLE;
+
+        spm_free_connection(handle);
     }
 
     return ret;
@@ -354,18 +395,32 @@ psa_status_t tfm_spm_partition_psa_clear(void)
 }
 #endif /* CONFIG_TFM_DOORBELL_API == 1 */
 
-psa_status_t tfm_spm_partition_psa_panic(void)
+void tfm_spm_partition_psa_panic(void)
 {
+/* Suppress Pe111 (statement is unreachable) and Pe128 (loop is unreachable) for
+ * IAR as redundant code is needed for FIH
+ */
+#if defined(__ICCARM__)
+#pragma diag_suppress = Pe111
+#pragma diag_suppress = Pe128
+#endif
 #ifdef CONFIG_TFM_HALT_ON_CORE_PANIC
     tfm_hal_system_halt();
 #else
     /*
-     * PSA FF recommends that the SPM causes the system to restart when a secure
-     * partition panics.
+     * PSA FF recommends that the SPM causes the system
+     * to restart when a secure partition panics
      */
-    tfm_hal_system_reset();
+    tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
 #endif
 
-    /* Execution should not reach here */
-    return PSA_ERROR_GENERIC_ERROR;
+#if defined(__ICCARM__)
+    while (1) {
+        __NOP();
+    }
+#pragma diag_default = Pe111
+#pragma diag_default = Pe128
+#else
+    __builtin_unreachable();
+#endif
 }

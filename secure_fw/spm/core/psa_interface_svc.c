@@ -1,12 +1,9 @@
 /*
- * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
- *
  * SPDX-License-Identifier: BSD-3-Clause
- *
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  */
 
 #include <stdint.h>
-#include "compiler_ext_defs.h"
 #include "config_spm.h"
 #include "runtime_defs.h"
 #include "svc_num.h"
@@ -15,6 +12,9 @@
 #include "psa/client.h"
 #include "psa/lifecycle.h"
 #include "psa/service.h"
+#include "coverity_check.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 __naked uint32_t psa_framework_version_svc(void)
 {
@@ -90,11 +90,19 @@ __naked void psa_clear_svc(void)
 }
 #endif /* CONFIG_TFM_DOORBELL_API == 1 */
 
-__naked void psa_panic_svc(void)
+/* Suppress false positive Pe1305 (no_return function should not return) for IAR */
+#if defined(__ICCARM__)
+#pragma diag_suppress=Pe1305
+#endif
+TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_17_9, "psa_panic_svc is no return function")
+__naked __NO_RETURN void psa_panic_svc(void)
 {
     __asm volatile("svc     "M2S(TFM_SVC_PSA_PANIC)"           \n"
-                   "bx      lr                                 \n");
+                   "b       .                                  \n");
 }
+#if defined(__ICCARM__)
+#pragma diag_default=Pe1305
+#endif
 
 __naked uint32_t psa_rot_lifecycle_state_svc(void)
 {
@@ -125,7 +133,7 @@ __naked void psa_set_rhandle_svc(psa_handle_t msg_handle, void *rhandle)
 
 #endif /* CONFIG_TFM_CONNECTION_BASED_SERVICE_API */
 
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
 
 __naked void psa_irq_enable_svc(psa_signal_t irq_signal)
 {
@@ -158,6 +166,33 @@ __naked void psa_eoi_svc(psa_signal_t irq_signal)
 #endif
 
 #endif /* CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1 */
+
+#if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
+
+__naked const void *psa_map_invec_svc(psa_handle_t msg_handle, uint32_t invec_idx)
+{
+    __asm volatile("svc     "M2S(TFM_SVC_PSA_MAP_INVEC)"       \n"
+                   "bx      lr                                 \n");
+}
+
+__naked void psa_unmap_invec_svc(psa_handle_t msg_handle, uint32_t invec_idx)
+{
+    __asm volatile("svc     "M2S(TFM_SVC_PSA_UNMAP_INVEC)"     \n"
+                   "bx      lr                                 \n");
+}
+
+__naked void *psa_map_outvec_svc(psa_handle_t msg_handle, uint32_t outvec_idx)
+{
+    __asm volatile("svc     "M2S(TFM_SVC_PSA_MAP_OUTVEC)"      \n"
+                   "bx      lr                                 \n");
+}
+
+__naked void psa_unmap_outvec_svc(psa_handle_t msg_handle, uint32_t outvec_idx, size_t len)
+{
+    __asm volatile("svc     "M2S(TFM_SVC_PSA_UNMAP_OUTVEC)"    \n"
+                   "bx      lr                                 \n");
+}
+#endif /* PSA_FRAMEWORK_HAS_MM_IOVEC == 1 */
 
 #ifdef TFM_PARTITION_NS_AGENT_MAILBOX
 __naked psa_status_t agent_psa_call_svc(psa_handle_t handle,
@@ -208,7 +243,7 @@ const struct psa_api_tbl_t psa_api_svc = {
                                 psa_notify_svc,
                                 psa_clear_svc,
 #endif /* CONFIG_TFM_DOORBELL_API == 1 */
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
                                 psa_irq_enable_svc,
                                 psa_irq_disable_svc,
 #if CONFIG_TFM_FLIH_API == 1
@@ -218,6 +253,12 @@ const struct psa_api_tbl_t psa_api_svc = {
                                 psa_eoi_svc,
 #endif /* CONFIG_TFM_SLIH_API == 1 */
 #endif /* CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1 */
+#if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
+                                psa_map_invec_svc,
+                                psa_unmap_invec_svc,
+                                psa_map_outvec_svc,
+                                psa_unmap_outvec_svc,
+#endif /* PSA_FRAMEWORK_HAS_MM_IOVEC == 1 */
 #ifdef TFM_PARTITION_NS_AGENT_MAILBOX
                                 agent_psa_call_svc,
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1

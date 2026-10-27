@@ -91,9 +91,18 @@ allocate resources within the SPE. The manifest includes the following:
    requirement of PSA FF.
 
 .. Note::
-   The users can use LOW, NORMAL and HIGH to determine the priority of the Secure Partition
-   in manifest. They are replaced by 01, 02 and 03 auotmatically when parsing manifest
-   lists for section naming.
+   The users can set LOW, NORMAL or HIGH in ``priority`` attribute in a Secure
+   Partition manifest.
+
+   The manifest tool ``tools/tfm_parse_manifest_list.py`` calculates the load
+   priority of Secure Partitions based on their ``priority`` values and their
+   dependencies.
+   SPM determines the loading and initialization order of Secure Partitions
+   based on their load priority values during TF-M initialization.
+
+   - A Secure Partition with a higher ``priority`` is loaded and initialized
+     before Secure Partitions with lower ``priority``.
+   - A Secure Partition is loaded and initialized after its dependencies are.
 
 Here is a manifest reference example for the IPC model:
 
@@ -202,8 +211,9 @@ The Partition ID can be set to a fixed value or omitted to be auto allocated.
    ==================================== ======================
 
 Please refer to ``<TF-M base folder>/tools/tfm_manifest_list.yaml``,
-``<TF-M test repo>/test/secure_fw/tfm_test_manifest_list.yaml`` and
-``<TF-M base folder>/tools/tfm_psa_ff_test_manifest_list.yaml`` for the detailed
+''<TF-M extras repo>/partitions/\*/\*_manifest_list.yaml'',
+``<TF-M test repo>/tests_reg/test/secure_fw/tfm_test_manifest_list.yaml`` and
+``<TF-M test repo>/tests_psa_arch/spe/tfm_psa_ff_test_manifest_list.yaml`` for the detailed
 PID allocations.
 
 About where to add the definition, please refer to the chapter `Update manifest list`_.
@@ -344,7 +354,7 @@ configuration for this Secure Partition.
 
 Here is a reference example for `CMakeLists.txt`_
 
-.. _CMakeLists.txt: https://git.trustedfirmware.org/TF-M/tf-m-extras.git/tree/examples/example_partition/CMakeLists.txt
+.. _CMakeLists.txt: https://git.trustedfirmware.org/plugins/gitiles/TF-M/tf-m-extras/+/refs/heads/main/examples/example_partition/CMakeLists.txt
 
 The CMake file should include the following contents
 
@@ -451,7 +461,7 @@ And add it to ``<TF-M base folder>/secure_fw/partitions/Kconfig``
 .. Note::
 
   The Secure Partition building should be skipped if it is not enabled.
-  This should be done by adding the following code at the begining of its ``CMakeLists.txt``
+  This should be done by adding the following code at the beginning of its ``CMakeLists.txt``
 
   .. code-block:: cmake
 
@@ -638,12 +648,12 @@ Test suites and test partitions
 
 A regression test suite can be added to verify whether the new secure partition
 works as expected. Refer to
-`Adding TF-M Regression Test Suite <https://git.trustedfirmware.org/TF-M/tf-m-tests.git/tree/docs/tfm_test_suites_addition.rst>`_
+`Adding TF-M Regression Test Suite <https://trustedfirmware-m.readthedocs.io/projects/tf-m-tests/en/latest/tfm_test_suites_addition.html#adding-a-new-test-suite>`_
 for the details of adding a regression test suite.
 
 Some regression tests require a dedicated RoT service. The implementations of
 the RoT service for test are similar to secure partition addition. Refer to
-`Adding partitions for regression tests <https://git.trustedfirmware.org/TF-M/tf-m-tests.git/tree/docs/tfm_test_partitions_addition.rst>`_
+`Adding partitions for regression tests <https://trustedfirmware-m.readthedocs.io/projects/tf-m-tests/en/latest/tfm_test_partitions_addition.html>`_
 to get more information.
 
 Out-of-tree Secure Partition build
@@ -746,7 +756,7 @@ below. Please note those input shall be wrapped with double quotes.
    ``TFM_EXTRA_PARTITION_PATHS``. The orders don't matter either.
 
    ``TFM_EXTRA_MANIFEST_LIST_FILES`` and ``TFM_EXTRA_PARTITION_PATHS`` can be
-   configurated in multiple extra sources. It is recommended to use CMake list
+   configured in multiple extra sources. It is recommended to use CMake list
    ``APPEND`` method to avoid unexpected override.
 
 Further Notes
@@ -781,6 +791,4 @@ Reference
 
 --------------
 
-*Copyright (c) 2019-2022, Arm Limited. All rights reserved.*
-*Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
-or an affiliate of Cypress Semiconductor Corporation. All rights reserved.*
+*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributor*

@@ -1,10 +1,10 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
-
+#include <string.h>
 #include "boot_hal.h"
 #include "region.h"
 #include "device_definition.h"
@@ -15,14 +15,13 @@
 #include "platform_base_address.h"
 #include "uart_stdout.h"
 #include "tfm_plat_otp.h"
-#include "trng.h"
 #include "kmu_drv.h"
 #include "platform_regs.h"
+#include "tfm_log.h"
 #ifdef CRYPTO_HW_ACCELERATOR
 #include "fih.h"
 #include "cc3xx_drv.h"
 #endif /* CRYPTO_HW_ACCELERATOR */
-#include <string.h>
 #include "cmsis_compiler.h"
 #ifdef RSE_USE_HOST_FLASH
 #include "fip_parser.h"
@@ -30,36 +29,81 @@
 #include "plat_def_fip_uuid.h"
 #endif
 #include "tfm_plat_nv_counters.h"
-#include "rse_key_derivation.h"
-#include "rse_kmu_slot_ids.h"
+#include "tfm_plat_provisioning.h"
+#include "rse_kmu_keys.h"
 #include "mpu_armv8m_drv.h"
 #include "tfm_hal_device_header.h"
 #include "dpa_hardened_word_copy.h"
+#include "rse_clocks.h"
+#include "rse_sam_config.h"
 #if RSE_AMOUNT > 1
 #include "rse_handshake.h"
+#include "rse_otp_dev.h"
+#include "rse_otp_layout.h"
+#endif
+#include "bl1_2_debug.h"
+#include "sku_se_dev.h"
+#include "tfm_utils.h"
+
+#define __CONCAT_(a, b) a##b
+#define _CONCAT(a, b)  __CONCAT_(a, b)
+
+/* Fails to compile when (expr) is false (i.e., "assert") */
+#define CASSERT(expr) \
+    typedef char _CONCAT(static_assertion_, __LINE__)[(expr) ? 1 : -1]
+
+
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+#define LOGGING_ENABLED
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+
+#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+#include "atu_config.h"
+#include "atu_rse_lib.h"
 #endif
 
-#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
-#include <stdbool.h>
-#include "target_cfg.h"
-#include "platform_dcu.h"
-
-#define CHECK_BIT(var,pos) ((var) & (1<<(pos)))
-
-#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
-
-//TODO: This debug state needs be a context parameter for IAK derivation
-uint32_t debug_state = 0;
-struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
-
-uint32_t image_offsets[2];
+#ifdef RSE_USE_HOST_FLASH
+/* Needed to store the offset of primary and secondary slot of the BL2 firmware */
+static uint32_t image_offsets[2];
+#endif /* RSE_USE_HOST_FLASH */
 
 /* Flash device name must be specified by target */
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
 
+/* List the MPU regions to be configured */
+enum {
+#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+    ATU_WINDOW_REGION_CFG_NR = 0, /*!< Required for ATU config, not always present */
+#endif
+    ROM_REGION_CFG_NR             /*!< Always configured last as it's required to disable ROM exec */
+};
+
 #ifdef RSE_USE_ROM_LIB_FROM_SRAM
+/* Instruction Patch Table */
+static const struct {
+    uint32_t addr;
+    uint16_t instruction;
+} instr_patches[] = {
+    /* Add patches to a specific instruction in the ROM
+     * here in the form:
+     * { addr (in ROM) of instruction, replacement instruction code}
+     */
+};
+
+/* GOT Patch Table */
+static const struct {
+    uint32_t got_addr;
+    uint32_t replacement;
+} got_patches[] = {
+    /* Add patches to the GOT here in the form:
+     * {Address of GOT (must be within GOT),
+     *        replacement address (points to code in BL1_2)}
+     */
+};
+
 extern uint32_t __got_start__;
 extern uint32_t __got_end__;
+extern uint32_t __bl1_1_text_size;
 #endif /* RSE_USE_ROM_LIB_FROM_SRAM */
 
 REGION_DECLARE(Image$$, ARM_LIB_STACK, $$ZI$$Base);
@@ -78,145 +122,35 @@ uint32_t bl1_image_get_flash_offset(uint32_t image_id)
 }
 #endif
 
-static int32_t init_atu_regions(void)
+#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+static int32_t init_mpu_region_for_atu(void)
 {
-    enum atu_error_t err;
-
-#ifdef RSE_USE_HOST_UART
-    /* Initialize UART region */
-    err = atu_initialize_region(&ATU_DEV_S,
-                                get_supported_region_count(&ATU_DEV_S) - 1,
-                                HOST_UART0_BASE_NS, HOST_UART_BASE,
-                                HOST_UART_SIZE);
-    if (err != ATU_ERR_NONE) {
-        return 1;
-    }
-#endif /* RSE_USE_HOST_UART */
-
-    return 0;
-}
-
-static int setup_kmu_slot_from_otp(enum rse_kmu_slot_id_t slot,
-                                   enum tfm_otp_element_id_t otp_id,
-                                   const struct kmu_key_export_config_t *export_config)
-{
-    int rc;
-    enum kmu_error_t kmu_err;
-    volatile uint32_t *kmu_ptr;
-    size_t kmu_slot_size;
-    enum tfm_plat_err_t plat_err;
-    uint32_t key[8];
-
-    kmu_err = kmu_get_key_buffer_ptr(&KMU_DEV_S, slot, &kmu_ptr, &kmu_slot_size);
-    if (kmu_err != KMU_ERROR_NONE) {
-        return -1;
-    }
-
-    plat_err = tfm_plat_otp_read(otp_id, sizeof(key), (uint8_t*)key);
-    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        rc = -1;
-        goto out;
-    }
-
-    dpa_hardened_word_copy(kmu_ptr, key, kmu_slot_size / sizeof(uint32_t));
-
-    kmu_err = kmu_set_key_locked(&KMU_DEV_S, slot);
-    if (kmu_err != KMU_ERROR_NONE) {
-        rc = -1;
-        goto out;
-    }
-
-    kmu_err = kmu_set_key_export_config(&KMU_DEV_S, slot, export_config);
-    if (kmu_err != KMU_ERROR_NONE) {
-        rc = -1;
-        goto out;
-    }
-
-    kmu_err = kmu_set_key_export_config_locked(&KMU_DEV_S, slot);
-    if (kmu_err != KMU_ERROR_NONE) {
-        rc = -1;
-        goto out;
-    }
-
-    rc = 0;
-out:
-    /* TODO replace with side-channel resistant erase */
-    memset(key, 0, sizeof(key));
-
-    return rc;
-}
-
-#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
-static void read_debug_state_from_reset_syndrome(void)
-{
-    struct rse_sysctrl_t *sysctrl = (struct rse_sysctrl_t *)RSE_SYSCTRL_BASE_S;
-    uint32_t reg_value = sysctrl->reset_syndrome;
-
-    /* Bits 24:31 (SWSYN) are allocated for software defined reset syndrome */
-    reg_value = (reg_value >> 24) & 0xFF;
-
-    /* Use last TFM_PLAT_LAST_CCA_ADAC_ZONE number of bits of
-     * RESET_SYNDROME.SWSYN register for conveying debug state information
-     */
-    uint16_t read_mask = (1 << TFM_PLAT_LAST_CCA_ADAC_ZONE) -1;
-    debug_state = reg_value & read_mask;
-}
-
-static int32_t tfm_plat_select_and_apply_debug_permissions(void)
-{
-    if (CHECK_BIT(debug_state, TFM_PLAT_CCA_ADAC_ZONE1 - 1)) {
-        return tfm_plat_apply_debug_permissions(TFM_PLAT_CCA_ADAC_ZONE1);
-    }
-
-    if (CHECK_BIT(debug_state, TFM_PLAT_CCA_ADAC_ZONE2 - 1)) {
-        return tfm_plat_apply_debug_permissions(TFM_PLAT_CCA_ADAC_ZONE2);
-
-    } else {
-        return 0;
-    }
-}
-
-static int32_t debug_preconditions_check(bool *valid_debug_conditions)
-{
-    enum tfm_plat_err_t err;
-    enum plat_otp_lcs_t lcs;
-
-    /* Read LCS from OTP */
-    err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(lcs), (uint8_t*)&lcs);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return -1;
-    }
-
-    *valid_debug_conditions = (lcs == PLAT_OTP_LCS_SECURED) ? true : false;
-
-    return 0;
-}
-
-static int32_t boot_platform_init_debug(void)
-{
+    static struct mpu_armv8m_dev_t dev_mpu_s = { MPU_BASE };
     int32_t rc;
-    bool valid_debug_conditions;
 
-    rc = debug_preconditions_check(&valid_debug_conditions);
+    /* Set entire RSE ATU window to device memory to prevent caching */
+    struct mpu_armv8m_region_cfg_t atu_window_region_config = {
+        .region_nr = ATU_WINDOW_REGION_CFG_NR,
+        .region_base = HOST_ACCESS_BASE_NS,
+        .region_limit = HOST_ACCESS_LIMIT_S,
+        .region_attridx = MPU_ARMV8M_MAIR_ATTR_DEVICE_IDX,
+        .attr_exec = MPU_ARMV8M_XN_EXEC_NEVER,
+        .attr_access = MPU_ARMV8M_AP_RW_PRIV_UNPRIV,
+        .attr_sh = MPU_ARMV8M_SH_NONE,
+#ifdef TFM_PXN_ENABLE
+        .attr_pxn = MPU_ARMV8M_PRIV_EXEC_NEVER,
+#endif
+    };
+
+    rc = mpu_armv8m_region_enable(&dev_mpu_s, &atu_window_region_config);
     if (rc != 0) {
         return rc;
     }
 
-    if (valid_debug_conditions) {
-        /* Read debug state from reset syndrome register */
-        read_debug_state_from_reset_syndrome();
-        /* Apply required debug permissions */
-        rc = tfm_plat_select_and_apply_debug_permissions();
-        if (rc != 0) {
-            return rc;
-        }
-    }
-    /* Lock DCU so that debug permissions cannot be updated during current
-     * power cycle
-     */
-    return tfm_plat_lock_dcu();
+    return mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE);
 }
-#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
+
+#endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
 
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
 static void setup_got_register(void)
@@ -235,20 +169,49 @@ static void setup_got_register(void)
 static void copy_rom_library_into_sram(void)
 {
     uint32_t got_entry;
+    const size_t code_size = (size_t)&__bl1_1_text_size;
 
-    /* Copy the ROM into VM1 */
-    memcpy((uint8_t *)VM1_BASE_S, (uint8_t *)ROM_BASE_S, BL1_1_CODE_SIZE);
+    if (code_size > (VM0_SIZE)) {
+        FIH_PANIC;
+    }
 
-    /* Patch the GOT so that any address which pointed into ROM now points into
-     * VM1.
+    /* Copy the ROM into VM0 */
+    memcpy((uint8_t *)VM0_BASE_S, (uint8_t *)ROM_BASE_S, code_size);
+
+    /* Patch the GOT so that any address which pointed into ROM
+     * now points into VM0.
      */
-    for (uint32_t * addr = &__got_start__; addr < &__got_end__; addr++) {
+    for (uint32_t *addr = &__got_start__; addr < &__got_end__; addr++) {
         got_entry = *addr;
 
         if (got_entry >= ROM_BASE_S && got_entry < ROM_BASE_S + ROM_SIZE) {
             got_entry -= ROM_BASE_S;
-            got_entry += VM1_BASE_S;
+            got_entry += VM0_BASE_S;
         }
+
+        *addr = got_entry;
+    }
+}
+
+static void do_rom_patching(void)
+{
+    int idx;
+
+    /* Patch addresses in GOT with the address of the patched functions */
+    for (idx = 0; idx < ARRAY_SIZE(got_patches); idx++) {
+        *(volatile uint32_t *)(got_patches[idx].got_addr) = got_patches[idx].replacement;
+    }
+
+    /* Instruction based patching --> patch faulty instructions directly instead
+     * of replacing whole function with a patched function
+     */
+    for (idx = 0; idx < ARRAY_SIZE(instr_patches); idx++) {
+        /* The addr in the instr patch table will contain the ROM address
+         * of the faulty patch. Convert that address to the SRAM version as
+         * bl1_1_shared_lib is now shifted to SRAM where it will be patched
+         */
+        *(volatile uint16_t *)(instr_patches[idx].addr - ROM_BASE_S + VM0_BASE_S) =
+            instr_patches[idx].instruction;
     }
 }
 #endif /* RSE_USE_ROM_LIB_FROM_SRAM */
@@ -258,12 +221,15 @@ int32_t boot_platform_init(void)
 {
     int32_t result;
     enum tfm_plat_err_t plat_err;
+    enum atu_error_t atu_err;
 
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
     setup_got_register();
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
 #ifdef RSE_USE_ROM_LIB_FROM_SRAM
     copy_rom_library_into_sram();
+    /* Patch faulty instruction and functions */
+    do_rom_patching();
 #endif /* RSE_USE_ROM_LIB_FROM_SRAM */
 
     /* Initialize stack limit register */
@@ -272,29 +238,62 @@ int32_t boot_platform_init(void)
 
     __set_MSPLIM(msp_stack_bottom);
 
-    plat_err = tfm_plat_init_nv_counter();
+    plat_err = tfm_plat_otp_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-        return 1;
+        return plat_err;
     }
 
-    result = init_atu_regions();
-    if (result) {
+    /* Early clock config to speed up boot */
+    result = rse_clock_config();
+    if (result != 0) {
+        return result;
+    }
+    SystemCoreClockUpdate();
+
+    plat_err = tfm_plat_init_nv_counter();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+#if !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART))
+    /**
+     * If logging is disabled, or the RSE is not using a UART
+     * from the system memory map, then BL1_1 will not have initialised
+     * the MPU for the ATU window. We therefore need to initialise the
+     * MPU here and configure the whole ATU window to be device
+     * memory to avoid CPU caching
+     */
+    result = init_mpu_region_for_atu();
+    if (result != 0) {
         return result;
     }
 
-#if defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+    /* Initialize ATU driver */
+    atu_err = atu_rse_drv_init(&ATU_LIB_S, &ATU_DEV_S, ATU_DOMAIN_ROOT,
+                               atu_regions_static, atu_stat_count);
+    if (atu_err != ATU_ERR_NONE) {
+        return (enum tfm_plat_err_t)atu_err;
+    }
+
+#endif /* !(defined(LOGGING_ENABLED) && defined(RSE_USE_HOST_UART)) */
+
+#ifdef LOGGING_ENABLED
     stdio_init();
-#endif /* defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+#endif /* LOGGING_ENABLED */
 
     result = FLASH_DEV_NAME.Initialize(NULL);
     if (result != ARM_DRIVER_OK) {
-        return 1;
+        return result;
     }
 
 #ifdef RSE_USE_HOST_FLASH
-    result = host_flash_atu_init_regions_for_image(UUID_RSE_FIRMWARE_BL2, image_offsets);
-    if (result) {
-        return result;
+    plat_err = host_flash_atu_setup_image_input_slots(UUID_RSE_FIRMWARE_BL2, image_offsets);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        int32_t recovery_result = boot_initiate_recovery_mode(0);
+        if (recovery_result != TFM_PLAT_ERR_BL1_2_PROVISIONING_NOT_REQUIRED) {
+            return recovery_result;
+        }
+        return plat_err;
     }
 #endif
 
@@ -304,131 +303,150 @@ int32_t boot_platform_init(void)
 int32_t boot_platform_post_init(void)
 {
     int32_t rc;
-
-    const struct kmu_key_export_config_t sic_dr0_export_config = {
-        SIC_BASE_S + 0x120, /* CC3XX DR0_KEY_WORD0 register */
-        0, /* No delay */
-        0x01, /* Increment by 4 bytes with each write */
-        KMU_DESTINATION_PORT_WIDTH_32_BITS, /* Write 32 bits with each write */
-        KMU_DESTINATION_PORT_WIDTH_8_WRITES, /* Perform 8 writes (total 256 bits) */
-        true,  /* refresh the masking */
-        false, /* Don't disable the masking */
-    };
-
-    const struct kmu_key_export_config_t sic_dr1_export_config = {
-        SIC_BASE_S + 0x220, /* SIC DR1_KEY_WORD0 register */
-        0, /* No delay */
-        0x01, /* Increment by 4 bytes with each write */
-        KMU_DESTINATION_PORT_WIDTH_32_BITS, /* Write 32 bits with each write */
-        KMU_DESTINATION_PORT_WIDTH_8_WRITES, /* Perform 8 writes (total 256 bits) */
-        true,  /* refresh the masking */
-        false, /* Don't disable the masking */
-    };
+    enum tfm_plat_err_t plat_err;
 
     uint32_t vhuk_seed[8 * RSE_AMOUNT];
     size_t vhuk_seed_len;
+    bool provisioning_required;
 
-    rc = rse_derive_vhuk_seed(vhuk_seed, sizeof(vhuk_seed), &vhuk_seed_len);
-    if (rc) {
-        return rc;
+    /* Perform provisioning if necessary, this function only returns true if we want to perform provisioning
+     * irrespective of whether the flash is attached or not */
+    plat_err = tfm_plat_provisioning_is_required(&provisioning_required);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
     }
 
-#if RSE_AMOUNT > 1
-    rc = rse_handshake(vhuk_seed);
-    if (rc) {
-        return rc;
-    }
-#endif /* RSE_AMOUNT > 1 */
-
-    rc = rse_derive_vhuk((uint8_t *)vhuk_seed, vhuk_seed_len, RSE_KMU_SLOT_VHUK);
-    if (rc) {
-        return rc;
-    }
-
-    rc = rse_derive_cpak_seed(RSE_KMU_SLOT_CPAK_SEED);
-    if (rc) {
-        return rc;
-    }
-
-#ifdef RSE_BOOT_KEYS_CCA
-    rc = rse_derive_dak_seed(RSE_KMU_SLOT_DAK_SEED);
-    if (rc) {
-        return rc;
-    }
-#endif
-#ifdef RSE_BOOT_KEYS_DPE
-    rc = rse_derive_rot_cdi(RSE_KMU_SLOT_ROT_CDI);
-    if (rc) {
-        return rc;
-    }
-#endif
-
-    rc = setup_kmu_slot_from_otp(RSE_KMU_SLOT_SECURE_ENCRYPTION_KEY,
-                                 PLAT_OTP_ID_KEY_SECURE_ENCRYPTION,
-                                 &sic_dr0_export_config);
-    if (rc) {
-        return rc;
-    }
-
-    rc = setup_kmu_slot_from_otp(RSE_KMU_SLOT_NON_SECURE_ENCRYPTION_KEY,
-                                 PLAT_OTP_ID_KEY_NON_SECURE_ENCRYPTION,
-                                 &sic_dr1_export_config);
-    if (rc) {
-        return rc;
-    }
-
-#ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
-    rc = boot_platform_init_debug();
-    if (rc) {
-        return rc;
-    }
-#endif /* PLATFORM_PSA_ADAC_SECURE_DEBUG */
-
-    return 0;
-}
-
-
-static int invalidate_hardware_keys(void)
-{
-    enum kmu_error_t kmu_err;
-    uint32_t slot;
-
-    for (slot = 0; slot < KMU_USER_SLOT_MIN; slot++) {
-        kmu_err = kmu_set_slot_invalid(&KMU_DEV_S, slot);
-        if (kmu_err != KMU_ERROR_NONE) {
-            return 1;
+    if (provisioning_required) {
+        plat_err = tfm_plat_provisioning_perform();
+        if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+            return plat_err;
         }
     }
 
-    return 0;
-}
+    plat_err = rse_apply_sku_se_dev_overrides();
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
 
-static int disable_rom_execution(void)
-{
-    int rc;
-    struct mpu_armv8m_region_cfg_t rom_region_config = {
-        0,
-        ROM_BASE_S,
-        ROM_BASE_S + ROM_SIZE - 1,
-        MPU_ARMV8M_MAIR_ATTR_CODE_IDX,
-        MPU_ARMV8M_XN_EXEC_NEVER,
-        MPU_ARMV8M_AP_RO_PRIV_ONLY,
-        MPU_ARMV8M_SH_NONE,
-#ifdef TFM_PXN_ENABLE
-        MPU_ARMV8M_PRIV_EXEC_NEVER,
-#endif
-    };
-
-    rc = mpu_armv8m_region_enable(&dev_mpu_s, &rom_region_config);
+    rc = b1_2_platform_debug_init();
     if (rc != 0) {
         return rc;
     }
 
-    return mpu_armv8m_enable(&dev_mpu_s, PRIVILEGED_DEFAULT_ENABLE,
-                             HARDFAULT_NMI_ENABLE);
+    plat_err = rse_derive_vhuk_seed(vhuk_seed, sizeof(vhuk_seed), &vhuk_seed_len);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        return plat_err;
+    }
+
+#if RSE_AMOUNT > 1
+    /* Check the RSE config virtual key agreement policy */
+    if (rse_otp_policy_check(P_RSE_OTP_CM->cm_policies, CM_POLICIES_VHUK_AGREEMENT_REQUIRED)) {
+        rc = rse_handshake(vhuk_seed);
+        if (rc != 0) {
+            return rc;
+        }
+    }
+#endif /* RSE_AMOUNT > 1 */
+
+    plat_err = rse_setup_vhuk((uint8_t *)vhuk_seed, vhuk_seed_len);
+    if (plat_err) {
+        return plat_err;
+    }
+
+    /* Derive IAK_SEED from HUK in the KMU */
+    plat_err = rse_setup_iak_seed(NULL, 0);
+    if (plat_err) {
+        return plat_err;
+    }
+
+#ifdef RSE_BOOT_KEYS_CCA
+    plat_err = rse_setup_dak_seed();
+    if (plat_err) {
+        return plat_err;
+    }
+#endif
+#ifdef RSE_BOOT_KEYS_DPE
+    plat_err = rse_setup_rot_cdi();
+    if (plat_err) {
+        return plat_err;
+    }
+#endif
+
+#ifdef RSE_BOOT_KEYS_BINDING
+    plat_err = rse_setup_image_binding_key();
+    if (plat_err) {
+        return plat_err;
+    }
+#endif /* RSE_BOOT_KEYS_BINDING */
+
+    plat_err = rse_setup_runtime_secure_image_encryption_key();
+    if (plat_err) {
+        return plat_err;
+    }
+
+#ifdef TFM_LOAD_NS_IMAGE
+    plat_err = rse_setup_runtime_non_secure_image_encryption_key();
+    if (plat_err) {
+        return plat_err;
+    }
+#endif /* TFM_LOAD_NS_IMAGE */
+
+    return 0;
 }
 
-void boot_platform_quit(struct boot_arm_vector_table *vt)
+/* Directly program the MPU registers without calling the driver
+ * as that won't be runnable from ROM once we disable the ROM
+ * execution
+ */
+static void disable_rom_execution(void)
+{
+    const struct mpu_armv8m_region_cfg_t rom_region_cfg = {
+        .region_nr = ROM_REGION_CFG_NR,
+        .region_base = ROM_BASE_S,
+        .region_limit = ROM_BASE_S + ROM_SIZE - 1,
+        .region_attridx = MPU_ARMV8M_MAIR_ATTR_CODE_IDX,
+        .attr_exec = MPU_ARMV8M_XN_EXEC_NEVER,
+        .attr_access = MPU_ARMV8M_AP_RO_PRIV_ONLY,
+        .attr_sh = MPU_ARMV8M_SH_NONE,
+#ifdef TFM_PXN_ENABLE
+        .attr_pxn = MPU_ARMV8M_PRIV_EXEC_NEVER,
+#endif
+    };
+
+    /* Validate both base and limit are aligned to 32-byte boundaries,
+     * i.e. base[4:0] = 0b00000 and limit[4:1] = 0b11111
+     */
+    CASSERT((rom_region_cfg.region_base  & ~MPU_RBAR_BASE_Msk)  == 0);
+    CASSERT((rom_region_cfg.region_limit & ~MPU_RLAR_LIMIT_Msk) == 0x1F);
+
+    /* Region enable */
+    MPU->CTRL = 0x0UL;
+
+    MPU->RNR = rom_region_cfg.region_nr & MPU_RNR_REGION_Msk;
+    MPU->RBAR = (rom_region_cfg.region_base & MPU_RBAR_BASE_Msk) |
+        ((rom_region_cfg.attr_sh << MPU_RBAR_SH_Pos) & MPU_RBAR_SH_Msk) |
+        ((rom_region_cfg.attr_access << MPU_RBAR_AP_Pos) & MPU_RBAR_AP_Msk) |
+        ((rom_region_cfg.attr_exec << MPU_RBAR_XN_Pos) & MPU_RBAR_XN_Msk);
+    MPU->RLAR = (rom_region_cfg.region_limit & MPU_RLAR_LIMIT_Msk) |
+        ((rom_region_cfg.region_attridx << MPU_RLAR_AttrIndx_Pos) & MPU_RLAR_AttrIndx_Msk) |
+#ifdef TFM_PXN_ENABLE
+        ((rom_region_cfg.attr_pxn << MPU_RLAR_PXN_Pos) & MPU_RLAR_PXN_Msk) |
+#endif
+        MPU_RLAR_EN_Msk;
+
+    /* Enable with PRIVILEGED_DEFAULT_ENABLE, HARDFAULT_NMI_ENABLE*/
+
+    MPU->MAIR0 = (MPU_ARMV8M_MAIR_ATTR_DEVICE_VAL << MPU_MAIR0_Attr0_Pos) |
+                 (MPU_ARMV8M_MAIR_ATTR_CODE_VAL << MPU_MAIR0_Attr1_Pos) |
+                 (MPU_ARMV8M_MAIR_ATTR_DATA_VAL << MPU_MAIR0_Attr2_Pos);
+    MPU->MAIR1 = 0x0;
+    MPU->CTRL = MPU_CTRL_PRIVDEFENA_Msk | MPU_CTRL_HFNMIENA_Msk | MPU_CTRL_ENABLE_Msk;
+
+    __DSB();
+    __ISB();
+}
+
+void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
 {
     /* Clang at O0, stores variables on the stack with SP relative addressing.
      * When manually set the SP then the place of reset vector is lost.
@@ -438,13 +456,6 @@ void boot_platform_quit(struct boot_arm_vector_table *vt)
     static struct boot_arm_vector_table *vt_cpy;
     int32_t result;
 
-#ifdef RSE_USE_HOST_FLASH
-    result = host_flash_atu_uninit_regions();
-    if (result) {
-        while(1){}
-    }
-#endif
-
 #ifdef CRYPTO_HW_ACCELERATOR
     result = cc3xx_lowlevel_uninit();
     if (result) {
@@ -452,21 +463,20 @@ void boot_platform_quit(struct boot_arm_vector_table *vt)
     }
 #endif /* CRYPTO_HW_ACCELERATOR */
 
+    rse_sam_finish();
+
     result = FLASH_DEV_NAME.Uninitialize();
     if (result != ARM_DRIVER_OK) {
         while (1){}
     }
 
-#if defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+#ifdef LOGGING_ENABLED
     stdio_uninit();
-#endif /* defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+#endif /* LOGGING_ENABLED */
 
-    kmu_random_delay(&KMU_DEV_S, KMU_DELAY_LIMIT_32_CYCLES);
+    (void)fih_delay();
 
-    result = disable_rom_execution();
-    if (result) {
-        while (1);
-    }
+    disable_rom_execution();
 
     vt_cpy = vt;
 #if defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \
@@ -488,7 +498,7 @@ void boot_platform_quit(struct boot_arm_vector_table *vt)
 
 int boot_platform_pre_load(uint32_t image_id)
 {
-    kmu_random_delay(&KMU_DEV_S, KMU_DELAY_LIMIT_32_CYCLES);
+    (void)fih_delay();
 
     return 0;
 }
@@ -497,10 +507,17 @@ int boot_platform_post_load(uint32_t image_id)
 {
     int rc;
 
-    rc = invalidate_hardware_keys();
-    if (rc) {
+    rc = kmu_invalidate_hardware_keys(&KMU_DEV_S);
+    if (rc != 0) {
         return rc;
     }
 
     return 0;
+}
+
+int boot_initiate_recovery_mode(uint32_t image_id)
+{
+    /* Unconditionally perform provisioning. This function
+     * will check if provisioning is actually allowed/required */
+    return tfm_plat_provisioning_perform();
 }

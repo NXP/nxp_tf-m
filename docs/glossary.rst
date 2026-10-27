@@ -26,7 +26,7 @@ Glossary of terms and abbreviations
         in a Secure Partition.
 
     NSPE
-        Non Secure Processing Enviroment:
+        Non Secure Processing Environment:
         `PSA term`_. In TF-M this means non secure domain typically running an
         OS using services provided by TF-M.
 
@@ -129,14 +129,14 @@ Glossary of terms and abbreviations
 | `Firmware Framework for M (FF-M)`_
 
 .. _Firmware Framework for M (FF-M):
-   https://www.arm.com/architecture/security-features/platform-security
+   https://developer.arm.com/documentation/aes0039/b/?lang=en
 
 .. _PSA term: `Firmware Framework for M (FF-M)`_
 
 | `Trusted Base System Architecture for M`_
 
 .. _Trusted Base System Architecture for M:
-   https://www.arm.com/architecture/security-features/platform-security
+   https://developer.arm.com/documentation/107610/0000/Overview/Compliance/Trusted-Base-System-Architecture-for-Armv8-M
 
 --------------
 

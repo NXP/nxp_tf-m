@@ -1,7 +1,5 @@
 /*
- * Copyright (c) 2020-2021, Arm Limited. All rights reserved.
- * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
- * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -32,7 +30,7 @@ struct ns_mailbox_req_t {
                                                    * task isolation
                                                    */
     const void                       *owner;      /* Handle of owner task. */
-    int32_t                          *reply;      /* Address of reply value
+    struct mailbox_reply_t           *reply;      /* Address of reply value
                                                    * belonging to owner task.
                                                    */
 
@@ -105,7 +103,8 @@ static int32_t mailbox_tx_client_call_msg(const struct ns_mailbox_req_t *req,
                                           uint8_t *slot_idx)
 {
     struct mailbox_msg_t *msg_ptr;
-    struct mailbox_reply_t *reply_ptr;
+    struct ns_mailbox_slot_t *slot_ns;
+    uint32_t critical_section;
     uint8_t idx = NUM_MAILBOX_QUEUE_SLOT;
 
     idx = acquire_empty_slot(mailbox_queue_ptr);
@@ -118,25 +117,26 @@ static int32_t mailbox_tx_client_call_msg(const struct ns_mailbox_req_t *req,
 #endif
 
     /* Fill the mailbox message */
-    msg_ptr = &mailbox_queue_ptr->queue[idx].msg;
+    msg_ptr = &mailbox_queue_ptr->slots[idx].msg;
     msg_ptr->call_type = req->call_type;
     memcpy(&msg_ptr->params, req->params_ptr, sizeof(msg_ptr->params));
     msg_ptr->client_id = req->client_id;
+    MAILBOX_CLEAN_CACHE(msg_ptr, sizeof(*msg_ptr));
 
     /* Prepare the reply structure */
-    reply_ptr = &mailbox_queue_ptr->queue[idx].reply;
-    reply_ptr->owner = req->owner;
-    reply_ptr->reply = req->reply;
-    reply_ptr->woken_flag = req->woken_flag;
+    slot_ns = &mailbox_queue_ptr->slots_ns[idx];
+    slot_ns->owner = req->owner;
+    slot_ns->reply = req->reply;
+    slot_ns->woken_flag = req->woken_flag;
 
     /*
      * Memory check can be added here to prevent a malicious application
      * from providing addresses of other applications or privileged area.
      */
 
-    tfm_ns_mailbox_hal_enter_critical();
+    critical_section = tfm_ns_mailbox_hal_enter_critical();
     set_queue_slot_pend(mailbox_queue_ptr, idx);
-    tfm_ns_mailbox_hal_exit_critical();
+    tfm_ns_mailbox_hal_exit_critical(critical_section);
 
     tfm_ns_mailbox_hal_notify_peer();
 
@@ -149,10 +149,13 @@ static int32_t mailbox_tx_client_call_msg(const struct ns_mailbox_req_t *req,
 
 static inline void ns_mailbox_set_reply_isr(uint8_t idx)
 {
-    int32_t *reply_ptr = mailbox_queue_ptr->queue[idx].reply.reply;
+    struct mailbox_slot_t *slot = &mailbox_queue_ptr->slots[idx];
+    struct mailbox_reply_t *reply_ptr = mailbox_queue_ptr->slots_ns[idx].reply;
 
     if (reply_ptr) {
-        *reply_ptr = mailbox_queue_ptr->queue[idx].reply.return_val;
+        MAILBOX_INVALIDATE_CACHE(&slot->reply,
+                                 sizeof(slot->reply));
+        *reply_ptr = slot->reply;
     }
 }
 
@@ -177,7 +180,7 @@ static int32_t mailbox_wait_reply(const struct ns_mailbox_req_t *req)
 int32_t tfm_ns_mailbox_client_call(uint32_t call_type,
                                    const struct psa_client_params_t *params,
                                    int32_t client_id,
-                                   int32_t *reply)
+                                   struct mailbox_reply_t *reply)
 {
     struct ns_mailbox_req_t req;
     uint8_t woken_flag = NOT_WOKEN;
@@ -240,15 +243,16 @@ int32_t tfm_ns_mailbox_wake_reply_owner_isr(void)
 {
     uint8_t idx;
     const void *task_handle;
+    uint32_t critical_section;
     mailbox_queue_status_t replied_status, complete_slots = 0x0;
 
     if (!mailbox_queue_ptr) {
         return MAILBOX_INIT_ERROR;
     }
 
-    tfm_ns_mailbox_hal_enter_critical_isr();
+    critical_section = tfm_ns_mailbox_hal_enter_critical_isr();
     replied_status = clear_queue_slot_all_replied(mailbox_queue_ptr);
-    tfm_ns_mailbox_hal_exit_critical_isr();
+    tfm_ns_mailbox_hal_exit_critical_isr(critical_section);
 
     if (!replied_status) {
         return MAILBOX_NO_PEND_EVENT;
@@ -276,7 +280,7 @@ int32_t tfm_ns_mailbox_wake_reply_owner_isr(void)
         /* Wake up the owner of this mailbox message */
         set_queue_slot_woken(idx);
 
-        task_handle = mailbox_queue_ptr->queue[idx].reply.owner;
+        task_handle = mailbox_queue_ptr->slots_ns[idx].owner;
         if (task_handle) {
             tfm_ns_mailbox_os_wake_task_isr(task_handle);
         }
@@ -315,40 +319,7 @@ static inline int32_t mailbox_req_queue_init(uint8_t queue_depth)
     return MAILBOX_SUCCESS;
 }
 
-int32_t tfm_ns_mailbox_init(struct ns_mailbox_queue_t *queue)
+void mailbox_set_queue_ptr(struct ns_mailbox_queue_t *queue)
 {
-    int32_t ret;
-
-    if (!queue) {
-        return MAILBOX_INVAL_PARAMS;
-    }
-
-    /*
-     * Further verification of mailbox queue address may be required according
-     * to non-secure memory assignment.
-     */
-
-    memset(queue, 0, sizeof(*queue));
-
-    /* Initialize empty bitmask */
-    queue->empty_slots =
-            (mailbox_queue_status_t)((1UL << (NUM_MAILBOX_QUEUE_SLOT - 1)) - 1);
-    queue->empty_slots +=
-            (mailbox_queue_status_t)(1UL << (NUM_MAILBOX_QUEUE_SLOT - 1));
-
     mailbox_queue_ptr = queue;
-
-    /* Platform specific initialization. */
-    ret = tfm_ns_mailbox_hal_init(queue);
-    if (ret != MAILBOX_SUCCESS) {
-        return ret;
-    }
-
-    ret = mailbox_req_queue_init(NUM_MAILBOX_QUEUE_SLOT);
-
-#ifdef TFM_MULTI_CORE_TEST
-    tfm_ns_mailbox_tx_stats_init(queue);
-#endif
-
-    return ret;
 }

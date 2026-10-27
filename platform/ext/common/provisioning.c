@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,7 +12,7 @@
 #include "tfm_plat_otp.h"
 #include "tfm_attest_hal.h"
 #include "psa/crypto.h"
-#include "tfm_spm_log.h"
+#include "tfm_log.h"
 
 #include <string.h>
 
@@ -37,7 +37,11 @@ __PACKED_STRUCT tfm_psa_rot_provisioning_data_t {
     uint8_t implementation_id[32];
     uint8_t cert_ref[32];
     uint8_t verification_service_url[32];
+#if PROFILE_DEFINITION_LARGE
+    uint8_t profile_definition[48];
+#else
     uint8_t profile_definition[32];
+#endif /* PROFILE_DEFINITION_LARGE */
 
     uint8_t entropy_seed[64];
 };
@@ -98,9 +102,9 @@ static const struct tfm_psa_rot_provisioning_data_t psa_rot_prov_data = {
 #if ATTEST_TOKEN_PROFILE_PSA_IOT_1
     "PSA_IOT_PROFILE_1",
 #elif ATTEST_TOKEN_PROFILE_PSA_2_0_0
-    "http://arm.com/psa/2.0.0",
+    "tag:psacertified.org,2023:psa#tfm",
 #elif ATTEST_TOKEN_PROFILE_ARM_CCA
-    "http://arm.com/CCA-SSD/1.0.0",
+    "tag:arm.com,2023:cca_platform#1.0.0",
 #else
 #ifdef TFM_PARTITION_INITIAL_ATTESTATION
 #error "Attestation token profile is incorrect"
@@ -132,27 +136,33 @@ void tfm_plat_provisioning_check_for_dummy_keys(void)
     tfm_plat_otp_read(PLAT_OTP_ID_IAK, sizeof(iak_start), (uint8_t*)&iak_start);
 
     if(iak_start == 0xA4906F6DB254B4A9) {
-        SPMLOG_ERRMSG("[WRN]\033[1;31m ");
-        SPMLOG_ERRMSG("This device was provisioned with dummy keys. ");
-        SPMLOG_ERRMSG("This device is \033[1;1mNOT SECURE");
-        SPMLOG_ERRMSG("\033[0m\r\n");
+        ERROR_RAW("[WRN]\033[1;31m ");
+        ERROR_RAW("This device was provisioned with dummy keys. ");
+        ERROR_RAW("This device is \033[1;1mNOT SECURE");
+        ERROR_RAW("\033[0m\n");
     }
 
     memset(&iak_start, 0, sizeof(iak_start));
 }
 
-int tfm_plat_provisioning_is_required(void)
+enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_required)
 {
     enum tfm_plat_err_t err;
     enum plat_otp_lcs_t lcs;
+
+    if (provisioning_required == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(lcs), (uint8_t*)&lcs);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    return lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST
-        || lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
+    *provisioning_required = (lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST)
+                          || (lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING);
+
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t provision_assembly_and_test(void)
@@ -243,7 +253,7 @@ enum tfm_plat_err_t provision_psa_rot(void)
     err = tfm_plat_otp_write(PLAT_OTP_ID_ENTROPY_SEED,
                              sizeof(psa_rot_prov_data.entropy_seed),
                              psa_rot_prov_data.entropy_seed);
-    if (err != TFM_PLAT_ERR_SUCCESS && err != TFM_PLAT_ERR_UNSUPPORTED) {
+    if ((err != TFM_PLAT_ERR_SUCCESS) && (err != TFM_PLAT_ERR_UNSUPPORTED)) {
         return err;
     }
 
@@ -268,18 +278,18 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         return err;
     }
 
-    SPMLOG_INFMSG("[INF] Beginning TF-M provisioning\r\n");
+    INFO_RAW("[INF] Beginning TF-M provisioning\n");
 
 #ifdef TFM_DUMMY_PROVISIONING
-    SPMLOG_ERRMSG("[WRN]\033[1;31m ");
-    SPMLOG_ERRMSG("TFM_DUMMY_PROVISIONING is not suitable for production! ");
-    SPMLOG_ERRMSG("This device is \033[1;1mNOT SECURE");
-    SPMLOG_ERRMSG("\033[0m\r\n");
+    ERROR_RAW("[WRN]\033[1;31m ");
+    ERROR_RAW("TFM_DUMMY_PROVISIONING is not suitable for production! ");
+    ERROR_RAW("This device is \033[1;1mNOT SECURE");
+    ERROR_RAW("\033[0m\n");
 #endif /* TFM_DUMMY_PROVISIONING */
 
     if (lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST) {
         if (assembly_and_test_prov_data.magic != ASSEMBLY_AND_TEST_PROV_DATA_MAGIC) {
-            SPMLOG_ERRMSG("No valid ASSEMBLY_AND_TEST provisioning data found\r\n");
+            ERROR_RAW("No valid ASSEMBLY_AND_TEST provisioning data found\n");
             return TFM_PLAT_ERR_INVALID_INPUT;
         }
 
@@ -305,7 +315,7 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
     }
     if (lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING) {
         if (psa_rot_prov_data.magic != PSA_ROT_PROV_DATA_MAGIC) {
-            SPMLOG_ERRMSG("No valid PSA_ROT provisioning data found\r\n");
+            ERROR_RAW("No valid PSA_ROT provisioning data found\n");
             return TFM_PLAT_ERR_INVALID_INPUT;
         }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -22,9 +22,9 @@
 #include "cc_rnd_common.h"
 #include "psa/crypto.h"
 
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/entropy.h"
-#include "mbedtls/hmac_drbg.h"
+#include "mbedtls/private/ctr_drbg.h"
+#include "mbedtls/private/entropy.h"
+#include "mbedtls/private/hmac_drbg.h"
 
 #define CC3XX_CTR_DRBG_INITIALIZED 0x5A44A5A8
 
@@ -78,6 +78,7 @@ psa_status_t cc3xx_ctr_drbg_get_ctx(CCRndContext_t *rnd_ctx)
     return PSA_SUCCESS;
 }
 
+#ifdef PSA_WANT_ALG_DETERMINISTIC_ECDSA
 psa_status_t
 cc3xx_hmac_drbg_init_with_params(mbedtls_hmac_drbg_context *hmac_drbg_ctx,
                                  const uint8_t *hash, size_t hash_len,
@@ -141,4 +142,6 @@ psa_status_t cc3xx_hmac_drbg_get_ctx(CCRndContext_t *rnd_ctx,
 
     return PSA_SUCCESS;
 }
+#endif // PSA_WANT_ALG_DETERMINISTIC_ECDSA
+
 /** @} */ // end of internal_drbg_util

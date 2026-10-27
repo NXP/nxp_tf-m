@@ -19,13 +19,6 @@ rsource "secure_fw/partitions/Kconfig" # These are partition switches.
 rsource "platform/Kconfig"
 rsource "Kconfig.misc"
 
-################################# Test options #################################
-
-menu "TF-M tests"
-rsource "lib/ext/tf-m-tests/Kconfig"
-rsource "lib/ext/psa_arch_tests/Kconfig"
-endmenu
-
 ################################# Component ####################################
 
 # These configs in this menu are local to a component or externally referenced
@@ -45,6 +38,7 @@ if TEST_PSA_API != ""
     rsource "$(TFM_SOURCE_DIR)/config/tests/Kconfig.test_psa_api"
 endif
 
+osource "$(PLATFORM_PATH)/Kconfig.comp"
 rsource "secure_fw/spm/Kconfig.comp"
 
 menu "Secure Partitions component configs"

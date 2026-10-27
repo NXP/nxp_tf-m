@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -11,10 +11,6 @@
 #include "mpu_armv8m_drv.h"
 #include "tfm_hal_device_header.h"
 
-/*
- * FixMe:
- * This is a beta quality driver for MPU in v8M. To be finalized.
- */
 FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_enable(
                                           struct mpu_armv8m_dev_t *dev,
                                           uint32_t privdef_en,
@@ -22,16 +18,9 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_enable(
 {
     /*No error checking*/
 
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     MPU_Type *mpu = (MPU_Type *)dev->base;
 
-    /*
-     * FixMe: Set 3 pre-defined MAIR_ATTR for memory. The attributes come
-     * from default memory map, need to check if fine-tune is necessary.
-     *
-     * MAIR0_0: Peripheral, Device-nGnRE.
-     * MAIR0_1: Code, WT RA. Same attr for Outer and Inner.
-     * MAIR0_2: SRAM, WBWA RA. Same attr for Outer and Inner.
-     */
     mpu->MAIR0 = (MPU_ARMV8M_MAIR_ATTR_DEVICE_VAL << MPU_MAIR0_Attr0_Pos) |
                  (MPU_ARMV8M_MAIR_ATTR_CODE_VAL << MPU_MAIR0_Attr1_Pos) |
                  (MPU_ARMV8M_MAIR_ATTR_DATA_VAL << MPU_MAIR0_Attr2_Pos);
@@ -48,7 +37,7 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_enable(
     __DSB();
     __ISB();
 
-    FIH_RET(fih_int_encode(MPU_ARMV8M_OK));
+    FIH_RET(FIH_SET(fih_rc, MPU_ARMV8M_OK));
 }
 
 enum mpu_armv8m_error_t mpu_armv8m_disable(struct mpu_armv8m_dev_t *dev)
@@ -70,13 +59,13 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_region_enable(
     uint32_t ctrl_before;
     uint32_t base_cfg;
     uint32_t limit_cfg;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
-    /* FIXME : Add region-overlap error check */
     if ((region_cfg->region_base & ~MPU_RBAR_BASE_Msk) != 0) {
-        FIH_RET(fih_int_encode(MPU_ARMV8M_ERROR));
+        FIH_RET(FIH_SET(fih_rc, MPU_ARMV8M_ERROR));
     }
     if ((region_cfg->region_limit & ~MPU_RLAR_LIMIT_Msk) != 0x1F) {
-        FIH_RET(fih_int_encode(MPU_ARMV8M_ERROR));
+        FIH_RET(FIH_SET(fih_rc, MPU_ARMV8M_ERROR));
     }
 
     ctrl_before = mpu->CTRL;
@@ -117,7 +106,7 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_region_enable(
     __DSB();
     __ISB();
 
-    FIH_RET(fih_int_encode(MPU_ARMV8M_OK));
+    FIH_RET(FIH_SET(fih_rc, MPU_ARMV8M_OK));
 }
 
 FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_region_disable(
@@ -127,8 +116,7 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_region_disable(
 
     MPU_Type *mpu = (MPU_Type *)dev->base;
     uint32_t ctrl_before;
-
-    /*FIXME : Add complete error checking*/
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     ctrl_before = mpu->CTRL;
     mpu->CTRL = 0;
@@ -141,17 +129,20 @@ FIH_RET_TYPE(enum mpu_armv8m_error_t) mpu_armv8m_region_disable(
     /*Restore main MPU control*/
     mpu->CTRL = ctrl_before;
 
-    FIH_RET(fih_int_encode(MPU_ARMV8M_OK));
+    FIH_RET(FIH_SET(fih_rc, MPU_ARMV8M_OK));
 }
 
 enum mpu_armv8m_error_t mpu_armv8m_clean(struct mpu_armv8m_dev_t *dev)
 {
     MPU_Type *mpu = (MPU_Type *)dev->base;
     uint32_t i = (mpu->TYPE & MPU_TYPE_DREGION_Msk) >> MPU_TYPE_DREGION_Pos;
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     while (i > 0) {
         FIH_CALL(mpu_armv8m_region_disable, fih_rc, dev, i - 1);
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+            return MPU_ARMV8M_ERROR;
+        }
         i--;
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Arm Limited
+ * Copyright (c) 2023-2024 Arm Limited
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,10 +24,17 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <limits.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#if TFM_UNIQUE_ERROR_CODES == 1
+#include "error_codes_mapping.h"
+#else
+#define MHU_V_3_X_ERROR_BASE 0x1u
+#endif /* TFM_UNIQUE_ERROR_CODES */
 
 /* MHU Architecture Major Revision 3 */
 #define MHU_MAJOR_REV_V3 (0x2u)
@@ -54,17 +61,41 @@ extern "C" {
  */
 enum mhu_v3_x_error_t {
     /* No error */
-    MHU_V_3_X_ERR_NONE,
-    /* MHU driver not initialized */
-    MHU_V_3_X_ERR_NOT_INIT,
+    MHU_V_3_X_ERR_NONE = 0x0u,
+    /* Invalid input param in init function */
+    MHU_V_3_X_ERR_INIT_INVALID_PARAM = MHU_V_3_X_ERROR_BASE,
     /* MHU Revision not supported error */
-    MHU_V_3_X_ERR_UNSUPPORTED_VERSION,
-    /* Operation not supported */
-    MHU_V_3_X_ERR_UNSUPPORTED,
-    /* Invalid parameter */
-    MHU_V_3_X_ERR_INVALID_PARAM,
-    /* General MHU driver error */
-    MHU_V_3_X_ERR_GENERAL,
+    MHU_V_3_X_ERR_INIT_UNSUPPORTED_VERSION,
+    /* Invalid input param in get_num_channel function */
+    MHU_V_3_X_ERR_GET_NUM_CHANNEL_INVALID_PARAM,
+    /* Operation not supported in get_num_channel function */
+    MHU_V_3_X_ERR_GET_NUM_CHANNEL_UNSUPPORTED,
+    /* Invalid input param in doorbell_clear function */
+    MHU_V_3_X_ERR_DOORBELL_CLEAR_INVALID_PARAM,
+    /* Invalid input param in doorbell_write function */
+    MHU_V_3_X_ERR_DOORBELL_WRITE_INVALID_PARAM,
+    /* Invalid input param in doorbell_read function */
+    MHU_V_3_X_ERR_DOORBELL_READ_INVALID_PARAM,
+    /* Invalid input param in doorbell_mask_set function */
+    MHU_V_3_X_ERR_DOORBELL_MASK_SET_INVALID_PARAM,
+    /* Invalid input param in doorbell_mask_clear function */
+    MHU_V_3_X_ERR_DOORBELL_MASK_CLEAR_INVALID_PARAM,
+    /* Invalid input param in doorbell_mask_get function */
+    MHU_V_3_X_ERR_DOORBELL_MASK_GET_INVALID_PARAM,
+    /* Invalid input param in channel_interrupt_enable function */
+    MHU_V_3_X_ERR_INTERRUPT_ENABLE_INVALID_PARAM,
+    /* Operation not supported in channel_interrupt_enable function */
+    MHU_V_3_X_ERR_INTERRUPT_ENABLE_UNSUPPORTED,
+    /* Invalid input param in channel_interrupt_disable function */
+    MHU_V_3_X_ERR_INTERRUPT_DISABLE_INVALID_PARAM,
+    /* Operation not supported in channel_interrupt_disable function */
+    MHU_V_3_X_ERR_INTERRUPT_DISABLE_UNSUPPORTED,
+    /* Invalid input param in channel_interrupt_clear function */
+    MHU_V_3_X_ERR_INTERRUPT_CLEAR_INVALID_PARAM,
+    /* Operation not supported in channel_interrupt_clear function */
+    MHU_V_3_X_ERR_INTERRUPT_CLEAR_UNSUPPORTED,
+    /* Following entry is to ensure the error code size */
+    MHU_V_3_X_ERR_FORCE_UINT_SIZE = UINT_MAX,
 };
 
 /**
@@ -91,6 +122,8 @@ enum mhu_v3_x_frame_t {
  * \brief MHUv3 device structure
  */
 struct mhu_v3_x_dev_t {
+    /* Hardware version: 3, must be the first field in the structure */
+    uint32_t version;
     /* Base address of the MHUv3 frame */
     const uintptr_t base;
     /* Type of the MHUv3 frame */
@@ -133,7 +166,7 @@ enum mhu_v3_x_error_t mhu_v3_x_get_num_channel_implemented(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_clear(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t mask);
+     uint8_t channel, uint32_t mask);
 
 /**
  * \brief Write value to a doorbell channel
@@ -145,7 +178,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_clear(struct mhu_v3_x_dev_t *dev,
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_write(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t value);
+     uint8_t channel, uint32_t value);
 
 /**
  * \brief Read value from a doorbell channel
@@ -157,7 +190,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_write(struct mhu_v3_x_dev_t *dev,
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_read(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t *value);
+     uint8_t channel, uint32_t *value);
 
 /**
  * \brief Set bits in a doorbell channel mask
@@ -169,7 +202,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_read(struct mhu_v3_x_dev_t *dev,
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_set(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t mask);
+     struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t mask);
 
 /**
  * \brief Clear bits in a doorbell channel mask
@@ -181,7 +214,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_set(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_clear(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t mask);
+     struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t mask);
 
 /**
  * \brief Get the mask of a doorbell channel
@@ -193,7 +226,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_clear(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_get(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t *mask_status);
+     struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t *mask_status);
 
 /**
  * \brief Enable the channel interrupt
@@ -205,7 +238,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_get(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_enable(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
+     struct mhu_v3_x_dev_t *dev, uint8_t channel,
      enum mhu_v3_x_channel_type_t ch_type);
 
 /**
@@ -218,7 +251,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_enable(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_disable(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
+     struct mhu_v3_x_dev_t *dev, uint8_t channel,
      enum mhu_v3_x_channel_type_t ch_type);
 
 /**
@@ -231,7 +264,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_disable(
  * \return Returns error code as specified in \ref mhu_v3_x_error_t
  */
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
+     struct mhu_v3_x_dev_t *dev, uint8_t channel,
      enum mhu_v3_x_channel_type_t ch_type);
 
 #ifdef __cplusplus

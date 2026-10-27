@@ -34,14 +34,14 @@ set(DOXYCFG_DOXYGEN_BUILD False)
 file(GLOB_RECURSE SPHINXCFG_DOC_FILES ${SPHINXCFG_SOURCE_PATH}/*.rst ${SPHINXCFG_SOURCE_PATH}/*.md)
 
 add_custom_target(tfm_docs_userguide_html ALL
-    COMMAND "${SPHINX_EXECUTABLE}" -W -b html -j 8 -c ${SPHINXCFG_CONFIG_PATH} ${SPHINXCFG_SOURCE_PATH} "${SPHINXCFG_OUTPUT_PATH}/html"
+    COMMAND "${SPHINX_EXECUTABLE}" -W -b html -j 1 -c ${SPHINXCFG_CONFIG_PATH} ${SPHINXCFG_SOURCE_PATH} "${SPHINXCFG_OUTPUT_PATH}/html"
     WORKING_DIRECTORY ${SPHINXCFG_SOURCE_PATH}
     DEPENDS ${SPHINXCFG_DOC_FILES}
 )
 add_dependencies(docs tfm_docs_userguide_html)
 
 add_custom_target(tfm_docs_userguide_pdf ALL
-    COMMAND "${SPHINX_EXECUTABLE}" -W -b latex -j 8 -c ${SPHINXCFG_CONFIG_PATH} ${SPHINXCFG_SOURCE_PATH} "${SPHINXCFG_OUTPUT_PATH}/latex"
+    COMMAND "${SPHINX_EXECUTABLE}" -W -b latex -j 1 -c ${SPHINXCFG_CONFIG_PATH} ${SPHINXCFG_SOURCE_PATH} "${SPHINXCFG_OUTPUT_PATH}/latex"
     COMMAND ${PDFLATEX_COMPILER} -output-directory "${SPHINXCFG_OUTPUT_PATH}/latex" TF-M.tex
     COMMAND ${CMAKE_COMMAND} -E copy "${SPHINXCFG_OUTPUT_PATH}/latex/TF-M.pdf" "${SPHINXCFG_OUTPUT_PATH}/tf-m_user_guide.pdf"
     WORKING_DIRECTORY ${SPHINXCFG_SOURCE_PATH}
@@ -56,7 +56,7 @@ file(GLOB_RECURSE DOXYCFG_DOC_FILES ${CMAKE_SOURCE_DIR}/*.c ${CMAKE_SOURCE_DIR}/
 
 add_custom_command(OUTPUT ${DOXYCFG_OUTPUT_PATH}/html
     OUTPUT ${DOXYCFG_OUTPUT_PATH}/latex
-    OUTPUT ${DOXYCFG_OUTPUT_PATH}/latex/refman.pdf
+    OUTPUT ${DOXYCFG_OUTPUT_PATH}/latex/refman.tex
     COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     DEPENDS ${DOXYCFG_DOC_FILES}
@@ -67,15 +67,15 @@ add_custom_target(tfm_docs_refman_html ALL
 )
 add_dependencies(docs tfm_docs_refman_html)
 
-add_custom_command(OUTPUT "${DOXYCFG_OUTPUT_PATH}/latex/refman.pdf"
-    COMMAND "${PDFLATEX_COMPILER} refman.tex"
-    COMMAND ${CMAKE_COMMAND} -E copy refman.tex ${DOXYCFG_OUTPUT_PATH}/tf-m_reference_manual.pdf
-    WORKING_DIRECTORY ${DOXYCFG_OUTPUT_PATH}/latex/
-    DEPENDS "${DOXYCFG_OUTPUT_PATH}/latex/refman.tex"
+add_custom_command(OUTPUT ${DOXYCFG_OUTPUT_PATH}/latex/refman.pdf
+    COMMAND ${PDFLATEX_COMPILER} refman.tex
+    COMMAND ${CMAKE_COMMAND} -E copy refman.pdf ${DOXYCFG_OUTPUT_PATH}/tf-m_reference_manual.pdf
+    WORKING_DIRECTORY ${DOXYCFG_OUTPUT_PATH}/latex
+    DEPENDS ${DOXYCFG_OUTPUT_PATH}/latex/refman.tex
+    VERBATIM
 )
 add_custom_target(tfm_docs_refman_pdf
     DEPENDS ${DOXYCFG_OUTPUT_PATH}/latex/refman.pdf
-    DEPENDS tfm_docs_refman_html
 )
 add_dependencies(docs tfm_docs_refman_pdf)
 

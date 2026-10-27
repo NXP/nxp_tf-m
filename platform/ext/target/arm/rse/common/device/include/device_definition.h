@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024 Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * Licensed under the Apache License Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -41,6 +41,8 @@ extern "C" {
 #ifdef ATU_S
 #include "atu_rse_drv.h"
 extern struct atu_dev_t ATU_DEV_S;
+#include "atu_rse_lib.h"
+extern struct atu_lib_t ATU_LIB_S;
 #endif
 
 /* SIC driver structures */
@@ -66,59 +68,63 @@ extern struct uart_cmsdk_dev_t UART0_CMSDK_DEV_NS;
 #endif
 
 /* ARM PPC driver structures */
+#ifdef PPC_RSE_S
+#include "ppc_drv.h"
+#endif
+
 #ifdef PPC_RSE_MAIN0_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_MAIN0_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_MAIN0_DEV_S;
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP0_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_MAIN_EXP0_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_MAIN_EXP0_DEV_S;
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP1_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_MAIN_EXP1_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_MAIN_EXP1_DEV_S;
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP2_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_MAIN_EXP2_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_MAIN_EXP2_DEV_S;
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP3_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_MAIN_EXP3_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_MAIN_EXP3_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH0_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH0_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH0_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH1_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH1_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH1_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP0_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP0_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH_EXP0_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP1_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP1_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH_EXP1_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP2_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP2_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH_EXP2_DEV_S;
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP3_S
-#include "ppc_rse_drv.h"
-extern struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP3_DEV_S;
+#include "ppc_drv.h"
+extern struct ppc_dev_t PPC_RSE_PERIPH_EXP3_DEV_S;
 #endif
 
 /* System counters */
@@ -169,14 +175,10 @@ extern struct systimer_armv8_m_dev_t SYSTIMER3_ARMV8_M_DEV_S;
 extern struct systimer_armv8_m_dev_t SYSTIMER3_ARMV8_M_DEV_NS;
 #endif
 
-/* System Watchdogs */
-#ifdef SYSWDOG_ARMV8_M_S
-#include "syswdog_armv8-m_drv.h"
-extern struct syswdog_armv8_m_dev_t SYSWDOG_ARMV8_M_DEV_S;
-#endif
-#ifdef SYSWDOG_ARMV8_M_NS
-#include "syswdog_armv8-m_drv.h"
-extern struct syswdog_armv8_m_dev_t SYSWDOG_ARMV8_M_DEV_NS;
+/* Watchdog driver structure */
+#ifdef SLOWCLK_WATCHDOG_S
+#include "arm_watchdog_drv.h"
+extern struct arm_watchdog_dev_t SLOWCLK_WATCHDOG_DEV_S;
 #endif
 
 /* ARM MPC SIE 300 driver structures */
@@ -213,6 +215,11 @@ extern struct lcm_dev_t LCM_DEV_S;
 #ifdef INTEGRITY_CHECKER_S
 #include "integrity_checker_drv.h"
 extern struct integrity_checker_dev_t INTEGRITY_CHECKER_DEV_S;
+#endif
+
+#ifdef DCSU_S
+#include "dcsu_drv.h"
+extern struct dcsu_dev_t DCSU_DEV_S;
 #endif
 
 #ifdef DMA350_DMA0_S
@@ -256,6 +263,85 @@ extern pl061_regblk_t *const GPIO0_DEV_NS;
 #include "gpio_pl061_drv.h"
 extern pl061_regblk_t *const GPIO1_DEV_NS;
 #endif
+
+/* Legacy MHUv2 support for TC2 */
+#if PLAT_MHU_VERSION == 2
+
+#ifdef MHU0_S
+#include "mhu_v2_x.h"
+extern struct mhu_v2_x_dev_t MHU0_SENDER_DEV_S;
+extern struct mhu_v2_x_dev_t MHU0_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU1_S
+#include "mhu_v2_x.h"
+extern struct mhu_v2_x_dev_t MHU1_SENDER_DEV_S;
+extern struct mhu_v2_x_dev_t MHU1_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU2_S
+#include "mhu_v2_x.h"
+extern struct mhu_v2_x_dev_t MHU2_SENDER_DEV_S;
+extern struct mhu_v2_x_dev_t MHU2_RECEIVER_DEV_S;
+#endif
+
+#else /* PLAT_MHU_VERSION == 2 */
+
+#ifdef MHU0_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU0_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU0_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU1_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU1_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU1_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU2_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU2_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU2_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU3_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU3_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU3_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU4_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU4_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU4_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU5_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU5_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU5_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU6_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU6_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU6_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU7_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU7_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU7_RECEIVER_DEV_S;
+#endif
+
+#ifdef MHU8_S
+#include "mhu_v3_x.h"
+extern struct mhu_v3_x_dev_t MHU8_SENDER_DEV_S;
+extern struct mhu_v3_x_dev_t MHU8_RECEIVER_DEV_S;
+#endif
+
+#endif /* PLAT_MHU_VERSION == 2 */
 
 #ifdef __cplusplus
 }

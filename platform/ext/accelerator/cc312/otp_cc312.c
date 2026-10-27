@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -15,6 +15,22 @@
 #include "region_defs.h"
 #include "tfm_hal_device_header.h"
 #include <string.h>
+
+#ifdef MCUBOOT_SIGN_EC384
+#define PUB_KEY_HASH_SIZE (48)
+#define PUB_KEY_SIZE      (100) /* Size must be aligned to 4 Bytes */
+#else
+#define PUB_KEY_HASH_SIZE (32)
+#define PUB_KEY_SIZE      (68)  /* Size must be aligned to 4 Bytes */
+#endif /* MCUBOOT_SIGN_EC384 */
+
+#ifdef MCUBOOT_BUILTIN_KEY
+#define PROV_ROTPK_DATA_SIZE    PUB_KEY_SIZE
+#else
+#define PROV_ROTPK_DATA_SIZE    PUB_KEY_HASH_SIZE
+#endif /* MCUBOOT_BUILTIN_KEY */
+
+#define MAX_IMAGE_NUM (4)   /* This also sets the number of the BL2 ROTPKs */
 
 /* Define some offsets from the CC312 base address, to access particular
  * registers and memory regions
@@ -210,7 +226,6 @@ __PACKED_STRUCT plat_otp_layout_t {
 #ifdef PLATFORM_DEFAULT_BL1
             uint16_t bl2_encryption_key_zero_bits;
             uint16_t bl1_2_image_hash_zero_bits;
-            uint16_t bl2_image_hash_zero_bits;
 #endif /* PLATFORM_DEFAULT_BL1 */
 #endif /* BL1 */
             uint16_t secure_debug_pk_zero_bits;
@@ -224,9 +239,13 @@ __PACKED_STRUCT plat_otp_layout_t {
         uint8_t implementation_id[32];
         uint8_t cert_ref[32];
         uint8_t verification_service_url[32];
+#if PROFILE_DEFINITION_LARGE
+        uint8_t profile_definition[48];
+#else
         uint8_t profile_definition[32];
+#endif /* PROFILE_DEFINITION_LARGE */
 
-        uint8_t bl2_rotpk[4][32];
+        uint8_t bl2_rotpk[MAX_IMAGE_NUM][PROV_ROTPK_DATA_SIZE];
         uint8_t bl2_nv_counter[4][64];
 
 #ifdef BL1
@@ -236,7 +255,6 @@ __PACKED_STRUCT plat_otp_layout_t {
 
         uint8_t bl2_encryption_key[32];
         uint8_t bl1_2_image_hash[32];
-        uint8_t bl2_image_hash[32];
 
         uint8_t bl1_2_image[BL1_2_CODE_SIZE];
         uint8_t bl1_2_image_len[4];
@@ -571,13 +589,6 @@ static enum tfm_plat_err_t check_keys_for_tampering(void)
         return err;
     }
 
-    err = verify_zero_bits_count(otp->bl2_image_hash,
-                                 sizeof(otp->bl2_image_hash),
-                                 (uint8_t*)&otp->bl2_image_hash_zero_bits);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
 #endif /* PLATFORM_DEFAULT_BL1 */
 #endif /* BL1 */
 
@@ -743,9 +754,6 @@ enum tfm_plat_err_t tfm_plat_otp_read(enum tfm_otp_element_id_t id,
     case PLAT_OTP_ID_BL1_2_IMAGE_HASH:
         return otp_read(otp->bl1_2_image_hash,
                         sizeof(otp->bl1_2_image_hash), out_len, out);
-    case PLAT_OTP_ID_BL2_IMAGE_HASH:
-        return otp_read(otp->bl2_image_hash,
-                        sizeof(otp->bl2_image_hash), out_len, out);
     case PLAT_OTP_ID_BL1_2_IMAGE:
         return otp_read(otp->bl1_2_image,
                         sizeof(otp->bl1_2_image), out_len, out);
@@ -983,10 +991,6 @@ enum tfm_plat_err_t tfm_plat_otp_write(enum tfm_otp_element_id_t id,
         return otp_write(otp->bl1_2_image_hash,
                          sizeof(otp->bl1_2_image_hash), in_len, in,
                          (uint8_t*)&otp->bl1_2_image_hash_zero_bits);
-    case PLAT_OTP_ID_BL2_IMAGE_HASH:
-        return otp_write(otp->bl2_image_hash,
-                         sizeof(otp->bl2_image_hash), in_len, in,
-                         (uint8_t*)&otp->bl2_image_hash_zero_bits);
     case PLAT_OTP_ID_BL1_2_IMAGE:
         return otp_write(otp->bl1_2_image,
                          sizeof(otp->bl1_2_image), in_len, in, NULL);
@@ -1111,9 +1115,6 @@ enum tfm_plat_err_t tfm_plat_otp_get_size(enum tfm_otp_element_id_t id,
         break;
     case PLAT_OTP_ID_BL1_2_IMAGE_HASH:
         *size = sizeof(otp->bl1_2_image_hash);
-        break;
-    case PLAT_OTP_ID_BL2_IMAGE_HASH:
-        *size = sizeof(otp->bl2_image_hash);
         break;
     case PLAT_OTP_ID_BL1_2_IMAGE:
         *size = sizeof(otp->bl1_2_image);

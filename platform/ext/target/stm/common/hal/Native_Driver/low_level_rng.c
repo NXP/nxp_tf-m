@@ -57,9 +57,12 @@ int RNG_Init(void)
     users=0;
     return -1;
   }
-#else
+#elif defined (RCC_RNGCLKSOURCE_HSI48)
   /* Select RNG clock source */
   __HAL_RCC_RNG_CONFIG(RCC_RNGCLKSOURCE_HSI48);
+#else
+  /* Select RNG clock source for STM32WBAxx */
+  __HAL_RCC_RNG_CONFIG(RCC_RNGCLKSOURCE_HSI);
 #endif
   /* RNG Peripheral clock enable */
   __HAL_RCC_RNG_CLK_ENABLE();
@@ -79,7 +82,7 @@ int RNG_Init(void)
   return 0;
 }
 
-static void RNG_GetBytes(uint8_t *output, size_t length, size_t *output_length)
+void RNG_GetBytes(uint8_t *output, size_t length, size_t *output_length)
 {
   int32_t ret = 0;
   uint8_t try = 0;
@@ -128,14 +131,3 @@ void RNG_DeInit(void)
   users = 0;
 }
 
-
-/*  interface for mbed-crypto */
-int mbedtls_hardware_poll(void *data, unsigned char *output, size_t len, size_t *olen)
-{
-  RNG_GetBytes(output, len, olen);
-  if (*olen != len)
-  {
-    return -1;
-  }
-  return 0;
-}

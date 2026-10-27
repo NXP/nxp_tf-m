@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2024 Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -92,7 +92,7 @@
 #define FLASH_DEV_NAME_BL1              FLASH_DEV_NAME
 
 /* Static Configurations of the Flash */
-#define SE_BL2_PARTITION_SIZE           (0x18000)    /* 96 KB */
+#define SE_BL2_PARTITION_SIZE           (0x24000)    /* 144 KB */
 #define SE_BL2_BANK_0_OFFSET            (0x9000)  /* 72nd LBA */
 #define SE_BL2_BANK_1_OFFSET            (0x1002000)  /* 32784th LBA */
 
@@ -109,10 +109,8 @@
 #define FWU_PRIVATE_METADATA_REPLICA_2_OFFSET   (FWU_PRIVATE_METADATA_REPLICA_1_OFFSET + \
                                                  FWU_METADATA_FLASH_SECTOR_SIZE)
 
-#define BANK_0_PARTITION_OFFSET         (SE_BL2_BANK_0_OFFSET + \
-                                         SE_BL2_PARTITION_SIZE)
-#define BANK_1_PARTITION_OFFSET         (SE_BL2_BANK_1_OFFSET + \
-                                         SE_BL2_PARTITION_SIZE)
+#define BANK_0_PARTITION_OFFSET         (SE_BL2_BANK_0_OFFSET)
+#define BANK_1_PARTITION_OFFSET         (SE_BL2_BANK_1_OFFSET)
 
 /* BL1: mcuboot flashmap configurations */
 #define FLASH_AREA_8_ID                 (1)
@@ -136,8 +134,16 @@
                                              */
 
 /* Bank configurations */
-#define BANK_PARTITION_SIZE             (0xFE0000)   /* 15.875 MB */
-#define TFM_PARTITION_SIZE              (0x5C000)    /* 368 KB */
+#define BANK_PARTITION_SIZE               (0xFE0000)   /* 15.875 MB */
+#define SE_BL2_PARTITION_BANK_OFFSET      (0)
+#define TFM_PARTITION_SIZE                (0x50000)    /* 320 KB */
+#define TFM_PARTITION_BANK_OFFSET         (SE_BL2_PARTITION_SIZE)
+
+#define FIP_PARTITION_SIZE                (0x200000)   /* 2 MB */
+#define FIP_PARTITION_BANK_OFFSET         (TFM_PARTITION_BANK_OFFSET + TFM_PARTITION_SIZE)
+
+#define INITRAMFS_PARTITION_SIZE          (0xC00000)   /* 12 MB */
+#define INITRAMFS_PARTITION_BANK_OFFSET   (FIP_PARTITION_BANK_OFFSET + FIP_PARTITION_SIZE)
 
 /************************************************************/
 /* Bank : Images flash offsets are with respect to the bank */
@@ -164,11 +170,6 @@
 /* Host BL2 (TF-A) primary and secondary image. */
 #define FLASH_AREA_4_ID                 (FLASH_AREA_3_ID + 1)
 #define FLASH_AREA_5_ID                 (FLASH_AREA_4_ID + 1)
-
-#define BL1_FLASH_AREA_IMAGE_PRIMARY(x)     (((x) == 0) ? FLASH_AREA_0_ID : \
-                                                          255 )
-#define BL1_FLASH_AREA_IMAGE_SECONDARY(x)   (((x) == 0) ? FLASH_AREA_1_ID : \
-                                                          255 )
 
 #define BL1_FLASH_AREA_IMAGE_SCRATCH        255
 
@@ -197,7 +198,7 @@
 
 #define FLASH_PS_AREA_OFFSET            (FLASH_ITS_AREA_OFFSET + \
                                          FLASH_ITS_AREA_SIZE)
-#define FLASH_PS_AREA_SIZE              (16 * SECURE_FLASH_SECTOR_SIZE)
+#define FLASH_PS_AREA_SIZE              (96 * SECURE_FLASH_SECTOR_SIZE)
 
 /* OTP_definitions */
 #define FLASH_OTP_NV_COUNTERS_AREA_OFFSET (FLASH_PS_AREA_OFFSET + \

@@ -25,10 +25,17 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <limits.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+#if TFM_UNIQUE_ERROR_CODES == 1
+#include "error_codes_mapping.h"
+#else
+#define KMU_ERROR_BASE 0x1u
+#endif /* TFM_UNIQUE_ERROR_CODES */
 
 /* Must be at least 16 */
 #define KMU_PRBG_SEED_LEN (32)
@@ -180,18 +187,25 @@ extern "C" {
  * \brief ARM KMU error enumeration types
  */
 enum kmu_error_t {
-    KMU_ERROR_NONE = (0x0u),
-    KMU_ERROR_INVALID_ALIGNMENT,
-    KMU_ERROR_INVALID_LENGTH,
-    KMU_ERROR_INVALID_SLOT,
-    KMU_ERROR_INVALID_EXPORT_ADDR,
+    KMU_ERROR_NONE = 0x0u,
+    KMU_ERROR_INVALID_SLOT = KMU_ERROR_BASE,
+    KMU_ERROR_INIT_INVALID_ALIGNMENT,
+    KMU_ERROR_NULL_POINTER,
     KMU_ERROR_SLOT_LOCKED,
-    KMU_ERROR_SLOT_NOT_LOCKED,
+    KMU_ERROR_SLOT_INTERNAL_ERROR,
     KMU_ERROR_SLOT_INVALIDATED,
-    KMU_ERROR_SLOT_ALREADY_WRITTEN,
-    KMU_ERROR_NOT_READY,
-    KMU_ERROR_INTERNAL_ERROR,
+    KMU_ERROR_SET_KEY_INVALID_ALIGNMENT,
+    KMU_ERROR_SET_KEY_INVALID_LENGTH,
+    KMU_ERROR_SET_KEY_SLOT_ALREADY_WRITTEN,
+    KMU_ERROR_GET_KEY_INVALID_ALIGNMENT,
+    KMU_ERROR_GET_KEY_INVALID_LENGTH,
+    KMU_ERROR_EXPORT_KEY_SLOT_NOT_LOCKED,
+    KMU_ERROR_EXPORT_KEY_INVALID_LENGTH,
+    KMU_ERROR_EXPORT_KEY_INVALID_ADDR,
+    KMU_ERROR_EXPORT_KEY_INTERNAL_ERROR,
     KMU_ERROR_INVALID_DELAY_LENGTH,
+    KMU_ERROR_OPERATION_SKIPPED,
+    KMU_ERROR_FORCE_UINT_SIZE = UINT_MAX,
 };
 
 enum kmu_hardware_keyslot_t {
@@ -204,12 +218,14 @@ enum kmu_hardware_keyslot_t {
     KMU_HW_SLOT_KCE_DM,
     KMU_USER_SLOT_MIN = (7u),
     KMU_USER_SLOT_MAX = (31u),
+    KMU_INVALID_SLOT = UINT_MAX,
 };
 
 enum kmu_destination_port_data_width_t {
     KMU_DESTINATION_PORT_WIDTH_8_BITS = (0x0u),
     KMU_DESTINATION_PORT_WIDTH_16_BITS,
     KMU_DESTINATION_PORT_WIDTH_32_BITS,
+    KMU_DESTINATION_PORT_WIDTH_FORCE_UINT_SIZE = UINT_MAX,
 };
 
 enum kmu_destination_port_data_writes_t {
@@ -217,12 +233,14 @@ enum kmu_destination_port_data_writes_t {
     KMU_DESTINATION_PORT_WIDTH_8_WRITES,
     KMU_DESTINATION_PORT_WIDTH_16_WRITES,
     KMU_DESTINATION_PORT_WIDTH_32_WRITES,
+    KMU_DESTINATION_PORT_WIDTH_WRITE_FORCE_UINT_SIZE = UINT_MAX,
 };
 
 enum kmu_delay_limit_t {
     KMU_DELAY_LIMIT_8_CYCLES,
     KMU_DELAY_LIMIT_16_CYCLES,
     KMU_DELAY_LIMIT_32_CYCLES,
+    KMU_DELAY_LIMIT_FORCE_UINT_SIZE = UINT_MAX,
 };
 
 /**
@@ -230,10 +248,10 @@ enum kmu_delay_limit_t {
  */
 struct kmu_key_export_config_t {
     uint32_t export_address;
-    uint8_t destination_port_write_delay;
-    uint8_t destination_port_address_increment;
     enum kmu_destination_port_data_width_t destination_port_data_width_code;
     enum kmu_destination_port_data_writes_t destination_port_data_writes_code;
+    uint8_t destination_port_write_delay;
+    uint8_t destination_port_address_increment;
     bool new_mask_for_next_key_writes;
     bool write_mask_disable;
 };
@@ -242,7 +260,7 @@ struct kmu_key_export_config_t {
  * \brief ARM KMU device configuration structure
  */
 struct kmu_dev_cfg_t {
-    const uint32_t base;                         /*!< KMU base address */
+    const uintptr_t base;                        /*!< KMU base address */
 };
 
 /**
@@ -279,12 +297,12 @@ enum kmu_error_t kmu_get_key_buffer_ptr(struct kmu_dev_t *dev, uint32_t slot,
                                         volatile uint32_t **key_slot,
                                         size_t *slot_size);
 
-enum kmu_error_t kmu_reset_slot(struct kmu_dev_t *dev, uint32_t slot);
-
 enum kmu_error_t kmu_export_key(struct kmu_dev_t *dev, uint32_t slot);
 
 enum kmu_error_t kmu_random_delay(struct kmu_dev_t *dev,
                                   enum kmu_delay_limit_t limit);
+
+enum kmu_error_t kmu_invalidate_hardware_keys(struct kmu_dev_t *dev);
 
 #ifdef __cplusplus
 }

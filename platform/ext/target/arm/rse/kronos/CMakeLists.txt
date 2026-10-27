@@ -27,7 +27,7 @@ target_sources(platform_s
         ${PLATFORM_DIR}/ext/target/arm/drivers/flash/strata/spi_strataflashj3_flash_lib.c
         $<$<NOT:$<BOOL:${RSE_DEBUG_UART}>>:${CMAKE_CURRENT_SOURCE_DIR}/cmsis_drivers/Driver_USART.c>
         $<$<NOT:$<BOOL:${RSE_DEBUG_UART}>>:${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c>
-        rse_comms/rse_comms_permissions_hal.c
+        $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_CURRENT_SOURCE_DIR}/sfcp/sfcp_permissions_hal.c>
 )
 
 target_include_directories(platform_s
@@ -124,9 +124,6 @@ install(FILES       rse_memory_sizes.h
 
 install(DIRECTORY   ns/
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
-
-install(FILES       cpuarch.cmake
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/config/subplatform/)
 
 install(FILES       tests/tfm_tests_ns_config.cmake
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/tests

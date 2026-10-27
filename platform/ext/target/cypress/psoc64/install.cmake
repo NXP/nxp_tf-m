@@ -18,9 +18,6 @@ install(FILES       ${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/armclang/psoc6_ns.
                     ${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/iar/psoc6_ns.icf
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/linker_scripts)
 
-install(FILES       ${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/armclang/startup_psoc64_ns.s
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/Device/Source/armclang)
-
 install(FILES       ${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/gcc/startup_psoc64_ns.S
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/Device/Source/gcc)
 
@@ -38,7 +35,7 @@ install(FILES       ${TARGET_PLATFORM_PATH}/mailbox/platform_ns_mailbox.c
                     ${TARGET_PLATFORM_PATH}/mailbox/platform_multicore.c
                     ${TARGET_PLATFORM_PATH}/mailbox/ns_ipc_config.h
                     ${TARGET_PLATFORM_PATH}/mailbox/platform_multicore.h
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/mailbox)
+        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/../interface/src/multi_core)
 
 install(FILES       ${TARGET_PLATFORM_PATH}/Device/Source/system_psoc6_cm4.c
                     ${TARGET_PLATFORM_PATH}/Device/Source/psoc6_system_init_cm4.c
@@ -61,10 +58,6 @@ install(DIRECTORY   ${TARGET_PLATFORM_PATH}/Native_Driver/generated_source
 install(DIRECTORY   ${TARGET_PLATFORM_PATH}/CMSIS_Driver
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
 
-file(GLOB ext_driver_header "${PLATFORM_DIR}/ext/driver/*.h")
-install(FILES       ${ext_driver_header}
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR})
-
 install(FILES       ${TARGET_PLATFORM_PATH}/target_cfg.h
                     ${TARGET_PLATFORM_PATH}/tfm_peripherals_def.h
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
@@ -78,4 +71,8 @@ install(DIRECTORY   ${TARGET_PLATFORM_PATH}/libs
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
 
 install(FILES       ${TARGET_PLATFORM_PATH}/config.cmake
+        DESTINATION ${INSTALL_PLATFORM_NS_DIR})
+
+# Install test configs
+install(DIRECTORY   ${TARGET_PLATFORM_PATH}/tests
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})

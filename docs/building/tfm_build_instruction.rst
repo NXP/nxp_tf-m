@@ -20,7 +20,7 @@ when building NSPE.
     Refer to :doc:`Building Tests </building/tests_build_instruction>` on how to build TF-M
     regression tests and PSA Arch tests to verify TF-M.
 
-TF-M uses `CMake <https://cmake.org/overview/>`__ **v3.15** or higher.
+TF-M uses `CMake <https://cmake.org/overview/>`__ **v3.21** or higher.
 Before starting please make sure you have all required software installed and
 configured as explained in the
 :doc:`TF-M getting started </getting_started/tfm_getting_started>`.
@@ -62,7 +62,7 @@ you can alter that behaviour using :ref:`Dependency management`.
 
 .. Note::
 
- - For building with Armclang compiler version 6.10.0+, please follow the note
+ - For building with Armclang compiler, please follow the note
    in :doc:`TF-M getting started </getting_started/tfm_getting_started>`.
  - For building with the IAR toolchain, please see the notes in
    :doc:`IAR software requirements <tfm_build_instruction_iar>`
@@ -97,11 +97,12 @@ Note::
 
 Toolchains
 ----------
-TF-M supports 3 toolchains for cross-compiling and building the project binaries:
+TF-M supports 4 toolchains for cross-compiling and building the project binaries:
 
 - GNU - **default**
 - ArmClang
 - IAR
+- Arm Toolchain for Embedded (ATfE)
 
 Each toolchain has a configuration file for the compiler and linker.
 They are located at the root directory of TF-M.
@@ -238,7 +239,7 @@ The following table lists the commonly used repos. For others, you can refer to 
 +----------------+---------------------+-----------------------------------------------------+
 | Dependency     | Cmake variable      | Git repo URL                                        |
 +================+=====================+=====================================================+
-| Mbed Crypto    | MBEDCRYPTO_PATH     | https://github.com/ARMmbed/mbedtls                  |
+| TF-PSA-Crypto  | TF_PSA_CRYPTO_PATH  | https://github.com/Mbed-TLS/TF-PSA-Crypto           |
 +----------------+---------------------+-----------------------------------------------------+
 | MCUboot        | MCUBOOT_PATH        | https://github.com/mcu-tools/mcuboot                |
 +----------------+---------------------+-----------------------------------------------------+
@@ -256,8 +257,8 @@ The recommended versions of the dependencies are listed in ``config/config_base.
    An alternative is to copy out the auto-downloaded repos under the ``<build_dir>/lib/ext``.
    They have been applied with patches and can be used directly.
 
-Example: building TF-M with local Mbed Crypto repo
---------------------------------------------------
+Example: building TF-M with local TF-PSA-Crypto repo
+----------------------------------------------------
 
 Preparing a local repository consists of 2 steps: cloning and patching.
 This is only required to be done once. For dependencies without ``.patch``
@@ -266,15 +267,15 @@ cloning the repo and checking out the correct branch.
 
 .. code-block:: bash
 
-    cd <Mbed Crypto base folder>
-    git clone https://github.com/ARMmbed/mbedtls
-    cd mbedtls
-    git checkout <MBEDCRYPTO_VERSION> from <TF-M source dir>/config/config_base.cmake>
-    git apply <TF-M source dir>/lib/ext/mbedcrypto/*.patch
+    cd <TF-PSA-Crypto base folder>
+    git clone https://github.com/Mbed-TLS/TF-PSA-Crypto
+    cd TF-PSA-Crypto
+    git checkout <TF_PSA_CRYPTO_VERSION> from <TF-M source dir>/config/config_base.cmake>
+    git apply <TF-M source dir>/lib/ext/tf-psa-crypto/*.patch
 
 .. Note::
 
-   ``<Mbed Crypto base folder>`` does not need to have any fixed position related
+   ``<TF-PSA-Crypto base folder>`` does not need to have any fixed position related
    to the TF-M repo so alternative method to get prepared dependency repos is to
    let TF-M download it once and then copy them out of the ``build/lib/ext`` folder.
 
@@ -283,7 +284,7 @@ Now build TF-M binaries
 .. code-block:: bash
 
     cd <TF-M source dir>
-    cmake -S . -B build -DTFM_PLATFORM=arm/mps2/an521 -DMBEDCRYPTO_PATH=<Mbed Crypto base folder>/mbedtls
+    cmake -S . -B build -DTFM_PLATFORM=arm/mps2/an521 -DTF_PSA_CRYPTO_PATH=<TF-PSA-Crypto base folder>
     cmake --build build -- install
 
 .. _Building NSPE:
@@ -346,10 +347,12 @@ Toolchain used to build NSPE can be different from what is used to build SPE.
 Basic SPE integration
 =====================
 Refer to the
-`example <https://git.trustedfirmware.org/TF-M/tf-m-extras.git/tree/examples/tf-m-example-ns-app>`__
+`example <https://git.trustedfirmware.org/TF-M/tf-m-extras.git/+/refs/heads/main/examples/tf-m-example-ns-app/>`__
 of TF-M applications in **tf-m-extras** repository.
 
 --------------
 
-*Copyright (c) 2017-2024, Arm Limited. All rights reserved.*
 *Copyright (c) 2022, Cypress Semiconductor Corporation. All rights reserved.*
+*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors*
+
+*SPDX-License-Identifier: BSD-3-Clause*

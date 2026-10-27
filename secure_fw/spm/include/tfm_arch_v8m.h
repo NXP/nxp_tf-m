@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,11 +9,11 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <assert.h>
 
 #include "cmsis_compiler.h"
 #include "tfm_core_trustzone.h"
 #include "utilities.h"
-#include "private/assert.h"
 
 #define EXC_RETURN_RES1                         (0x1FFFFUL << 7)
 
@@ -71,10 +71,10 @@ __STATIC_INLINE bool is_return_secure_stack(uint32_t lr)
  *        Additional state context, also known as callee registers,
  *        are already on the stack.
  *        DCRS bit is only present from V8M and above.
- *        If DCRS is 1 then Stack contains:
+ *        If DCRS is 0 then Stack contains:
  *        r0, r1, r2, r3, r12, r14 (lr), the return address and xPSR
  *
- *        If DCRS is 0 then the stack contains the following too before
+ *        If DCRS is 1 then the stack contains the following too before
  *        the caller-saved registers:
  *        Integrity signature, res, r4, r5, r6, r7, r8, r9, r10, r11
  *
@@ -145,7 +145,9 @@ __STATIC_INLINE void tfm_arch_set_msplim(uint32_t msplim)
  */
 __STATIC_INLINE uintptr_t arch_seal_thread_stack(uintptr_t stk)
 {
-    SPM_ASSERT((stk & 0x7) == 0);
+    assert((stk & 0x7) == 0);
+    assert(stk >= TFM_STACK_SEALED_SIZE);
+
     stk -= TFM_STACK_SEALED_SIZE;
 
     *((uint32_t *)stk)       = TFM_STACK_SEAL_VALUE;
@@ -164,7 +166,7 @@ __STATIC_INLINE uintptr_t arch_seal_thread_stack(uintptr_t stk)
  */
 __STATIC_INLINE void tfm_arch_check_msp_sealing(void)
 {
-    SPM_ASSERT(*(uint64_t *)(&__STACK_SEAL) == __TZ_STACK_SEAL_VALUE);
+    assert(*(uint64_t *)(&__STACK_SEAL) == __TZ_STACK_SEAL_VALUE);
 }
 
 /*
@@ -180,4 +182,28 @@ __STATIC_INLINE void arch_update_process_sp(uint32_t bottom,
     __ISB();
 }
 
-#endif
+/**
+ * \brief Set branch protection PACBTI for v8.1M Main Extension.
+ */
+__STATIC_INLINE void tfm_arch_config_branch_protection(void)
+{
+#if defined(__ARM_ARCH_8_1M_MAIN__) && (__ARM_ARCH_8_1M_MAIN__ == 1) && (BRANCH_PROTECTION_CONTROL > 0)
+    CONTROL_Type ctrl;
+
+    ctrl.w = __get_CONTROL();
+
+#if (BRANCH_PROTECTION_CONTROL == 1) || (BRANCH_PROTECTION_CONTROL == 2)
+    ctrl.b.UPAC_EN = 1;
+    ctrl.b.PAC_EN = 1;
+#endif /* BRANCH_PROTECTION_CONTROL == 1, 2 */
+
+#if (BRANCH_PROTECTION_CONTROL == 1) || (BRANCH_PROTECTION_CONTROL == 3)
+    ctrl.b.UBTI_EN = 1;
+    ctrl.b.BTI_EN = 1;
+#endif /* BRANCH_PROTECTION_CONTROL == 1, 3 */
+
+    __set_CONTROL(ctrl.w);
+#endif /* BRANCH_PROTECTION_CONTROL > 0 */
+}
+
+#endif /* __TFM_ARCH_V8M_H__ */

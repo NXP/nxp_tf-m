@@ -100,8 +100,11 @@ static int32_t ARM_USARTx_PowerControl(UARTx_Resources* uart_dev,
         return ARM_DRIVER_OK;
     /* default:  The default is not defined intentionally to force the
      *           compiler to check that all the enumeration values are
-     *           covered in the switch.*/
+     *           covered in the switch.
+     */
     }
+
+    return ARM_DRIVER_ERROR;
 }
 
 static int32_t ARM_USARTx_Send(UARTx_Resources* uart_dev, const void *data,
@@ -185,7 +188,6 @@ static int32_t ARM_USARTx_Control(UARTx_Resources* uart_dev, uint32_t control,
                                   uint32_t arg)
 {
     switch (control & ARM_USART_CONTROL_Msk) {
-#ifdef UART_TX_RX_CONTROL_ENABLED
         case ARM_USART_CONTROL_TX:
             if (arg == 0) {
                 arm_uart_tx_disable(uart_dev->dev);
@@ -208,7 +210,6 @@ static int32_t ARM_USARTx_Control(UARTx_Resources* uart_dev, uint32_t control,
                 return ARM_DRIVER_ERROR_PARAMETER;
             }
             break;
-#endif
         case ARM_USART_MODE_ASYNCHRONOUS:
             if(arm_uart_set_baudrate(uart_dev->dev, arg) != ARM_UART_ERR_NONE) {
                 return ARM_USART_ERROR_BAUDRATE;

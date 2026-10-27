@@ -36,19 +36,20 @@
 
 #if RTE_FLASH0
 
-#include <nrf.h>
-
-#if defined(NRF_NVMC_S)
+#if defined(NRF5340_XXAA_APPLICATION) || defined(NRF91_SERIES)
 #define NRFX_NVMC_ENABLED 1
-#elif defined(NRF_RRAMC_S)
+#elif defined(NRF54L_SERIES)
 #define NRFX_RRAMC_ENABLED 1
+#elif defined(NRF71_SERIES)
+#define NRFX_MRAMC_ENABLED 1
 #else
 #error "Unrecognized platform"
 #endif
 
 #endif /* RTE_FLASH0 */
 
-#if RTE_USART0 || RTE_USART1 || RTE_USART2 || RTE_USART3 || RTE_USART20 || RTE_USART22
+#if RTE_USART0 || RTE_USART1 || RTE_USART2 || RTE_USART3 || \
+    RTE_USART00 || RTE_USART20 || RTE_USART21 || RTE_USART22 || RTE_USART30
 #define NRFX_UARTE_ENABLED 1
 #endif
 #if RTE_USART0
@@ -64,12 +65,21 @@
 #define NRFX_UARTE3_ENABLED 1
 #endif
 
-// TODO: NCSDK-25009: Moonlight: Make it possible to use different UARTS with TF-M
+/* 54L15 has different UART instances */
+#if RTE_USART00
+#define NRFX_UARTE00_ENABLED 1
+#endif
 #if RTE_USART20
 #define NRFX_UARTE20_ENABLED 1
 #endif
+#if RTE_USART21
+#define NRFX_UARTE21_ENABLED 1
+#endif
 #if RTE_USART22
 #define NRFX_UARTE22_ENABLED 1
+#endif
+#if RTE_USART30
+#define NRFX_UARTE30_ENABLED 1
 #endif
 
 /*
@@ -86,14 +96,6 @@
 #define NRF_PERIPH(P) P##_S
 #endif
 
-#if defined(NRF5340_XXAA_APPLICATION)
-    #include <nrfx_config_nrf5340_application.h>
-#elif defined(NRF91_SERIES)
-    #include <nrfx_config_nrf91.h>
-#elif defined(NRF54L15_ENGA_XXAA)
-    #include <nrfx_config_nrf54l15_application.h>
-#else
-    #error "Unknown device."
-#endif
+#include <templates/nrfx_templates_config.h>
 
 #endif // NRFX_CONFIG_H__

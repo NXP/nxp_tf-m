@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,17 +9,19 @@
 #include "target_cfg.h"
 #include "region.h"
 #include "tfm_hal_device_header.h"
+#include "tfm_plat_shared_measurement_data.h"
 #include "boot_hal.h"
 #include "Driver_Flash.h"
 #include "flash_layout.h"
 #include "region_defs.h"
 #include "uart_stdout.h"
 #include "fih.h"
+#include "tfm_log.h"
 
 #ifdef TFM_MEASURED_BOOT_API
 #include "region_defs.h"
 #include "tfm_boot_status.h"
-#include "boot_measurement.h"
+#include "tfm_boot_measurement.h"
 #endif /* TFM_MEASURED_BOOT_API */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
@@ -151,9 +153,9 @@ __WEAK int32_t boot_platform_init(void)
 #endif /* defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \
        || defined(__ARM_ARCH_8_1M_MAIN__) */
 
-#if defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
     stdio_init();
-#endif /* defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
 
 #ifndef TFM_BL1_MEMORY_MAPPED_FLASH
     if (FLASH_DEV_NAME_BL1.Initialize(NULL) != ARM_DRIVER_OK) {
@@ -169,7 +171,7 @@ __WEAK int32_t boot_platform_post_init(void)
     return 0;
 }
 
-__WEAK void boot_platform_quit(struct boot_arm_vector_table *vt)
+__WEAK void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
 {
     /* Clang at O0, stores variables on the stack with SP relative addressing.
      * When manually set the SP then the place of reset vector is lost.
@@ -184,9 +186,9 @@ __WEAK void boot_platform_quit(struct boot_arm_vector_table *vt)
     }
 #endif /* !TFM_BL1_MEMORY_MAPPED_FLASH */
 
-#if defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2)
     stdio_uninit();
-#endif /* defined(TFM_BL1_LOGGING) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL1_1) || defined(TEST_BL1_2) */
 
     vt_cpy = vt;
 #if defined(__ARM_ARCH_8M_MAIN__) || defined(__ARM_ARCH_8M_BASE__) \
@@ -204,6 +206,13 @@ __WEAK void boot_platform_quit(struct boot_arm_vector_table *vt)
     __ISB();
 
     boot_jump_to_next_image(vt_cpy->reset);
+}
+
+__WEAK __NO_RETURN void boot_platform_error_state(uint32_t error)
+{
+    ERROR("Fatal boot error 0x%x (0x%x)\r\n",
+        error, fih_ret_decode_zero_equality((fih_ret)error));
+    while(1){}
 }
 
 __WEAK int boot_platform_pre_load(uint32_t image_id)
@@ -225,25 +234,26 @@ static int boot_add_data_to_shared_area(uint8_t        major_type,
     struct shared_data_tlv_entry tlv_entry = {0};
     struct tfm_boot_data *boot_data;
     uintptr_t tlv_end, offset;
+    const uintptr_t data_base = tfm_plat_get_shared_measurement_data_base();
+    const size_t data_size = tfm_plat_get_shared_measurement_data_size();
 
     if (data == NULL) {
         return -1;
     }
 
-    boot_data = (struct tfm_boot_data *)BOOT_TFM_SHARED_DATA_BASE;
+    boot_data = (struct tfm_boot_data *)data_base;
 
     /* Check whether the shared area needs to be initialized. */
     if ((boot_data->header.tlv_magic != SHARED_DATA_TLV_INFO_MAGIC) ||
-        (boot_data->header.tlv_tot_len > BOOT_TFM_SHARED_DATA_SIZE)) {
-
-        memset((void *)BOOT_TFM_SHARED_DATA_BASE, 0, BOOT_TFM_SHARED_DATA_SIZE);
+        (boot_data->header.tlv_tot_len > data_size)) {
+        memset((void *)data_base, 0, data_size);
         boot_data->header.tlv_magic   = SHARED_DATA_TLV_INFO_MAGIC;
         boot_data->header.tlv_tot_len = SHARED_DATA_HEADER_SIZE;
     }
 
     /* Get the boundaries of TLV section. */
-    tlv_end = BOOT_TFM_SHARED_DATA_BASE + boot_data->header.tlv_tot_len;
-    offset  = BOOT_TFM_SHARED_DATA_BASE + SHARED_DATA_HEADER_SIZE;
+    tlv_end = data_base + boot_data->header.tlv_tot_len;
+    offset = data_base + SHARED_DATA_HEADER_SIZE;
 
     /* Check whether TLV entry is already added. Iterates over the TLV section
      * looks for the same entry if found then returns with error.
@@ -267,8 +277,7 @@ static int boot_add_data_to_shared_area(uint8_t        major_type,
     if (SHARED_DATA_ENTRY_SIZE(size) >
         (UINT16_MAX - boot_data->header.tlv_tot_len)) {
         return -1;
-    } else if ((SHARED_DATA_ENTRY_SIZE(size) + boot_data->header.tlv_tot_len) >
-               BOOT_TFM_SHARED_DATA_SIZE) {
+    } else if ((SHARED_DATA_ENTRY_SIZE(size) + boot_data->header.tlv_tot_len) > data_size) {
         return -1;
     }
 
@@ -325,4 +334,22 @@ __WEAK int boot_initiate_recovery_mode(uint32_t image_id)
 
     /* We haven't done anything, therefore recovery has failed */
     return 1;
+}
+
+/*
+ * Platforms can override this weak function and selects the active BL2
+ * image/bank according to platform specific policy.
+ */
+__WEAK fih_ret bl1_2_select_image(void)
+{
+    FIH_RET(0);
+}
+
+/*
+ * Platforms can override this weak function and rolls back to previous image
+ * according to platform specific policy.
+ */
+__WEAK fih_ret bl1_2_rollback_image(void)
+{
+    FIH_RET(1);
 }

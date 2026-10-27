@@ -1,10 +1,11 @@
 /*
- * Copyright (c) 2018-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -63,34 +64,45 @@ TFM_CRYPTO_API(psa_status_t, psa_crypto_init)(void)
     return PSA_SUCCESS;
 }
 
-TFM_CRYPTO_API(psa_status_t, psa_open_key)(psa_key_id_t id,
-                                           psa_key_id_t *key)
+TFM_CRYPTO_API(int, psa_can_do_hash)(psa_algorithm_t hash_alg)
 {
+    psa_status_t status;
+    int can_do_hash;
     const struct tfm_crypto_pack_iovec iov = {
-        .function_id = TFM_CRYPTO_OPEN_KEY_SID,
-        .key_id = id,
+        .function_id = TFM_CRYPTO_CAN_DO_HASH_SID,
+        .alg = hash_alg,
     };
     psa_invec in_vec[] = {
         {.base = &iov, .len = sizeof(struct tfm_crypto_pack_iovec)},
     };
     psa_outvec out_vec[] = {
-        {.base = key, .len = sizeof(psa_key_id_t)},
+        {.base = &can_do_hash, .len = sizeof(int)},
     };
 
-    return API_DISPATCH(in_vec, out_vec);
+    status = API_DISPATCH(in_vec, out_vec);
+
+    return (status != PSA_SUCCESS) ? 0 : can_do_hash;
 }
 
-TFM_CRYPTO_API(psa_status_t, psa_close_key)(psa_key_id_t key)
+TFM_CRYPTO_API(int, psa_can_do_cipher)(psa_key_type_t key_type, psa_algorithm_t cipher_alg)
 {
+    psa_status_t status;
+    int can_do_cipher;
     const struct tfm_crypto_pack_iovec iov = {
-        .function_id = TFM_CRYPTO_CLOSE_KEY_SID,
-        .key_id = key,
+        .function_id = TFM_CRYPTO_CAN_DO_CIPHER_SID,
+        .alg = cipher_alg,
     };
     psa_invec in_vec[] = {
         {.base = &iov, .len = sizeof(struct tfm_crypto_pack_iovec)},
+        {.base = &key_type, .len = sizeof(psa_key_type_t)},
+    };
+    psa_outvec out_vec[] = {
+        {.base = &can_do_cipher, .len = sizeof(int)},
     };
 
-    return API_DISPATCH_NO_OUTVEC(in_vec);
+    status = API_DISPATCH(in_vec, out_vec);
+
+    return (status != PSA_SUCCESS) ? 0 : can_do_cipher;
 }
 
 TFM_CRYPTO_API(psa_status_t, psa_import_key)(const psa_key_attributes_t *attributes,
@@ -1005,7 +1017,7 @@ TFM_CRYPTO_API(psa_status_t, psa_aead_finish)(psa_aead_operation_t *operation,
 
     size_t out_len = IOVEC_LEN(out_vec);
 
-    if (ciphertext == NULL || ciphertext_size == 0) {
+    if ((ciphertext == NULL) || (ciphertext_size == 0)) {
         out_len--;
     }
     if ((out_len == 3) && (ciphertext_length == NULL)) {
@@ -1056,7 +1068,7 @@ TFM_CRYPTO_API(psa_status_t, psa_aead_verify)(psa_aead_operation_t *operation,
 
     size_t out_len = IOVEC_LEN(out_vec);
 
-    if (plaintext == NULL || plaintext_size == 0) {
+    if ((plaintext == NULL) || (plaintext_size == 0)) {
         out_len--;
     }
     if ((out_len == 2) && (plaintext_length == NULL)) {
@@ -1665,9 +1677,12 @@ TFM_CRYPTO_API(psa_status_t, psa_key_derivation_input_integer)(
 
 TFM_CRYPTO_API(psa_status_t, psa_key_derivation_verify_bytes)(
                                       psa_key_derivation_operation_t *operation,
-                                      const uint8_t *expected_output,
-                                      size_t output_length)
+                                      const uint8_t *expected,
+                                      size_t expected_length)
 {
+    (void)operation;
+    (void)expected;
+    (void)expected_length;
     /* To be implemented when the PSA backend supports it */
     return PSA_ERROR_NOT_SUPPORTED;
 }
@@ -1676,6 +1691,8 @@ TFM_CRYPTO_API(psa_status_t, psa_key_derivation_verify_key)(
                                       psa_key_derivation_operation_t *operation,
                                       psa_key_id_t expected)
 {
+    (void)operation;
+    (void)expected;
     /* To be implemented when the PSA backend supports it */
     return PSA_ERROR_NOT_SUPPORTED;
 }

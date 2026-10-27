@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -19,11 +19,10 @@
 #include "cc3xx_internal_rsa_util.h"
 #include "cc3xx_psa_hash.h"
 #include "cc3xx_internal_hash_util.h"
-#include "mbedtls/hmac_drbg.h"
+#include "mbedtls/private/hmac_drbg.h"
 #include "psa/crypto.h"
 
 #include "cc_common.h"
-#include "cc_ecc_internal.h"
 #include "cc_ecpki_build.h"
 #include "cc_ecpki_domain.h"
 #include "cc_ecpki_ecdsa.h"
@@ -54,7 +53,9 @@
  *        interface layer should be the only part that should
  *        be configured through defines
  */
-#include "mbedtls/build_info.h"
+#include "tf-psa-crypto/build_info.h"
+
+#if defined(PSA_WANT_ALG_ECDSA)
 
 static psa_status_t cc3xx_internal_ecdsa_verify(
     const psa_key_attributes_t *attributes,
@@ -153,7 +154,9 @@ static psa_status_t cc3xx_internal_ecdsa_sign(
     CCEcpkiUserPrivKey_t pUserPrivKey;
     CCRndContext_t rnd_ctx;
     CCEcpkiHashOpMode_t hash_mode = CC_ECPKI_HASH_OpModeLast;
+#ifdef PSA_WANT_ALG_DETERMINISTIC_ECDSA
     mbedtls_hmac_drbg_context hmac_drbg_ctx;
+#endif
 
     err = cc3xx_psa_hash_mode_to_cc_hash_mode(alg, do_hashing, &hash_mode);
     if (err != PSA_SUCCESS) {
@@ -245,6 +248,10 @@ static psa_status_t cc3xx_internal_ecdsa_sign(
 cleanup:
     return err;
 }
+
+#endif /* PSA_WANT_ALG_ECDSA */
+
+#if defined(PSA_WANT_ALG_RSA_PKCS1V15_SIGN) || defined(PSA_WANT_ALG_RSA_PSS)
 
 static psa_status_t cc3xx_internal_rsa_verify(
     const psa_key_attributes_t *attributes,
@@ -412,6 +419,8 @@ cleanup:
     return cc3xx_rsa_cc_error_to_psa_error(cc_err);
 }
 
+#endif /* PSA_WANT_ALG_RSA_PKCS1V15_SIGN || PSA_WANT_ALG_RSA_PSS */
+
 /** \defgroup psa_asym_sign PSA driver entry points for asymmetric sign/verify
  *
  *  Entry points for asymmetric message signing and signature verification as
@@ -491,15 +500,15 @@ psa_status_t cc3xx_sign_message(const psa_key_attributes_t *attributes,
                                 size_t input_length, uint8_t *signature,
                                 size_t signature_size, size_t *signature_length)
 {
-    psa_status_t ret;
-    uint8_t hash[HASH_SHA512_BLOCK_SIZE_IN_BYTES];
-    size_t hash_len;
-
     if (!PSA_KEY_TYPE_IS_ASYMMETRIC(psa_get_key_type(attributes))) {
         return PSA_ERROR_NOT_SUPPORTED;
     }
 
-#if defined(PSA_WANT_ALG_DETERMINISTIC_ECDSA)
+    #if defined(PSA_WANT_ALG_DETERMINISTIC_ECDSA)
+    psa_status_t ret;
+    uint8_t hash[HASH_SHA512_BLOCK_SIZE_IN_BYTES];
+    size_t hash_len;
+
     if (PSA_ALG_IS_DETERMINISTIC_ECDSA(alg)) {
         ret = cc3xx_hash_compute(PSA_ALG_SIGN_GET_HASH(alg), input,
                                  input_length, hash, sizeof(hash), &hash_len);

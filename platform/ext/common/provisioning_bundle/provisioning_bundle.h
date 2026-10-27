@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -8,7 +8,7 @@
 #ifndef __PROVISIONING_BUNDLE_H__
 #define __PROVISIONING_BUNDLE_H__
 
-#include "stdint.h"
+#include <stdint.h>
 #include "region_defs.h"
 #include "cmsis_compiler.h"
 
@@ -48,12 +48,19 @@ __PACKED_STRUCT tfm_psa_rot_provisioning_data_t {
     uint8_t implementation_id[32];
     uint8_t cert_ref[32];
     uint8_t verification_service_url[32];
+#if PROFILE_DEFINITION_LARGE
+    uint8_t profile_definition[48];
+#else
     uint8_t profile_definition[32];
+#endif /* PROFILE_DEFINITION_LARGE */
 
     uint8_t entropy_seed[64];
 };
 
 __PACKED_STRUCT bl2_assembly_and_test_provisioning_data_t {
+#ifdef MCUBOOT_ROTPK_SIGN_POLICY
+    uint32_t bl2_rotpk_policies;
+#endif /* MCUBOOT_ROTPK_SIGN_POLICY */
     uint8_t bl2_rotpk_0[PROV_ROTPK_DATA_SIZE];
     uint8_t bl2_rotpk_1[PROV_ROTPK_DATA_SIZE];
 #if (MCUBOOT_IMAGE_NUMBER > 2)

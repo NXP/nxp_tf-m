@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -41,13 +41,13 @@ struct tfm_crypto_aead_pack_input {
  *
  */
 struct tfm_crypto_pack_iovec {
-    psa_key_id_t key_id;     /*!< Key id */
-    psa_algorithm_t alg;     /*!< Algorithm */
-    uint32_t op_handle;      /*!< Client context handle associated to a
-                              *   multipart operation
-                              */
-    size_t ad_length;        /*!< Additional Data length for multipart AEAD */
-    size_t plaintext_length; /*!< Plaintext length for multipart AEAD */
+    psa_key_id_t key_id;       /*!< Key id */
+    psa_algorithm_t alg;       /*!< Algorithm */
+    uint32_t op_handle;        /*!< Client context handle associated to a
+                                *   multipart operation
+                                */
+    uint32_t ad_length;        /*!< Additional Data length for multipart AEAD */
+    uint32_t plaintext_length; /*!< Plaintext length for multipart AEAD */
 
     struct tfm_crypto_aead_pack_input aead_in; /*!< Packs AEAD-related inputs */
 
@@ -57,7 +57,7 @@ struct tfm_crypto_pack_iovec {
                               */
     uint16_t step;           /*!< Key derivation step */
     union {
-        size_t capacity;     /*!< Key derivation capacity */
+        uint32_t capacity;   /*!< Key derivation capacity */
         uint64_t value;      /*!< Key derivation integer for update*/
     };
 };
@@ -85,8 +85,8 @@ enum tfm_crypto_group_id_t {
 
 #define KEY_MANAGEMENT_FUNCS                       \
     X(TFM_CRYPTO_GET_KEY_ATTRIBUTES)               \
-    X(TFM_CRYPTO_OPEN_KEY)                         \
-    X(TFM_CRYPTO_CLOSE_KEY)                        \
+    X(TFM_CRYPTO_ABANDONED_OPEN_KEY)               \
+    X(TFM_CRYPTO_ABANDONED_CLOSE_KEY)              \
     X(TFM_CRYPTO_IMPORT_KEY)                       \
     X(TFM_CRYPTO_DESTROY_KEY)                      \
     X(TFM_CRYPTO_EXPORT_KEY)                       \
@@ -103,7 +103,8 @@ enum tfm_crypto_group_id_t {
     X(TFM_CRYPTO_HASH_CLONE)                       \
     X(TFM_CRYPTO_HASH_FINISH)                      \
     X(TFM_CRYPTO_HASH_VERIFY)                      \
-    X(TFM_CRYPTO_HASH_ABORT)
+    X(TFM_CRYPTO_HASH_ABORT)                       \
+    X(TFM_CRYPTO_CAN_DO_HASH)
 
 #define MAC_FUNCS                                  \
     X(TFM_CRYPTO_MAC_COMPUTE)                      \
@@ -124,7 +125,8 @@ enum tfm_crypto_group_id_t {
     X(TFM_CRYPTO_CIPHER_SET_IV)                    \
     X(TFM_CRYPTO_CIPHER_UPDATE)                    \
     X(TFM_CRYPTO_CIPHER_FINISH)                    \
-    X(TFM_CRYPTO_CIPHER_ABORT)
+    X(TFM_CRYPTO_CIPHER_ABORT)                     \
+    X(TFM_CRYPTO_CAN_DO_CIPHER)
 
 #define AEAD_FUNCS                                 \
     X(TFM_CRYPTO_AEAD_ENCRYPT)                     \

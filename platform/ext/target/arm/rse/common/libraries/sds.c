@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -8,13 +8,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <assert.h>
 
 #include "host_base_address.h"
-#include "rse_comms_atu.h"
+#include "sfcp_atu.h"
 #include "sds.h"
 #include "tfm_plat_defs.h"
 #include "utilities.h"
-#include "private/assert.h" /* temporarily included - to be removed */
 
 /*!
  * \brief Aligns a value to the next multiple.
@@ -226,8 +226,7 @@ static enum tfm_plat_err_t sds_region_map(uint8_t *atu_region)
     }
 
     /* TODO: might replace the comms_atu_* calls with native ATU driver calls */
-    err = comms_atu_get_rse_ptr_from_host_addr(*atu_region,
-                                                region_config.host_addr,
+    err = comms_atu_get_rse_ptr_from_host_addr(*atu_region, region_config.host_addr,
                                                &region_config.mapped_addr);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
@@ -238,18 +237,13 @@ static enum tfm_plat_err_t sds_region_map(uint8_t *atu_region)
 
 static enum tfm_plat_err_t sds_region_unmap(uint8_t atu_region)
 {
-    enum tfm_plat_err_t err;
-
     /* TODO: might replace the comms_atu_* calls with native ATU driver calls */
-    err = comms_atu_free_region(atu_region);
-    if (err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
+    return comms_atu_free_region(atu_region);
 }
 
 static void sds_region_init(void)
 {
-    SPM_ASSERT(PLAT_RSE_AP_SDS_SIZE > MIN_REGION_SIZE);
+    assert(PLAT_RSE_AP_SDS_SIZE > MIN_REGION_SIZE);
 
     struct region_descriptor *region_desc =
         (struct region_descriptor *)region_config.mapped_addr;

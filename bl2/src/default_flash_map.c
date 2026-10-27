@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,6 +9,7 @@
 #include "flash_map/flash_map.h"
 #include "target.h"
 #include "Driver_Flash.h"
+#include "tfm_utils.h"
 
 /* When undefined FLASH_DEV_NAME_0 or FLASH_DEVICE_ID_0 , default */
 #if !defined(FLASH_DEV_NAME_0) || !defined(FLASH_DEVICE_ID_0)
@@ -42,8 +43,6 @@
 #endif
 #endif  /* defined(MCUBOOT_SWAP_USING_SCRATCH) */
 
-#define ARRAY_SIZE(arr) (sizeof(arr)/sizeof((arr)[0]))
-
 /* Flash device names must be specified by target */
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME_0;
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME_1;
@@ -73,7 +72,7 @@ const ARM_DRIVER_FLASH *flash_driver[] = {
 #endif
 #endif /* (MCUBOOT_IMAGE_NUMBER == 2) */
 #if defined(MCUBOOT_SWAP_USING_SCRATCH) && \
-    defined(FLASH_DEV_NAME_SCRATCH) && FLASH_DEV_NAME_SCRATCH != FLASH_DEV_NAME
+    defined(FLASH_DEV_NAME_SCRATCH) && (FLASH_DEV_NAME_SCRATCH != FLASH_DEV_NAME)
     &FLASH_DEV_NAME_SCRATCH
 #endif
 };

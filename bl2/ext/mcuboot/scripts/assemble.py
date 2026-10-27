@@ -25,7 +25,7 @@ import io
 import re
 import os
 import shutil
-import macro_parser
+import bl2.macro_parser as macro_parser
 
 offset_re = re.compile(r"^\s*RE_([0-9A-Z_]+)_IMAGE_OFFSET\s*=\s*(.*)")
 size_re = re.compile(r"^\s*RE_([0-9A-Z_]+)_IMAGE_MAX_SIZE\s*=\s*(.*)")
@@ -72,7 +72,7 @@ class Assembly():
                 shutil.copyfileobj(rfd, ofd, 0x10000)
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
 
     parser.add_argument('-l', '--layout', required=True,
             help='Location of the file that contains preprocessed macros')

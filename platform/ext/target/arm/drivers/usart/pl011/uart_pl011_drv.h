@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2018 Arm Limited
+ * Copyright (c) 2016-2024 Arm Limited
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,12 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+
+#if TFM_UNIQUE_ERROR_CODES == 1
+#include "error_codes_mapping.h"
+#else
+#define UART_PL011_ERROR_BASE 0x1u
+#endif /* TFM_UNIQUE_ERROR_CODES */
 
 #ifdef __cplusplus
 extern "C" {
@@ -245,12 +251,12 @@ enum uart_pl011_intr_t {
  * \brief ARM UART PL011 error enumeration types
  */
 enum uart_pl011_error_t {
-  UART_PL011_ERR_NONE        = (0x0u),
-  UART_PL011_ERR_RX_FRAME    = (0x1u<<UART_PL011_UARTRSR_FE_ERR_OFF),
-  UART_PL011_ERR_RX_PARITY   = (0x1u<<UART_PL011_UARTRSR_PE_ERR_OFF),
-  UART_PL011_ERR_RX_BREAK    = (0x1u<<UART_PL011_UARTRSR_BE_ERR_OFF),
-  UART_PL011_ERR_RX_OVERFLOW = (0x1u<<UART_PL011_UARTRSR_OE_ERR_OFF),
-  UART_PL011_ERR_INVALID_ARG = (UART_PL011_RX_ERR_MASK + 1),
+  UART_PL011_ERR_NONE,
+  UART_PL011_ERR_RX_FRAME = UART_PL011_ERROR_BASE,
+  UART_PL011_ERR_RX_PARITY,
+  UART_PL011_ERR_RX_BREAK,
+  UART_PL011_ERR_RX_OVERFLOW,
+  UART_PL011_ERR_INVALID_ARG,
   UART_PL011_ERR_NOT_READY,
   UART_PL011_ERR_INVALID_BAUD,
   UART_PL011_ERR_NOT_INIT,
@@ -845,6 +851,17 @@ bool uart_pl011_get_ri_status(struct uart_pl011_dev_t* dev);
  */
 enum uart_pl011_error_t uart_pl011_set_sirlp_divisor(
             struct uart_pl011_dev_t* dev, uint32_t value);
+
+/**
+ * \brief Returns BUSY bit value of the UART dev.
+ *
+ * \param[in] dev   UART device struct \ref uart_pl011_dev_t
+ *
+ * \return Returns bool, true if UART is busy, false otherwise
+ *
+ * \note This function doesn't check if dev is NULL.
+ */
+bool uart_pl011_is_busy(struct uart_pl011_dev_t* dev);
 
 #ifdef __cplusplus
 }

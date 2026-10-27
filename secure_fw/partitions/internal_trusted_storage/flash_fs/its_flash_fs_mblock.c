@@ -10,6 +10,7 @@
 #include "config_tfm.h"
 #include "its_flash_fs_mblock.h"
 #include "psa/storage_common.h"
+#include "coverity_check.h"
 
 #ifndef ITS_MAX_BLOCK_DATA_COPY
 #define ITS_MAX_BLOCK_DATA_COPY 256
@@ -52,7 +53,7 @@ static inline uint32_t its_init_scratch_dblock(
      * is the scratch metadata block. Otherwise, the initial position of scratch
      * data block is immediately after the metadata blocks.
      */
-    return fs_ctx->cfg->num_blocks == 2 ? 1 : 2;
+    return (fs_ctx->cfg->num_blocks == 2) ? 1 : 2;
 }
 
 /**
@@ -70,11 +71,11 @@ static inline uint32_t its_init_dblock_start(struct its_flash_fs_ctx_t *fs_ctx)
      * Otherwise, one metadata block and two scratch blocks are reserved. One
      * scratch block for metadata operations and the other for data operations.
      */
-    return fs_ctx->cfg->num_blocks == 2 ? 0 : 3;
+    return (fs_ctx->cfg->num_blocks == 2) ? 0 : 3;
 }
 
 /**
- * \brief Gets the number of blocks that are dedicated wholely for data, for the
+ * \brief Gets the number of blocks that are dedicated wholly for data, for the
  *        current context.
  *
  * \param[in,out] fs_ctx  Filesystem context
@@ -87,8 +88,8 @@ static uint32_t its_num_dedicated_dblocks(struct its_flash_fs_ctx_t *fs_ctx)
      * Otherwise, the number of blocks dedicated just for data is the number of
      * blocks available beyond the initial datablock start index.
      */
-     return fs_ctx->cfg->num_blocks == 2 ? 0 :
-            fs_ctx->cfg->num_blocks - its_init_dblock_start(fs_ctx);
+     return (fs_ctx->cfg->num_blocks == 2) ? 0 :
+            (fs_ctx->cfg->num_blocks - its_init_dblock_start(fs_ctx));
 }
 
 /**
@@ -306,8 +307,8 @@ static psa_status_t its_mblock_validate_block_meta(
         return PSA_ERROR_DATA_CORRUPT;
     }
 
-    if (block_meta->phy_id == ITS_METADATA_BLOCK0 ||
-        block_meta->phy_id == ITS_METADATA_BLOCK1) {
+    if ((block_meta->phy_id == ITS_METADATA_BLOCK0) ||
+        (block_meta->phy_id == ITS_METADATA_BLOCK1)) {
 
         /* For metadata + data block, data index must start after the
          * metadata area.
@@ -353,8 +354,8 @@ static psa_status_t its_mblock_validate_block_meta_comp(
         return PSA_ERROR_DATA_CORRUPT;
     }
 
-    if (block_meta->phy_id == ITS_METADATA_BLOCK0 ||
-        block_meta->phy_id == ITS_METADATA_BLOCK1) {
+    if ((block_meta->phy_id == ITS_METADATA_BLOCK0) ||
+        (block_meta->phy_id == ITS_METADATA_BLOCK1)) {
 
         /* For metadata + data block, data index must start after the
          * metadata area.
@@ -394,7 +395,7 @@ static psa_status_t its_mblock_calculate_metadata_xor(
                                    ITS_FILE_METADATA_SIZE)];
     uint8_t xor_value_temp = 0;
 
-    if ((block_id != ITS_METADATA_BLOCK0 && block_id != ITS_METADATA_BLOCK1) ||
+    if (((block_id != ITS_METADATA_BLOCK0) && (block_id != ITS_METADATA_BLOCK1)) ||
        (xor_value == NULL)) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
@@ -723,8 +724,10 @@ static psa_status_t its_mblock_validate_header_meta(
     }
 
     if (backward_compatible) {
+        TFM_COVERITY_DEVIATE_BLOCK(MISRA_C_2023_Rule_11_3, "Intentional pointer cast");
         err = its_mblock_validate_swap_count(fs_ctx,
         ((struct its_metadata_block_header_comp_t *)h_meta)->active_swap_count);
+        TFM_COVERITY_BLOCK_END(MISRA_C_2023_Rule_11_3)
     } else {
         err = its_mblock_validate_swap_count(fs_ctx, h_meta->active_swap_count);
         if (err != PSA_SUCCESS) {
@@ -829,8 +832,10 @@ static psa_status_t its_mblock_upgrade_meta_header(
      * scratch_dblock field share the same position as in the
      * ITS_BACKWARD_SUPPORTED_VERSION. So, no need to update it.
      */
+    TFM_COVERITY_DEVIATE_BLOCK(MISRA_C_2023_Rule_11_3, "Intentional pointer cast");
     meta_block_header_comp =
         (struct its_metadata_block_header_comp_t *)&fs_ctx->meta_block_header;
+    TFM_COVERITY_BLOCK_END(MISRA_C_2023_Rule_11_3)
     fs_ctx->meta_block_header.active_swap_count =
              meta_block_header_comp->active_swap_count;
     fs_ctx->meta_block_header.fs_version = ITS_SUPPORTED_VERSION;
@@ -925,7 +930,7 @@ static psa_status_t its_init_get_active_metablock(
 
     /* First two blocks are reserved for metadata */
 
-    /* Read the header of both the metdata blocks. If the read succeeds, then
+    /* Read the header of both the metadata blocks. If the read succeeds, then
      * attempt to validate the metadata header, otherwise assume that the block
      * update was incomplete
      */
@@ -1201,7 +1206,7 @@ psa_status_t its_flash_fs_mblock_reserve_file(
                                             bool use_spare,
                                             size_t size,
                                             uint32_t flags,
-                                            uint32_t *idx,
+                                            uint32_t *file_meta_idx,
                                             struct its_file_meta_t *file_meta,
                                             struct its_block_meta_t *block_meta)
 {
@@ -1210,9 +1215,9 @@ psa_status_t its_flash_fs_mblock_reserve_file(
     err = its_mblock_reserve_file(fs_ctx, fid, size, flags, file_meta,
                                   block_meta);
 
-    *idx = its_get_free_file_index(fs_ctx, use_spare);
+    *file_meta_idx = its_get_free_file_index(fs_ctx, use_spare);
     if ((err != PSA_SUCCESS) ||
-        (*idx == ITS_METADATA_INVALID_INDEX)) {
+        (*file_meta_idx == ITS_METADATA_INVALID_INDEX)) {
         return PSA_ERROR_INSUFFICIENT_STORAGE;
     }
 

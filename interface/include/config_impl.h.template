@@ -31,13 +31,15 @@
 #endif
 
 #if !defined CONFIG_TFM_USE_TRUSTZONE
+#if !defined CONFIG_TFM_SPM_THREAD_STACK_SIZE
 /* SPM has to have its own stack if Trustzone isn't present. */
 #if defined(TFM_FIH_PROFILE_ON)
 #define {{"%-56s"|format("CONFIG_TFM_SPM_THREAD_STACK_SIZE")}}  1536
 #else
 #define {{"%-56s"|format("CONFIG_TFM_SPM_THREAD_STACK_SIZE")}}  1024
-#endif
-#endif
+#endif /* defined(TFM_FIH_PROFILE_ON) */
+#endif /* !defined CONFIG_TFM_SPM_THREAD_STACK_SIZE */
+#endif /* !defined CONFIG_TFM_USE_TRUSTZONE */
 
 #elif CONFIG_TFM_SPM_BACKEND_SFN == 1
     {% set total_stk = namespace(size="0") %}
@@ -65,6 +67,14 @@
     (((CONFIG_TFM_TOTAL_STACK_SIZE >> CONFIG_TFM_NS_AGENT_TZ_STK_SIZE_SHIFT_FACTOR) + 0x7) & (~0x7))
 
 #endif /* CONFIG_TFM_SPM_BACKEND_IPC == 1 */
+
+/* Stack size must be aligned to satisfy platform alignment requirements
+ * Note that .c file that uses this define need to include region_defs.h and
+ * tfm_s_linker_alignments.h in this exact order. This is needed to ensure
+ * that correct align values are used. */
+#define TFM_NS_AGENT_TZ_STACK_SIZE_ALIGNED \
+    ROUND_UP_TO_MULTIPLE(CONFIG_TFM_NS_AGENT_TZ_STACK_SIZE,\
+                         TFM_LINKER_NS_AGENT_TZ_STACK_ALIGNMENT)
 
 {% set arot = namespace(CONFIG_TFM_AROT_PRESENT="0") %}
 {% for partition in partitions %}

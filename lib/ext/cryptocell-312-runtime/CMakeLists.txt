@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2021, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -12,7 +12,6 @@ project("CC312 Runtime Library" LANGUAGES C ASM)
 set(CC312_LIB_TARGET            ${CC312_LIB_PREFIX}cc312)
 set(CC312_PAL_TARGET            ${CC312_LIB_PREFIX}cc312_pal)
 set(CC312_CDMPU_TARGET          ${CC312_LIB_PREFIX}cc312_cdmpu)
-set(CC312_MBEDTLS_API_TARGET    ${CC312_LIB_PREFIX}cc312_mbedtls_api)
 set(CC312_PSA_DRIVER_API_TARGET ${CC312_LIB_PREFIX}cc312_psa_driver_api)
 
 # Add library targets for this project
@@ -21,7 +20,6 @@ add_library(${CC312_PAL_TARGET} STATIC EXCLUDE_FROM_ALL)
 add_library(${CC312_CDMPU_TARGET} INTERFACE)
 
 # Library interface components
-add_library(${CC312_MBEDTLS_API_TARGET} STATIC EXCLUDE_FROM_ALL)
 add_library(${CC312_PSA_DRIVER_API_TARGET} STATIC EXCLUDE_FROM_ALL)
 
 add_subdirectory(codesafe)
@@ -42,17 +40,16 @@ target_compile_definitions(${CC312_LIB_TARGET}
         CC_SUPPORT_PKA_64_16
     INTERFACE
         USE_MBEDTLS_CRYPTOCELL
-        $<$<OR:$<CONFIG:Debug>,$<CONFIG:relwithdebinfo>>:CC_PAL_MAX_LOG_LEVEL=3>
+        CC_PAL_MAX_LOG_LEVEL=$<IF:$<BOOL:${CC_LOG_ENABLED}>,3,-1>
     PUBLIC
         CC_IOT
 )
+
 target_link_libraries(${CC312_LIB_TARGET}
     PRIVATE
         ${CC312_PAL_TARGET}
-        ${CC312_LIB_PREFIX}mbedcrypto
+        ${CC312_LIB_PREFIX}tfpsacrypto
         ${CC312_PLATFORM_DEPENDENCY}
-    INTERFACE
-        ${CC312_MBEDTLS_API_TARGET}
 )
 
 ########################## PAL #################################################
@@ -61,7 +58,7 @@ target_compile_definitions(${CC312_PAL_TARGET}
     PUBLIC
         CC_IOT
     INTERFACE
-        $<$<OR:$<CONFIG:Debug>,$<CONFIG:relwithdebinfo>>:CC_PAL_MAX_LOG_LEVEL=3>
+        CC_PAL_MAX_LOG_LEVEL=$<IF:$<BOOL:${CC_LOG_ENABLED}>,3,-1>
 )
 
 target_link_libraries(${CC312_PAL_TARGET}
@@ -90,23 +87,32 @@ target_compile_definitions(${CC312_CDMPU_TARGET}
 target_compile_definitions(${CC312_PSA_DRIVER_API_TARGET}
     PUBLIC
         MBEDTLS_PSA_CRYPTO_DRIVERS
-        PSA_CRYPTO_DRIVER_CC3XX
 )
 
 target_link_libraries(${CC312_PSA_DRIVER_API_TARGET}
     PUBLIC
-        ${CC312_LIB_PREFIX}mbedcrypto
+        ${CC312_LIB_PREFIX}tfpsacrypto
     INTERFACE
         ${CC312_LIB_TARGET}
     PRIVATE
         ${CC312_PLATFORM_DEPENDENCY}
 )
 
-target_link_libraries(${CC312_MBEDTLS_API_TARGET}
-    PUBLIC
-        ${CC312_LIB_PREFIX}mbedcrypto
+target_compile_definitions(${CC312_LIB_PREFIX}tfpsacrypto_config
     INTERFACE
-        ${CC312_LIB_TARGET}
-    PRIVATE
-        ${CC312_PLATFORM_DEPENDENCY}
+        PSA_CRYPTO_DRIVER_CC3XX
+        USE_MBEDTLS_CRYPTOCELL
 )
+
+# Export include directories to TF-PSA-Crypto config target. With defining
+# PSA_CRYPTO_DRIVER_CC3XX, the cc3xx_crypto_primitives_private.h header and
+# with it several headers from the CC-312 runtime library become visible
+# through the inclusion of the main PSA Crypto header file, i.e. psa/crypto.h.
+#
+foreach(_cc_target IN ITEMS ${CC312_PSA_DRIVER_API_TARGET}; ${CC312_LIB_TARGET}; ${CC312_PAL_TARGET})
+    get_target_property(_interface_include_dirs ${_cc_target} INTERFACE_INCLUDE_DIRECTORIES)
+
+    if(_interface_include_dirs AND NOT _interface_include_dirs STREQUAL "_interface_include_dirs-NOTFOUND")
+        target_include_directories(${CC312_LIB_PREFIX}tfpsacrypto_config INTERFACE ${_interface_include_dirs})
+    endif()
+endforeach()

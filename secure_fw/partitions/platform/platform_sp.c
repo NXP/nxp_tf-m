@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -20,6 +20,7 @@
 #include "psa/service.h"
 #include "region_defs.h"
 #include "psa_manifest/tfm_platform.h"
+#include "coverity_check.h"
 
 #if !PLATFORM_NV_COUNTER_MODULE_DISABLED
 #define NV_COUNTER_ID_SIZE  sizeof(enum tfm_nv_counter_t)
@@ -47,39 +48,6 @@ static psa_status_t platform_sp_system_reset_psa_api(const psa_msg_t *msg)
 }
 
 #if !PLATFORM_NV_COUNTER_MODULE_DISABLED
-static enum tfm_platform_err_t nv_counter_permissions_check(
-        int32_t client_id,
-        enum tfm_nv_counter_t nv_counter_no,
-        bool is_read)
-{
-    /* Not used currently */
-    (void)is_read;
-
-    switch (nv_counter_no) {
-#ifdef TFM_PARTITION_PROTECTED_STORAGE
-    case PLAT_NV_COUNTER_PS_0:
-    case PLAT_NV_COUNTER_PS_1:
-    case PLAT_NV_COUNTER_PS_2:
-        if (client_id == TFM_SP_PS) {
-            return TFM_PLATFORM_ERR_SUCCESS;
-        } else {
-            return TFM_PLATFORM_ERR_NOT_SUPPORTED;
-        }
-#endif
-    case PLAT_NV_COUNTER_NS_0:
-    case PLAT_NV_COUNTER_NS_1:
-    case PLAT_NV_COUNTER_NS_2:
-        /* TODO how does this interact with the ns_ctx extension? */
-        if (client_id < 0) {
-            return TFM_PLATFORM_ERR_SUCCESS;
-        } else {
-            return TFM_PLATFORM_ERR_NOT_SUPPORTED;
-        }
-    default:
-        return TFM_PLATFORM_ERR_NOT_SUPPORTED;
-    }
-}
-
 static psa_status_t platform_sp_nv_read_psa_api(const psa_msg_t *msg)
 {
     enum tfm_plat_err_t err = TFM_PLAT_ERR_SYSTEM_ERR;
@@ -98,9 +66,9 @@ static psa_status_t platform_sp_nv_read_psa_api(const psa_msg_t *msg)
         out_len--;
     }
 
-    if (msg->in_size[0] != NV_COUNTER_ID_SIZE ||
-        msg->out_size[0] > NV_COUNTER_SIZE ||
-        in_len != 1 || out_len != 1) {
+    if ((msg->in_size[0] != NV_COUNTER_ID_SIZE) ||
+        (msg->out_size[0] > NV_COUNTER_SIZE) ||
+        (in_len != 1) || (out_len != 1)) {
         return TFM_PLATFORM_ERR_SYSTEM_ERROR;
     }
 
@@ -110,11 +78,14 @@ static psa_status_t platform_sp_nv_read_psa_api(const psa_msg_t *msg)
     }
 
     if (msg->client_id < 0) {
-        counter_id += PLAT_NV_COUNTER_NS_0;
+        err = tfm_plat_ns_counter_idx_to_nv_counter(counter_id, &counter_id);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return TFM_PLATFORM_ERR_INVALID_PARAM;
+        }
     }
 
-    if (nv_counter_permissions_check(msg->client_id, counter_id, true)
-        != TFM_PLATFORM_ERR_SUCCESS) {
+    err = tfm_plat_nv_counter_permissions_check(msg->client_id, counter_id, false);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
        return TFM_PLATFORM_ERR_SYSTEM_ERROR;
     }
 
@@ -147,8 +118,8 @@ static psa_status_t platform_sp_nv_increment_psa_api(const psa_msg_t *msg)
         out_len--;
     }
 
-    if (msg->in_size[0] != NV_COUNTER_ID_SIZE ||
-        in_len != 1 || out_len != 0) {
+    if ((msg->in_size[0] != NV_COUNTER_ID_SIZE) ||
+        (in_len != 1) || (out_len != 0)) {
         return TFM_PLATFORM_ERR_SYSTEM_ERROR;
     }
 
@@ -158,11 +129,14 @@ static psa_status_t platform_sp_nv_increment_psa_api(const psa_msg_t *msg)
     }
 
     if (msg->client_id < 0) {
-        counter_id += PLAT_NV_COUNTER_NS_0;
+        err = tfm_plat_ns_counter_idx_to_nv_counter(counter_id, &counter_id);
+        if (err != TFM_PLAT_ERR_SUCCESS) {
+            return TFM_PLATFORM_ERR_INVALID_PARAM;
+        }
     }
 
-    if (nv_counter_permissions_check(msg->client_id, counter_id, false)
-        != TFM_PLATFORM_ERR_SUCCESS) {
+    err = tfm_plat_nv_counter_permissions_check(msg->client_id, counter_id, false);
+    if (err != TFM_PLAT_ERR_SUCCESS) {
        return TFM_PLATFORM_ERR_SYSTEM_ERROR;
     }
 
@@ -185,7 +159,7 @@ static psa_status_t platform_sp_ioctl_psa_api(const psa_msg_t *msg)
     uint8_t input_buffer[PLATFORM_SERVICE_INPUT_BUFFER_SIZE] = {0};
     uint8_t output_buffer[PLATFORM_SERVICE_OUTPUT_BUFFER_SIZE] = {0};
     tfm_platform_ioctl_req_t request = 0;
-    enum tfm_platform_err_t ret = TFM_PLATFORM_ERR_SYSTEM_ERROR;
+    psa_status_t ret = PSA_ERROR_GENERIC_ERROR;
     int num = 0;
     uint32_t in_len = PSA_MAX_IOVEC;
     uint32_t out_len = PSA_MAX_IOVEC;
@@ -199,24 +173,23 @@ static psa_status_t platform_sp_ioctl_psa_api(const psa_msg_t *msg)
         out_len--;
     }
 
-    if ((in_len < 1) || (in_len > 2) ||
-        (out_len > 1)) {
-        return TFM_PLATFORM_ERR_SYSTEM_ERROR;
+    if ((in_len < 1) || (in_len > 2) || (out_len > 1)) {
+        return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
     num = psa_read(msg->handle, 0, &request, sizeof(request));
     if (num != sizeof(request)) {
-        return (enum tfm_platform_err_t) PSA_ERROR_PROGRAMMER_ERROR;
+        return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
     if (in_len > 1) {
         input_size = msg->in_size[1];
         if (input_size > PLATFORM_SERVICE_INPUT_BUFFER_SIZE) {
-            return (enum tfm_platform_err_t) PSA_ERROR_BUFFER_TOO_SMALL;
+            return PSA_ERROR_BUFFER_TOO_SMALL;
         }
         num = psa_read(msg->handle, 1, &input_buffer, msg->in_size[1]);
         if (num != input_size) {
-            return (enum tfm_platform_err_t) PSA_ERROR_PROGRAMMER_ERROR;
+            return PSA_ERROR_PROGRAMMER_ERROR;
         }
         invec.base = input_buffer;
         invec.len = input_size;
@@ -225,14 +198,15 @@ static psa_status_t platform_sp_ioctl_psa_api(const psa_msg_t *msg)
 
     if (out_len > 0) {
         if (msg->out_size[0] > PLATFORM_SERVICE_OUTPUT_BUFFER_SIZE) {
-            return (enum tfm_platform_err_t) PSA_ERROR_PROGRAMMER_ERROR;
+            return PSA_ERROR_PROGRAMMER_ERROR;
         }
         outvec.base = output_buffer;
         outvec.len = msg->out_size[0];
         output = &outvec;
     }
 
-    ret = tfm_platform_hal_ioctl(request, input, output);
+    TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_11_5, "It's PSA API design to use pointer to void")
+    ret = (psa_status_t)tfm_platform_hal_ioctl(request, input, output);
 
     if (output != NULL) {
         psa_write(msg->handle, 0, outvec.base, outvec.len);
@@ -257,8 +231,6 @@ psa_status_t tfm_platform_service_sfn(const psa_msg_t *msg)
     default:
         return PSA_ERROR_NOT_SUPPORTED;
     }
-
-    return PSA_ERROR_GENERIC_ERROR;
 }
 
 psa_status_t platform_sp_init(void)

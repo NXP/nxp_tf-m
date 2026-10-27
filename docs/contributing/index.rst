@@ -8,9 +8,12 @@ Contribution Guidelines
     The process <contributing_process>
     Code review <code_review_guide>
     Maintainers and Owners <maintainers>
-    coding_guide
+    issue_tracking
+    Coding guide <coding_guide>
     Documentation <doc_guidelines>
     Design proposal <tfm_design_proposal_guideline>
+    MISRA-C <standards/misra>
+    Python scripts and modules <python_scripting>
 
 --------------
 

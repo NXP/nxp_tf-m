@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -33,6 +33,9 @@
 #ifdef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
 #include "tfm_its_defs.h"
 #endif /* TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
+#ifdef TFM_PARTITION_FIRMWARE_UPDATE
+#include "tfm_fwu_defs.h"
+#endif /* TFM_PARTITION_FIRMWARE_UPDATE */
 
 #define INVALID_REGION_COUNTER_MAX  128
 #define INVALID_SERVICE_COUNTER_MAX 64
@@ -49,7 +52,7 @@ static void counter_check(void) {
 #ifdef CONFIG_TFM_HALT_ON_CORE_PANIC
         tfm_hal_system_halt();
 #else
-        tfm_hal_system_reset();
+        tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
 #endif /* CONFIG_TFM_HALT_ON_CORE_PANIC */
     }
 
@@ -57,7 +60,7 @@ static void counter_check(void) {
 #ifdef CONFIG_TFM_HALT_ON_CORE_PANIC
         tfm_hal_system_halt();
 #else
-        tfm_hal_system_reset();
+        tfm_hal_system_reset(TFM_PLAT_SWSYN_DEFAULT);
 #endif /* CONFIG_TFM_HALT_ON_CORE_PANIC */
     }
 
@@ -69,10 +72,23 @@ enum tfm_plat_err_t comms_permissions_memory_check(void *owner,
                                                    uint32_t size,
                                                    bool is_write)
 {
+#if INTER_PROCESSOR_SHARED_MEMORY_SIZE <= 0
+#error "shared memory must have positive size"
+#endif
+#if UINT32_MAX < INTER_PROCESSOR_SHARED_MEMORY_SIZE - 1
+#error "shared memory too large"
+#endif
+#if INTER_PROCESSOR_HOST_SHARED_MEMORY_START_ADDR > \
+    UINT32_MAX - (INTER_PROCESSOR_SHARED_MEMORY_SIZE - 1)
+#error "shared memory must not wrap around the 32-bit address space"
+#endif
+    uint32_t lim = ((uint32_t)INTER_PROCESSOR_HOST_SHARED_MEMORY_START_ADDR +
+                    (INTER_PROCESSOR_SHARED_MEMORY_SIZE - 1));
+
     /* Is fully within the shared memory */
-    if ((host_ptr >= INTER_PROCESSOR_HOST_SHARED_MEMORY_START_ADDR) &&
-        ((host_ptr + size) < (INTER_PROCESSOR_HOST_SHARED_MEMORY_START_ADDR +
-                              INTER_PROCESSOR_SHARED_MEMORY_SIZE))) {
+    if (comms_range_access_valid(host_ptr, size,
+                                 INTER_PROCESSOR_HOST_SHARED_MEMORY_START_ADDR,
+                                 lim)) {
       return TFM_PLAT_ERR_SUCCESS;
     }
 
@@ -165,6 +181,25 @@ enum tfm_plat_err_t comms_permissions_service_check(psa_handle_t handle,
     case TFM_DPE_SERVICE_HANDLE:
         return TFM_PLAT_ERR_SUCCESS;
 #endif /* TFM_PARTITION_DPE */
+
+#ifdef TFM_PARTITION_FIRMWARE_UPDATE
+    case TFM_FIRMWARE_UPDATE_SERVICE_HANDLE:
+        switch(type) {
+        case TFM_FWU_START:
+        case TFM_FWU_WRITE:
+        case TFM_FWU_FINISH:
+        case TFM_FWU_CANCEL:
+        case TFM_FWU_INSTALL:
+        case TFM_FWU_CLEAN:
+        case TFM_FWU_REJECT:
+        case TFM_FWU_REQUEST_REBOOT:
+        case TFM_FWU_ACCEPT:
+        case TFM_FWU_QUERY:
+            return TFM_PLAT_ERR_SUCCESS;
+        default:
+            goto out_err;
+        }
+#endif /* TFM_PARTITION_FIRMWARE_UPDATE */
     default:
         goto out_err;
     }

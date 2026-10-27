@@ -6,7 +6,7 @@
 #-------------------------------------------------------------------------------
 
 # This file is exported to NS side during CMake installation phase and renamed
-# to CMakeLists.txt. It instructs how to build a platform on non-secture side.
+# to CMakeLists.txt. It instructs how to build a platform on non-secure side.
 # The structure and sources list are fully platform specific.
 
 add_library(platform_ns)
@@ -30,11 +30,6 @@ target_include_directories(platform_ns
         ext/cmsis/Include/m-profile
         cmsis_core
         ext/common
-)
-
-target_compile_definitions(platform_ns
-    PRIVATE
-        $<$<BOOL:${CONFIG_ENABLE_NS_UART_TX_RX_CONTROL}>:UART_TX_RX_CONTROL_ENABLED>
 )
 
 # Include region_defs.h and flash_layout.h

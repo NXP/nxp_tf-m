@@ -6,11 +6,12 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <nrf.h>
-#include "array.h"
+#include "tfm_utils.h"
 
 #include <nrfx.h>
+#if defined(RTC_PRESENT)
 #include <hal/nrf_rtc.h>
+#endif
 #include <hal/nrf_uarte.h>
 #include <hal/nrf_clock.h>
 #include <hal/nrf_dppi.h>
@@ -84,8 +85,23 @@ static void hw_init_nrf_peripherals(void)
 #if defined(NRF_UARTE0)
     nrf_cleanup_uarte(NRF_UARTE0);
 #endif
+#if defined(NRF_UARTE00)
+    nrf_cleanup_uarte(NRF_UARTE00);
+#endif
 #if defined(NRF_UARTE1)
     nrf_cleanup_uarte(NRF_UARTE1);
+#endif
+#if defined(NRF_UARTE20)
+    nrf_cleanup_uarte(NRF_UARTE20);
+#endif
+#if defined(NRF_UARTE21)
+    nrf_cleanup_uarte(NRF_UARTE21);
+#endif
+#if defined(NRF_UARTE22)
+    nrf_cleanup_uarte(NRF_UARTE22);
+#endif
+#if defined(NRF_UARTE30)
+    nrf_cleanup_uarte(NRF_UARTE30);
 #endif
 
     nrf_cleanup_peripheral_interconnect();

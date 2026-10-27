@@ -112,7 +112,7 @@ __attribute__((section(".BL2_NoHdp_Code")))
   * @note
   * @retval void
   */
-void boot_platform_quit(struct boot_arm_vector_table *vt)
+void boot_platform_start_next_image(struct boot_arm_vector_table *vt)
 {
     /* Clang at O0, stores variables on the stack with SP relative addressing.
      * When manually set the SP then the place of reset vector is lost.
@@ -213,7 +213,7 @@ int32_t boot_platform_init(void)
     BOOT_LOG_ERR("Error while initializing Crypto Hw");
     Error_Handler();
   }
-  (void)fih_delay_init();
+  fih_delay_init();
 #endif /* CRYPTO_HW_ACCELERATOR */
 
   /* Configure the System clock to have a frequency of 110 MHz */

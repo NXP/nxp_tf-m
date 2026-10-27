@@ -8,10 +8,9 @@ import argparse
 import logging
 import os
 import re
+import sys
 
 from kconfiglib import Kconfig, TRI_TO_STR, BOOL, TRISTATE
-import menuconfig
-import guiconfig
 
 # NOTE: in_component_label is related with Kconfig menu prompt.
 in_component_label = 'TF-M component configs'
@@ -20,7 +19,8 @@ def parse_args():
     parser = argparse.ArgumentParser(description=\
             'TF-M Kconfig tool generates CMake configurations and header file \
              component configurations. Terminal UI and GUI can help quickly \
-             configurate TF-M build options.')
+             configurate TF-M build options.',
+             allow_abbrev=False)
 
     parser.add_argument(
         '-k', '--kconfig-file',
@@ -272,7 +272,7 @@ if __name__ == '__main__':
             logging.info(tfm_kconfig.load_config(conf, replace = False))
 
         if not validate_promptless_sym(tfm_kconfig) or not validate_assigned_sym(tfm_kconfig):
-            exit(1)
+            sys.exit(1)
 
     # Change program execution path to the output folder path because menuconfigs do not support
     # writing .config to arbitrary folders.
@@ -280,8 +280,10 @@ if __name__ == '__main__':
 
     # UI options
     if args.ui == 'tui':
+        import menuconfig
         menuconfig.menuconfig(tfm_kconfig)
     elif args.ui == 'gui':
+        import guiconfig
         guiconfig.menuconfig(tfm_kconfig)
     else:
         logging.info(tfm_kconfig.write_config(dot_config))
@@ -290,7 +292,7 @@ if __name__ == '__main__':
         # This could happend when the user did not "Save" the config file when using menuconfig
         # We should abort here in such case.
         logging.error('No .config is saved!')
-        exit(1)
+        sys.exit(1)
 
     # Generate output files if .config has been changed.
     if os.stat(dot_config).st_mtime != mtime_prv:

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -24,15 +24,15 @@ psa_status_t tfm_spm_agent_psa_call(psa_handle_t handle,
                                     const void *client_data_stateless)
 {
     struct connection_t *p_connection;
-    struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
-    fih_int fih_rc = FIH_FAILURE;
+    const struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     psa_status_t status;
 
     FIH_CALL(tfm_hal_memory_check, fih_rc,
              curr_partition->boundary, (uintptr_t)params,
              sizeof(struct client_params_t),
              TFM_HAL_ACCESS_READABLE);
-    if (fih_not_eq(fih_rc, fih_int_encode(PSA_SUCCESS))) {
+    if (FIH_NOT_EQ(fih_rc, PSA_SUCCESS)) {
         return PSA_ERROR_PROGRAMMER_ERROR;
     }
 
@@ -50,18 +50,23 @@ psa_status_t tfm_spm_agent_psa_call(psa_handle_t handle,
     }
 
     /* Set Mailbox client data in connection handle for message reply. */
+    assert(client_data_stateless != NULL);
+
     p_connection->client_data = client_data_stateless;
 
-    return backend_messaging(p_connection);
+    status = backend_messaging(p_connection);
+
+    p_connection->status = TFM_HANDLE_STATUS_ACTIVE;
+    return status;
 }
 
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
 
-psa_handle_t tfm_spm_agent_psa_connect(uint32_t sid, uint32_t version,
+psa_status_t tfm_spm_agent_psa_connect(uint32_t sid, uint32_t version,
                                        int32_t ns_client_id,
                                        const void *client_data)
 {
-    struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
+    const struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
     struct connection_t *p_connection;
     psa_status_t status;
 
@@ -80,13 +85,16 @@ psa_handle_t tfm_spm_agent_psa_connect(uint32_t sid, uint32_t version,
     /* Set Mailbox client data in connection handle for message reply. */
     p_connection->client_data = client_data;
 
-    return backend_messaging(p_connection);
+    status = backend_messaging(p_connection);
+
+    p_connection->status = TFM_HANDLE_STATUS_ACTIVE;
+    return status;
 }
 
 psa_status_t tfm_spm_agent_psa_close(psa_handle_t handle,
                                      int32_t ns_client_id)
 {
-    struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
+    const struct partition_t *curr_partition = GET_CURRENT_COMPONENT();
 
     if ((!IS_NS_AGENT_MAILBOX(curr_partition->p_ldinf)) || (ns_client_id >= 0)) {
         tfm_core_panic();

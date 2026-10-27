@@ -1,5 +1,7 @@
 /*
  * Copyright (c) 2017-2021, Arm Limited. All rights reserved.
+ * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
+ * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -17,7 +19,6 @@
 extern "C" {
 #endif
 
-#define PS_KEY_LEN_BYTES  16
 #define PS_TAG_LEN_BYTES  16
 #define PS_IV_LEN_BYTES   12
 
@@ -31,6 +32,9 @@ union ps_crypto_t {
         psa_storage_uid_t uid;         /*!< UID for key label */
         int32_t client_id;             /*!< Owner client ID for key label */
         uint8_t iv[PS_IV_LEN_BYTES];   /*!< IV value of AEAD object */
+#if PS_AES_KEY_USAGE_LIMIT != 0
+        uint32_t key_gen_nr;           /*!< Key generation number */
+#endif /* PS_AES_KEY_USAGE_LIMIT != 0 */
     } ref;
 };
 
@@ -42,21 +46,13 @@ union ps_crypto_t {
 psa_status_t ps_crypto_init(void);
 
 /**
- * \brief Sets the key to use for crypto operations for the current client.
+ * \brief Convert lengths to block count
  *
- * \param[in]     key_label       Pointer to the key label
- * \param[in]     key_label_len   Length of the key label
+ * \param[in]     in_len    Length of the input data
  *
- * \return Returns values as described in \ref psa_status_t
+ * \return Returns number of blocks encrypted/decrypted
  */
-psa_status_t ps_crypto_setkey(const uint8_t *key_label, size_t key_label_len);
-
-/**
- * \brief Destroys the transient key used for crypto operations.
- *
- * \return Returns values as described in \ref psa_status_t
- */
-psa_status_t ps_crypto_destroykey(void);
+uint32_t ps_crypto_to_blocks(size_t in_len);
 
 /**
  * \brief Encrypts and tags the given plaintext data.
@@ -145,6 +141,25 @@ void ps_crypto_set_iv(const union ps_crypto_t *crypto);
  * \return Returns values as described in \ref psa_status_t
  */
 psa_status_t ps_crypto_get_iv(union ps_crypto_t *crypto);
+
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+/**
+ * \brief Authenticate old format data against the tag.
+ *
+ * This function will attempt to authenticate using the old
+ * non-volatile format. The intent is that it can be used
+ * to transition between formats.
+ *
+ * \param[in] crypto   Pointer to the crypto union
+ * \param[in] add      Pointer to the data to authenticate
+ * \param[in] add_len  Length of the data to authenticate
+ *
+ * \return Returns values as described in \ref psa_status_t
+ */
+psa_status_t ps_crypto_authenticate_transition(const union ps_crypto_t *crypto,
+                                               const uint8_t *add,
+                                               uint32_t add_len);
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */
 
 #ifdef __cplusplus
 }

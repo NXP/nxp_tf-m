@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022 ARM Limited
+ * Copyright (c) 2022-2024, Arm Limited
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ extern "C" {
 #endif
 
 /* Secure Access Configuration Register Block */
-struct corstone315_sacfg_block_t {
+struct mps4_corstone3xx_sacfg_block_t {
     volatile uint32_t reserved0[8];
     volatile uint32_t secppcintstat;  /* 0x020 (R/ ) Secure PPC IRQ Status */
     volatile uint32_t secppcintclr;   /* 0x024 (R/W) Secure PPC IRQ Clear */

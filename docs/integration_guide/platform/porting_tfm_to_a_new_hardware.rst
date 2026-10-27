@@ -11,9 +11,11 @@ exist on the platform for TF-M (S and NS) to run on this new platform.
 *************
 Prerequisites
 *************
-Building environnement
-======================
-Make sure you have a working build environnement and that you can build
+
+Building environment
+====================
+
+Make sure you have a working build environment and that you can build
 TF-M on AN521 following the
 :doc:`Build instructions </building/tfm_build_instruction>`.
 
@@ -24,10 +26,11 @@ Please follow the :doc:`Getting started guide </getting_started/tfm_getting_star
 
 CMSIS Drivers
 =============
+
 The TF-M stack requires at least two CMSIS HAL implementations:
 
-    - `USART <https://www.keil.com/pack/doc/CMSIS/Driver/html/group__usart__interface__gr.html>`_
-    - `FLASH <https://www.keil.com/pack/doc/CMSIS/Driver/html/group__flash__interface__gr.html>`_
+    - `USART <https://arm-software.github.io/CMSIS_6/latest/Driver/group__usart__interface__gr.html>`_
+    - `FLASH <https://arm-software.github.io/CMSIS_6/latest/Driver/group__flash__interface__gr.html>`_
 
 ************
 Porting flow
@@ -127,7 +130,7 @@ information will be mandatory for the build system to build working firmware.
 Please note that platform folder provides source for building both :term:`SPE`
 and :term:`NSPE` parts. The SPE builds directly from the source tree while files
 necessary for NSPE platform support are installed to ``<Artifact folder>``
-for building TF-M application as decribed in the
+for building TF-M application as described in the
 :doc:`Build instructions </building/tfm_build_instruction>`.
 
 Questions to be answered:
@@ -213,7 +216,7 @@ CMakeLists.txt :
         - Install all files required for building the platform in the Non-secure application [INSTALL_]
 
     The installation section expands the common installation script with the platform specific files.
-    The following predefined variables are availble to address the respective subfolders
+    The following predefined variables are available to address the respective subfolders
     of the target ``<Artifact folder>``.
 
     +-------------------------------------+------------------------------------------------------------+
@@ -262,7 +265,7 @@ config.cmake:
     +=====================================+============================================================+
     |PLATFORM_HAS_ISOLATION_L3_SUPPORT    | Whether the platform has isolation level 3 support         |
     +-------------------------------------+------------------------------------------------------------+
-    |PLATFORM_HAS_FIRMWARE_UPDATE_SUPPORT | Wheter the platform has firmware update support            |
+    |PLATFORM_HAS_FIRMWARE_UPDATE_SUPPORT | Whether the platform has firmware update support           |
     +-------------------------------------+------------------------------------------------------------+
     |PSA_API_TEST_TARGET                  | The target platform name of PSA API test                   |
     +-------------------------------------+------------------------------------------------------------+
@@ -406,7 +409,7 @@ region_defs.h:
     from another platform (e.g. arm/mps2/an521) and update the following entries.
 
     General advice: if you don't know beforehand the size you will want for
-    these elements you will have to make it iterative from an abitrary value
+    these elements you will have to make it iterative from an arbitrary value
     taken from another platform (e.g. arm/mps2/an521)
 
     Note: all size are in bytes
@@ -471,7 +474,7 @@ CMSIS_Driver/Config/RTE_Device.h:
 
     (location as defined in CMakeLists.txt)
 
-    This is the Run-Time Environnement file from CMSIS, which is there to allow
+    This is the Run-Time Environment file from CMSIS, which is there to allow
     enabling or disabling drivers prior to building. If your platform is
     designed as a general use platform, this file should contain all the
     available CMSIS drivers, and you should provide a recommended configuration.
@@ -488,7 +491,7 @@ CMSIS_Driver/Driver_Flash.c:
     drivers in the CMSIS functions or to use the CMSIS functions as a shim to
     your native drivers.
 
-    Refer to the CMSIS `FLASH <https://www.keil.com/pack/doc/CMSIS/Driver/html/group__flash__interface__gr.html>`_
+    Refer to the CMSIS `FLASH <https://arm-software.github.io/CMSIS_6/latest/Driver/group__flash__interface__gr.html>`_
     documentation.
 
 CMSIS_Driver/Driver_USART.c:
@@ -501,7 +504,7 @@ CMSIS_Driver/Driver_USART.c:
     drivers in the CMSIS functions or to use the CMSIS functions as a shim to
     your native drivers.
 
-    Refer to the CMSIS `USART <https://www.keil.com/pack/doc/CMSIS/Driver/html/group__usart__interface__gr.html>`_
+    Refer to the CMSIS `USART <https://arm-software.github.io/CMSIS_6/latest/Driver/group__usart__interface__gr.html>`_
     documentation.
 
 target_cfg.[ch]:
@@ -611,9 +614,9 @@ ns/cpuarch_ns.cmake
 
     This file contains the hardware information for the NSPE CPU.
     It should be installed to ``<Artifact folder>/platform`` for NSPE build,
-    ranamed to ``cpuarch.cmake``.
+    ranamed to ``ns/cpuarch_ns.cmake``.
 
-    [cpuarch.cmake_]
+    [`ns/cpuarch_ns.cmake`_]
 
 .. _Functions:
 
@@ -622,7 +625,7 @@ Functions
 
     There are a few functions that need to be declared and properly
     initialized for TF-M to work. The function declarations can be found in
-    platform/include/tfm_platform_system.h and platform/include/tfm_spm_hal.h.
+    ``platform/include/tfm_platform_system.h`` and ``platform/include/tfm_hal_*.h``.
 
 tfm_platform_hal_system_reset:
 ------------------------------
@@ -646,38 +649,66 @@ tfm_platform_hal_ioctl:
 
     enum tfm_platform_err_t tfm_platform_hal_ioctl(tfm_platform_ioctl_req_t request, psa_invec  *in_vec, psa_outvec *out_vec);
 
-tfm_hal_get_mem_security_attr:
-------------------------------
+tfm_hal_set_up_static_boundaries:
+---------------------------------
 
-    Required on multi-core platforms only.
-    This function shall fill the security_attr_info_t argument with the current
-    active security configuration.
-
-.. code-block:: c
-
-    void tfm_hal_get_mem_security_attr(const void *p, size_t s, struct security_attr_info_t *p_attr);
-
-tfm_hal_get_secure_access_attr:
--------------------------------
-
-    Required on multi-core platforms only.
-    This function shall fill the mem_attr_info_t argument with the current active memory
-    configuration of the target S memory region.
+    Sets up the static isolation boundaries which are constant throughout the
+    runtime of the system, including the SPE/NSPE and partition boundaries.
 
 .. code-block:: c
 
-    void tfm_hal_get_secure_access_attr(const void *p, size_t s, struct mem_attr_info_t *p_attr);
+    enum tfm_hal_status_t tfm_hal_set_up_static_boundaries(uintptr_t *p_spm_boundary);
 
-tfm_hal_get_ns_access_attr:
----------------------------
+tfm_hal_activate_boundary:
+--------------------------
 
-    Required on multi-core platforms only.
-    This function shall fill the mem_attr_info_t argument with the current active memory
-    configuration for the target NS memory region.
+    Activates one Secure Partition boundary.
 
 .. code-block:: c
 
-    void tfm_hal_get_ns_access_attr(const void *p, size_t s, struct mem_attr_info_t *p_attr);
+    enum tfm_hal_status_t tfm_hal_activate_boundary(const struct partition_load_info_t *p_ldinf, uintptr_t boundary);
+
+tfm_hal_memory_check:
+---------------------
+
+    Checks if a given range of memory can be accessed with specified access
+    types in boundary. The boundary belongs to a partition which contains all
+    asset info.
+
+    A default implementation for Armv8-M platforms with TrustZone is provided in
+    ``platform/ext/common/tfm_hal_isolation_v8m.c``. Multi-core topology
+    platforms without TrustZone may use the
+    :doc:`Memory Check APIs </design_docs/multi-cpu/tfm_multi_core_access_check>`
+    to implement this HAL.
+
+.. code-block:: c
+
+    enum tfm_hal_status_t tfm_hal_memory_check(uintptr_t boundary, uintptr_t base, size_t size, uint32_t access_type);
+
+tfm_hal_bind_boundary:
+----------------------
+
+    Binds partition boundaries with the platform. The platform maintains the
+    platform-specific settings for SPM further usage, such as update partition
+    boundaries or check resource accessibility. The platform needs to manage the
+    settings with internal mechanism, and return a value to SPM. SPM delivers
+    this value back to platform when necessary. And SPM checks this value to
+    decide if the platform-specific settings need to be updated. Hence multiple
+    partitions can have the same value if they have the same platform-specific
+    settings, depending on isolation level.
+
+.. code-block:: c
+
+    enum tfm_hal_status_t tfm_hal_bind_boundary(const struct partition_load_info_t *p_ldinf, uintptr_t *p_boundary);
+
+tfm_hal_boundary_need_switch:
+-----------------------------
+
+    Lets the platform decide if a boundary switch is needed.
+
+.. code-block:: c
+
+    bool tfm_hal_boundary_need_switch(uintptr_t boundary_from, uintptr_t boundary_to);
 
 tfm_hal_irq_clear_pending:
 --------------------------
@@ -744,9 +775,9 @@ CMakeLists.txt: Scatter files for SPE platform and bootloader
         $<$<C_COMPILER_ID:IAR>:${PLATFORM_DIR}/ext/common/iar/tfm_common_bl2.icf>
     )
     target_add_scatter_file(tfm_s
-        $<$<C_COMPILER_ID:ARMClang>:${PLATFORM_DIR}/ext/common/armclang/tfm_common_s.sct>
-        $<$<C_COMPILER_ID:GNU>:${PLATFORM_DIR}/ext/common/gcc/tfm_common_s.ld>
-        $<$<C_COMPILER_ID:IAR>:${PLATFORM_DIR}/ext/common/iar/tfm_common_s.icf>
+        $<$<C_COMPILER_ID:ARMClang>:${PLATFORM_DIR}/ext/common/armclang/tfm_isolation_s.sct>
+        $<$<C_COMPILER_ID:GNU>:${PLATFORM_DIR}/ext/common/gcc/tfm_isolation_s.ld>
+        $<$<C_COMPILER_ID:IAR>:${PLATFORM_DIR}/ext/common/iar/tfm_isolation_s.icf>
     )
 
 .. _STARTUP:
@@ -805,7 +836,6 @@ CMakeLists.txt: installation for the Non-Secure world platform build
             DESTINATION ${INSTALL_PLATFORM_NS_DIR})
 
     install(DIRECTORY ${PLATFORM_DIR}/ext/common
-                      ${PLATFORM_DIR}/ext/driver
             DESTINATION ${INSTALL_PLATFORM_NS_DIR}/ext)
 
 .. _config_cmake:
@@ -872,9 +902,7 @@ check_config.cmake
             $<$<BOOL:${PLATFORM_DEFAULT_CRYPTO_KEYS}>:PLATFORM_DEFAULT_CRYPTO_KEYS>
     )
 
-.. _cpuarch.cmake:
-
-*Copyright (c) 2021-2023, Arm Limited. All rights reserved.*
+*Copyright (c) 2021-2024, Arm Limited. All rights reserved.*
 
 *Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
 or an affiliate of Cypress Semiconductor Corporation. All rights reserved.*

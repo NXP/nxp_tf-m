@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024 Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * Licensed under the Apache License Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,12 +25,23 @@
 
 #include "device_definition.h"
 #include "platform_base_address.h"
+#include "tfm_plat_defs.h"
 
 /* Arm ATU driver structures */
 #ifdef ATU_S
 static const struct atu_dev_cfg_t ATU_DEV_CFG_S = {
-    .base = ATU_BASE_S};
+    .base = ATU_BASE_S,
+    .dyn_non_sec = {
+        .start = HOST_ACCESS_BASE_NS,
+        .size  = 0x4000000,
+    },
+    .dyn_sec = {
+        .start = HOST_ACCESS_BASE_S,
+        .size  = 0x4000000,
+    },
+};
 struct atu_dev_t ATU_DEV_S = {&ATU_DEV_CFG_S};
+struct atu_lib_t ATU_LIB_S;
 #endif
 
 /* Arm SIC driver structures */
@@ -80,180 +91,132 @@ struct uart_cmsdk_dev_t UART0_CMSDK_DEV_NS = {
 #endif
 
 /* RSE PPC driver structures */
+#ifdef PPC_RSE_S
+static const struct ppc_int_regs_t PPC_INT_REGS = {
+    .status = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->secppcintstat,
+    .clear = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->secppcintclr,
+    .enable = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->secppcinten };
+#endif
+
 #ifdef PPC_RSE_MAIN0_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_MAIN0_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_MAIN0};
-static struct ppc_rse_dev_data_t PPC_RSE_MAIN0_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_MAIN0_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_MAIN0_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainnsppc0,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainspppc0,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->mainnspppc0,
+    .int_bit_mask = MAIN_PPC0_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_MAIN0_DEV_S = {
     &PPC_RSE_MAIN0_CFG_S,
-    &PPC_RSE_MAIN0_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP0_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_MAIN_EXP0_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_MAIN_EXP0};
-static struct ppc_rse_dev_data_t PPC_RSE_MAIN_EXP0_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_MAIN_EXP0_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_MAIN_EXP0_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainnsppcexp0,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainspppcexp0,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->mainnspppcexp0,
+    .int_bit_mask = MAIN_PPCEXP0_INT_POS_MASK,};
+struct ppc_dev_t PPC_RSE_MAIN_EXP0_DEV_S = {
     &PPC_RSE_MAIN_EXP0_CFG_S,
-    &PPC_RSE_MAIN_EXP0_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP1_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_MAIN_EXP1_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_MAIN_EXP1};
-static struct ppc_rse_dev_data_t PPC_RSE_MAIN_EXP1_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_MAIN_EXP1_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_MAIN_EXP1_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainnsppcexp1,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainspppcexp1,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->mainnspppcexp1,
+    .int_bit_mask = MAIN_PPCEXP1_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_MAIN_EXP1_DEV_S = {
     &PPC_RSE_MAIN_EXP1_CFG_S,
-    &PPC_RSE_MAIN_EXP1_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP2_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_MAIN_EXP2_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_MAIN_EXP2};
-static struct ppc_rse_dev_data_t PPC_RSE_MAIN_EXP2_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_MAIN_EXP2_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_MAIN_EXP2_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainnsppcexp2,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainspppcexp2,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->mainnspppcexp2,
+    .int_bit_mask = MAIN_PPCEXP2_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_MAIN_EXP2_DEV_S = {
     &PPC_RSE_MAIN_EXP2_CFG_S,
-    &PPC_RSE_MAIN_EXP2_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_MAIN_EXP3_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_MAIN_EXP3_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_MAIN_EXP3};
-static struct ppc_rse_dev_data_t PPC_RSE_MAIN_EXP3_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_MAIN_EXP3_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_MAIN_EXP3_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainnsppcexp3,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->mainspppcexp3,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->mainnspppcexp3,
+    .int_bit_mask = MAIN_PPCEXP3_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_MAIN_EXP3_DEV_S = {
     &PPC_RSE_MAIN_EXP3_CFG_S,
-    &PPC_RSE_MAIN_EXP3_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH0_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH0_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH0};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH0_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH0_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH0_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppc0,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppc0,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppc0,
+    .int_bit_mask = PERIPH_PPC0_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH0_DEV_S = {
     &PPC_RSE_PERIPH0_CFG_S,
-    &PPC_RSE_PERIPH0_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH1_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH1_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH1};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH1_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH1_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH1_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppc1,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppc1,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppc1,
+    .int_bit_mask = PERIPH_PPC1_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH1_DEV_S = {
     &PPC_RSE_PERIPH1_CFG_S,
-    &PPC_RSE_PERIPH1_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP0_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH_EXP0_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH_EXP0};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH_EXP0_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP0_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH_EXP0_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppcexp0,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppcexp0,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppcexp0,
+    .int_bit_mask = PERIPH_PPCEXP0_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH_EXP0_DEV_S = {
     &PPC_RSE_PERIPH_EXP0_CFG_S,
-    &PPC_RSE_PERIPH_EXP0_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP1_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH_EXP1_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH_EXP1};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH_EXP1_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP1_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH_EXP1_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppcexp1,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppcexp1,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppcexp1,
+    .int_bit_mask = PERIPH_PPCEXP1_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH_EXP1_DEV_S = {
     &PPC_RSE_PERIPH_EXP1_CFG_S,
-    &PPC_RSE_PERIPH_EXP1_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP2_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH_EXP2_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH_EXP2};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH_EXP2_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP2_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH_EXP2_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppcexp2,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppcexp2,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppcexp2,
+    .int_bit_mask = PERIPH_PPCEXP2_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH_EXP2_DEV_S = {
     &PPC_RSE_PERIPH_EXP2_CFG_S,
-    &PPC_RSE_PERIPH_EXP2_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 #ifdef PPC_RSE_PERIPH_EXP3_S
-static struct ppc_rse_dev_cfg_t PPC_RSE_PERIPH_EXP3_CFG_S = {
-    .sacfg_base  = RSE_SACFG_BASE_S,
-    .nsacfg_base = RSE_NSACFG_BASE_NS,
-    .ppc_name = PPC_RSE_PERIPH_EXP3};
-static struct ppc_rse_dev_data_t PPC_RSE_PERIPH_EXP3_DATA_S = {
-    .sacfg_ns_ppc  = 0,
-    .sacfg_sp_ppc  = 0,
-    .nsacfg_nsp_ppc = 0,
-    .int_bit_mask = 0,
-    .is_initialized = false };
-struct ppc_rse_dev_t PPC_RSE_PERIPH_EXP3_DEV_S = {
+static const struct ppc_dev_cfg_t PPC_RSE_PERIPH_EXP3_CFG_S = {
+    .p_ns_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphnsppcexp3,
+    .p_sp_ppc = &((struct rse_sacfg_t*)RSE_SACFG_BASE_S)->periphspppcexp3,
+    .p_nsp_ppc = &((struct rse_nsacfg_t*)RSE_NSACFG_BASE_NS)->periphnspppcexp3,
+    .int_bit_mask = PERIPH_PPCEXP3_INT_POS_MASK};
+struct ppc_dev_t PPC_RSE_PERIPH_EXP3_DEV_S = {
     &PPC_RSE_PERIPH_EXP3_CFG_S,
-    &PPC_RSE_PERIPH_EXP3_DATA_S };
+    &PPC_INT_REGS};
 #endif
 
 /* System counters */
@@ -306,16 +269,32 @@ struct syscounter_armv8_m_read_dev_t SYSCOUNTER_READ_ARMV8_M_DEV_S = {
 
 /* System timers */
 #ifdef SYSTIMER0_ARMV8_M_S
-static const struct systimer_armv8_m_dev_cfg_t
-SYSTIMER0_ARMV8_M_DEV_CFG_S = {
+static const struct systimer_armv8_m_dev_cfg_t SYSTIMER0_ARMV8_M_DEV_CFG_S
+#ifdef TFM_PARTITION_SLIH_TEST
+    TFM_LINK_SET_RO_IN_PARTITION_SECTION("TFM_SP_SLIH_TEST", "APP-ROT")
+#elif defined(TFM_PARTITION_FLIH_TEST)
+    TFM_LINK_SET_RO_IN_PARTITION_SECTION("TFM_SP_FLIH_TEST", "APP-ROT")
+#endif
+    = {
     .base = SYSTIMER0_ARMV8_M_BASE_S,
     .default_freq_hz = SYSTIMER0_ARMV8M_DEFAULT_FREQ_HZ
 };
-static struct systimer_armv8_m_dev_data_t
-SYSTIMER0_ARMV8_M_DEV_DATA_S = {
+static struct systimer_armv8_m_dev_data_t SYSTIMER0_ARMV8_M_DEV_DATA_S
+#ifdef TFM_PARTITION_SLIH_TEST
+    TFM_LINK_SET_RW_IN_PARTITION_SECTION("TFM_SP_SLIH_TEST", "APP-ROT")
+#elif defined(TFM_PARTITION_FLIH_TEST)
+    TFM_LINK_SET_RW_IN_PARTITION_SECTION("TFM_SP_FLIH_TEST", "APP-ROT")
+#endif
+    = {
     .is_initialized = false
 };
-struct systimer_armv8_m_dev_t SYSTIMER0_ARMV8_M_DEV_S = {
+struct systimer_armv8_m_dev_t SYSTIMER0_ARMV8_M_DEV_S
+#ifdef TFM_PARTITION_SLIH_TEST
+    TFM_LINK_SET_RW_IN_PARTITION_SECTION("TFM_SP_SLIH_TEST", "APP-ROT")
+#elif defined(TFM_PARTITION_FLIH_TEST)
+    TFM_LINK_SET_RW_IN_PARTITION_SECTION("TFM_SP_FLIH_TEST", "APP-ROT")
+#endif
+    = {
     &(SYSTIMER0_ARMV8_M_DEV_CFG_S),
     &(SYSTIMER0_ARMV8_M_DEV_DATA_S)
 };
@@ -433,24 +412,32 @@ struct systimer_armv8_m_dev_t SYSTIMER3_ARMV8_M_DEV_NS = {
 };
 #endif
 
-/* System Watchdogs */
-#ifdef SYSWDOG_ARMV8_M_S
-static const struct syswdog_armv8_m_dev_cfg_t
-SYSWDOG_ARMV8_M_DEV_CFG_S = {
-    .base = SYSWDOG_ARMV8_M_CNTRL_BASE_S
+#ifdef SLOWCLK_WATCHDOG_S
+static const struct arm_watchdog_dev_cfg_t SLOWCLK_WATCHDOG_DEV_CFG_S = {
+    .base = SLOWCLK_WDOG_CMSDK_BASE_S
 };
-struct syswdog_armv8_m_dev_t SYSWDOG_ARMV8_M_DEV_S = {
-    &(SYSWDOG_ARMV8_M_DEV_CFG_S)
+static struct arm_watchdog_dev_data_t SLOWCLK_WATCHDOG_DEV_DATA_S = {
+    .state = 0,
+    .timeout = 0
+};
+struct arm_watchdog_dev_t SLOWCLK_WATCHDOG_DEV_S = {
+    .cfg = &(SLOWCLK_WATCHDOG_DEV_CFG_S),
+    .data = &(SLOWCLK_WATCHDOG_DEV_DATA_S)
 };
 #endif
 
-#ifdef SYSWDOG_ARMV8_M_NS
-static const struct syswdog_armv8_m_dev_cfg_t
-SYSWDOG_ARMV8_M_DEV_CFG_NS = {
-    .base = SYSWDOG_ARMV8_M_CNTRL_BASE_NS
+#ifdef SLOWCLK_WATCHDOG_NS
+static const struct arm_watchdog_dev_cfg_t
+SLOWCLK_WATCHDOG_DEV_CFG_NS = {
+    .base = SLOWCLK_WDOG_CMSDK_BASE_NS
 };
-struct syswdog_armv8_m_dev_t SYSWDOG_ARMV8_M_DEV_NS = {
-    &(SYSWDOG_ARMV8_M_DEV_CFG_NS)
+static struct arm_watchdog_dev_data_t SLOWCLK_WATCHDOG_DEV_DATA_NS = {
+    .state = 0,
+    .timeout = 0
+};
+struct arm_watchdog_dev_t SLOWCLK_WATCHDOG_DEV_NS = {
+    .cfg = &(SLOWCLK_WATCHDOG_DEV_CFG_NS),
+    .data = &(SLOWCLK_WATCHDOG_DEV_DATA_NS)
 };
 #endif
 
@@ -569,29 +556,6 @@ struct kmu_dev_t KMU_DEV_S = {
 #ifdef SAM_S
 static const struct sam_dev_cfg_t SAM_DEV_CFG_S = {
     .base = SAM_BASE_S,
-
-    /* Default SAM config that enables all events and sets all response actions
-     * to reset (except watchdog).
-     */
-    .default_config = {
-        0xFFFFFFFF, 0x0000001F,
-        0xF99FFFFF, 0x0000001F,
-        0x88888828, 0x88888888,
-        0x80000088, 0x88888008,
-        0x00088888, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000, 0x00000000,
-        0x00000000,
-
-        /* This is the integrity check value, it must equal the zero count of
-         * the rest of the SAM config.
-         */
-        0x0000027C,
-    },
 };
 struct sam_dev_t SAM_DEV_S = {
     .cfg = &SAM_DEV_CFG_S,
@@ -621,6 +585,19 @@ static struct integrity_checker_dev_cfg_t INTEGRITY_CHECKER_DEV_CFG_S = {
 };
 struct integrity_checker_dev_t INTEGRITY_CHECKER_DEV_S = {
     .cfg = &(INTEGRITY_CHECKER_DEV_CFG_S)
+};
+#endif
+
+#ifdef DCSU_S
+static struct dcsu_dev_cfg_t DCSU_DEV_CFG_S = {
+    .base = DCSU_BASE_S
+};
+struct dcsu_dev_t DCSU_DEV_S = {
+    .cfg = &(DCSU_DEV_CFG_S),
+    .rx_buf = NULL,
+    .rx_buf_len = 0,
+    .rx_buf_offset = 0,
+    .handler = NULL,
 };
 #endif
 
@@ -687,3 +664,166 @@ pl061_regblk_t *const GPIO0_DEV_NS = (pl061_regblk_t *) GPIO0_BASE_NS;
 #ifdef GPIO1_NS
 pl061_regblk_t *const GPIO1_DEV_NS = (pl061_regblk_t *) GPIO1_BASE_NS;
 #endif
+
+/* Legacy MHUv2 support for TC2 */
+#if PLAT_MHU_VERSION == 2
+
+#ifdef MHU0_S
+struct mhu_v2_x_dev_t MHU0_SENDER_DEV_S = {
+    2,
+    MHU0_SENDER_BASE_S,
+    MHU_V2_X_SENDER_FRAME,
+};
+struct mhu_v2_x_dev_t MHU0_RECEIVER_DEV_S = {
+    2,
+    MHU0_RECEIVER_BASE_S,
+    MHU_V2_X_RECEIVER_FRAME,
+};
+#endif
+
+#ifdef MHU1_S
+struct mhu_v2_x_dev_t MHU1_SENDER_DEV_S = {
+    2,
+    MHU1_SENDER_BASE_S,
+    MHU_V2_X_SENDER_FRAME,
+};
+struct mhu_v2_x_dev_t MHU1_RECEIVER_DEV_S = {
+    2,
+    MHU1_RECEIVER_BASE_S,
+    MHU_V2_X_RECEIVER_FRAME,
+};
+#endif
+
+#ifdef MHU2_S
+struct mhu_v2_x_dev_t MHU2_SENDER_DEV_S = {
+    2,
+    MHU2_SENDER_BASE_S,
+    MHU_V2_X_SENDER_FRAME,
+};
+struct mhu_v2_x_dev_t MHU2_RECEIVER_DEV_S = {
+    2,
+    MHU2_RECEIVER_BASE_S,
+    MHU_V2_X_RECEIVER_FRAME,
+};
+#endif
+
+#else /* PLAT_MHU_VERSION == 2 */
+
+#ifdef MHU0_S
+struct mhu_v3_x_dev_t MHU0_SENDER_DEV_S = {
+    3,
+    MHU0_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU0_RECEIVER_DEV_S = {
+    3,
+    MHU0_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU1_S
+struct mhu_v3_x_dev_t MHU1_SENDER_DEV_S = {
+    3,
+    MHU1_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU1_RECEIVER_DEV_S = {
+    3,
+    MHU1_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU2_S
+struct mhu_v3_x_dev_t MHU2_SENDER_DEV_S = {
+    3,
+    MHU2_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU2_RECEIVER_DEV_S = {
+    3,
+    MHU2_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU3_S
+struct mhu_v3_x_dev_t MHU3_SENDER_DEV_S = {
+    3,
+    MHU3_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU3_RECEIVER_DEV_S = {
+    3,
+    MHU3_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU4_S
+struct mhu_v3_x_dev_t MHU4_SENDER_DEV_S = {
+    3,
+    MHU4_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU4_RECEIVER_DEV_S = {
+    3,
+    MHU4_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU5_S
+struct mhu_v3_x_dev_t MHU5_SENDER_DEV_S = {
+    3,
+    MHU5_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU5_RECEIVER_DEV_S = {
+    3,
+    MHU5_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU6_S
+struct mhu_v3_x_dev_t MHU6_SENDER_DEV_S = {
+    3,
+    MHU6_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU6_RECEIVER_DEV_S = {
+    3,
+    MHU6_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU7_S
+struct mhu_v3_x_dev_t MHU7_SENDER_DEV_S = {
+    3,
+    MHU7_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU7_RECEIVER_DEV_S = {
+    3,
+    MHU7_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#ifdef MHU8_S
+struct mhu_v3_x_dev_t MHU8_SENDER_DEV_S = {
+    3,
+    MHU8_SENDER_BASE_S,
+    MHU_V3_X_PBX_FRAME,
+};
+struct mhu_v3_x_dev_t MHU8_RECEIVER_DEV_S = {
+    3,
+    MHU8_RECEIVER_BASE_S,
+    MHU_V3_X_MBX_FRAME,
+};
+#endif
+
+#endif /* PLAT_MHU_VERSION == 2 */

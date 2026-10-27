@@ -1,9 +1,11 @@
 /*
- * Copyright (c) 2019-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
+
+#include <assert.h>
 
 #include "config_tfm.h"
 #include "config_ps_check.h"
@@ -13,7 +15,7 @@
 #ifndef TFM_PARTITION_INTERNAL_TRUSTED_STORAGE
 #include "tfm_internal_trusted_storage.h"
 #endif /* !TFM_PARTITION_INTERNAL_TRUSTED_STORAGE */
-#include "tfm_sp_log.h"
+#include "tfm_log_unpriv.h"
 #include "psa/crypto.h"
 
 #ifdef PS_ENCRYPTION
@@ -33,7 +35,7 @@ psa_status_t tfm_ps_init(void)
 
 #ifdef PS_ENCRYPTION
     (void)ps_crypto_aead_alg; /* Suppress warning if logging disabled */
-    LOG_INFFMT("[INF][PS] Encryption alg: 0x%x\r\n", ps_crypto_aead_alg);
+    INFO_UNPRIV("[PS] Encryption alg: 0x%x\n", ps_crypto_aead_alg);
 #endif
 
     err = ps_system_prepare();
@@ -98,6 +100,8 @@ psa_status_t tfm_ps_get(int32_t client_id,
         return PSA_ERROR_INVALID_ARGUMENT;
     }
 
+    assert(p_data_length != NULL);
+
     /* Read the object data from the object system */
     return ps_object_read(uid, client_id, data_offset, data_size,
                           p_data_length);
@@ -110,6 +114,8 @@ psa_status_t tfm_ps_get_info(int32_t client_id, psa_storage_uid_t uid,
     if (uid == TFM_PS_INVALID_UID) {
         return PSA_ERROR_INVALID_ARGUMENT;
     }
+
+    assert(p_info != NULL);
 
     /* Get the info struct data from the object system */
     return ps_object_get_info(uid, client_id, p_info);

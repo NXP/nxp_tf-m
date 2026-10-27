@@ -12,7 +12,7 @@
  */
 
 #include "tfm_plat_nv_counters.h"
-
+#include <string.h>
 #include <limits.h>
 #include "Driver_Flash.h"
 #include "flash_layout.h"
@@ -21,8 +21,7 @@
 #ifdef TFM_PARTITION_PROTECTED_STORAGE
 #include "flash_otp_nv_counters_backend.h"
 #endif
-
-#include <string.h>
+#include "psa_manifest/pid.h"
 
 #define OTP_COUNTER_MAX_SIZE    128u
 #define NV_COUNTER_SIZE         4
@@ -65,7 +64,7 @@ static enum tfm_plat_err_t read_nv_counter_otp(enum tfm_otp_element_id_t id,
         return err;
     }
 
-    counter_size = counter_size > OTP_COUNTER_MAX_SIZE ? OTP_COUNTER_MAX_SIZE : counter_size;
+    counter_size = (counter_size > OTP_COUNTER_MAX_SIZE) ? OTP_COUNTER_MAX_SIZE : counter_size;
 
     err = tfm_plat_otp_read(id, counter_size, counter_value);
     if (err != TFM_PLAT_ERR_SUCCESS) {
@@ -135,10 +134,10 @@ enum tfm_plat_err_t tfm_plat_read_nv_counter(enum tfm_nv_counter_t counter_id,
         return read_nv_counter_otp(PLAT_OTP_ID_NV_COUNTER_BL2_3, size, val);
 #endif /* BL2 */
 
-#ifdef BL1
+#if defined(BL1) && defined(PLATFORM_DEFAULT_BL1)
     case (PLAT_NV_COUNTER_BL1_0):
         return read_nv_counter_otp(PLAT_OTP_ID_NV_COUNTER_BL1_0, size, val);
-#endif /* BL1 */
+#endif /* BL1 && PLATFORM_DEFAULT_BL1 */
 
 #if (PLATFORM_NS_NV_COUNTERS > 0)
     case (PLAT_NV_COUNTER_NS_0):
@@ -172,7 +171,7 @@ static enum tfm_plat_err_t set_nv_counter_otp(enum tfm_otp_element_id_t id,
         return err;
     }
 
-    counter_size = counter_size > OTP_COUNTER_MAX_SIZE ? OTP_COUNTER_MAX_SIZE : counter_size;
+    counter_size = (counter_size > OTP_COUNTER_MAX_SIZE) ? OTP_COUNTER_MAX_SIZE : counter_size;
 
     if (value > (8 * counter_size)) {
         return TFM_PLAT_ERR_MAX_VALUE;
@@ -264,11 +263,11 @@ enum tfm_plat_err_t tfm_plat_set_nv_counter(enum tfm_nv_counter_t counter_id,
         break;
 #endif /* BL2 */
 
-#ifdef BL1
+#if defined(BL1) && defined(PLATFORM_DEFAULT_BL1)
     case (PLAT_NV_COUNTER_BL1_0):
         err = set_nv_counter_otp(PLAT_OTP_ID_NV_COUNTER_BL1_0, value);
         break;
-#endif /* BL1 */
+#endif /* BL1 && PLATFORM_DEFAULT_BL1 */
 
 #if (PLATFORM_NS_NV_COUNTERS > 0)
     case (PLAT_NV_COUNTER_NS_0):
@@ -327,4 +326,48 @@ enum tfm_plat_err_t tfm_plat_increment_nv_counter(
     }
 
     return tfm_plat_set_nv_counter(counter_id, security_cnt + 1u);
+}
+
+enum tfm_plat_err_t tfm_plat_nv_counter_permissions_check(int32_t client_id,
+                                                          enum tfm_nv_counter_t nv_counter_no,
+                                                          bool is_read)
+{
+    (void)is_read;
+
+    switch (nv_counter_no) {
+#ifdef TFM_PARTITION_PROTECTED_STORAGE
+    case PLAT_NV_COUNTER_PS_0:
+    case PLAT_NV_COUNTER_PS_1:
+    case PLAT_NV_COUNTER_PS_2:
+        if (client_id == TFM_SP_PS) {
+            return TFM_PLAT_ERR_SUCCESS;
+        } else {
+            return TFM_PLAT_ERR_UNSUPPORTED;
+        }
+#endif /* TFM_PARTITION_PROTECTED_STORAGE */
+    case PLAT_NV_COUNTER_NS_0:
+    case PLAT_NV_COUNTER_NS_1:
+    case PLAT_NV_COUNTER_NS_2:
+        /* TODO how does this interact with the ns_ctx extension? */
+        if (client_id < 0) {
+            return TFM_PLAT_ERR_SUCCESS;
+        } else {
+            return TFM_PLAT_ERR_UNSUPPORTED;
+        }
+    default:
+        return TFM_PLAT_ERR_UNSUPPORTED;
+    }
+}
+
+enum tfm_plat_err_t tfm_plat_ns_counter_idx_to_nv_counter(uint32_t ns_counter_idx,
+                                                          enum tfm_nv_counter_t *counter_id)
+{
+    /* Default NV counters only have PLAT_NV_COUNTERS_NS_0, _1 and _2 */
+    if ((ns_counter_idx > 2) || (counter_id == NULL)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    *counter_id = PLAT_NV_COUNTER_NS_0 + ns_counter_idx;
+
+    return TFM_PLAT_ERR_SUCCESS;
 }

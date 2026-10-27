@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -22,7 +22,6 @@
 #include "psa/crypto.h"
 
 #include "cc_common.h"
-#include "cc_ecc_internal.h"
 #include "cc_ecpki_build.h"
 #include "cc_ecpki_domain.h"
 #include "cc_ecpki_ecdsa.h"
@@ -59,7 +58,7 @@
  *        interface layer should be the only part that should
  *        be configured through defines
  */
-#include "mbedtls/build_info.h"
+#include "tf-psa-crypto/build_info.h"
 
 /* Based on ecp_wrst_gen_keypair_base */
 static psa_status_t
@@ -138,6 +137,7 @@ end:
     return err;
 }
 
+#if defined(PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC)
 static psa_status_t
 cc3xx_internal_gen_rsa_keypair(const psa_key_attributes_t *attributes,
                                uint8_t *key_buffer, size_t key_buffer_size,
@@ -301,6 +301,7 @@ end:
 
     return cc3xx_rsa_cc_error_to_psa_error(cc_err);
 }
+#endif /* PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC */
 
 /** \defgroup psa_key_generation PSA driver entry points for key handling
  *

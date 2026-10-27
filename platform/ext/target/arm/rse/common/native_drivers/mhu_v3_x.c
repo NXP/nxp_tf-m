@@ -227,7 +227,7 @@ union _mhu_v3_x_frame_t {
  *       enabled.
  */
 static void _mhu_v3_x_doorbell_interrupt_enable(
-     const struct mhu_v3_x_dev_t *dev, uint32_t channel)
+    const struct mhu_v3_x_dev_t *dev, uint8_t channel)
 {
     union _mhu_v3_x_frame_t *p_mhu;
 
@@ -274,7 +274,7 @@ static void _mhu_v3_x_doorbell_interrupt_enable(
  *       disabled.
  */
 static void _mhu_v3_x_doorbell_interrupt_disable(
-     const struct mhu_v3_x_dev_t *dev, uint32_t channel)
+    const struct mhu_v3_x_dev_t *dev, uint8_t channel)
 {
     union _mhu_v3_x_frame_t *p_mhu;
 
@@ -318,7 +318,7 @@ static void _mhu_v3_x_doorbell_interrupt_disable(
  * \return Nothing
  */
 static void _mhu_v3_x_doorbell_interrupt_clear(
-     const struct mhu_v3_x_dev_t *dev, uint32_t channel)
+    const struct mhu_v3_x_dev_t *dev, uint8_t channel)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_pbx_pdbcw_reg_t *pdbcw_reg;
@@ -338,7 +338,7 @@ enum mhu_v3_x_error_t mhu_v3_x_driver_init(struct mhu_v3_x_dev_t *dev)
     union _mhu_v3_x_frame_t *p_mhu;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_INIT_INVALID_PARAM;
     }
 
     /* Return if already initialized */
@@ -362,17 +362,17 @@ enum mhu_v3_x_error_t mhu_v3_x_driver_init(struct mhu_v3_x_dev_t *dev)
     /* Return error if the MHU major revision is not 3 */
     if (mhu_major_rev != MHU_MAJOR_REV_V3) {
         /* Unsupported MHU version */
-        return MHU_V_3_X_ERR_UNSUPPORTED_VERSION;
+        return MHU_V_3_X_ERR_INIT_UNSUPPORTED_VERSION;
     }
 
     /* Read the MHU Architecture Minor Revision */
     dev->subversion =
-        ((aidr & MHU_ARCH_MINOR_REV_MASK) >> MHU_ARCH_MINOR_REV_MASK);
+        ((aidr & MHU_ARCH_MINOR_REV_MASK) >> MHU_ARCH_MINOR_REV_OFF);
 
     /* Return error if the MHU minor revision is not 0 */
     if (dev->subversion != MHU_MINOR_REV_3_0) {
         /* Unsupported subversion */
-        return MHU_V_3_X_ERR_UNSUPPORTED_VERSION;
+        return MHU_V_3_X_ERR_INIT_UNSUPPORTED_VERSION;
     }
 
     /* Initialize the Postbox/Mailbox to remain in operational state */
@@ -388,20 +388,20 @@ enum mhu_v3_x_error_t mhu_v3_x_driver_init(struct mhu_v3_x_dev_t *dev)
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_get_num_channel_implemented(
-     const struct mhu_v3_x_dev_t *dev,
-     enum mhu_v3_x_channel_type_t ch_type, uint8_t *num_ch)
+    const struct mhu_v3_x_dev_t *dev,
+    enum mhu_v3_x_channel_type_t ch_type, uint8_t *num_ch)
 {
     union _mhu_v3_x_frame_t *p_mhu;
 
     if ((dev == NULL) || (num_ch == NULL)) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_GET_NUM_CHANNEL_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
 
     /* Only doorbell channel is supported */
     if (ch_type != MHU_V3_X_CHANNEL_TYPE_DBCH) {
-        return MHU_V_3_X_ERR_UNSUPPORTED;
+        return MHU_V_3_X_ERR_GET_NUM_CHANNEL_UNSUPPORTED;
     }
 
     /* Read the number of channels implemented in the MHU */
@@ -415,14 +415,14 @@ enum mhu_v3_x_error_t mhu_v3_x_get_num_channel_implemented(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_clear(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t mask)
+    uint8_t channel, uint32_t mask)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_mbx_mdbcw_reg_t *mdbcw_reg;
     enum mhu_v3_x_error_t status;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_CLEAR_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -435,7 +435,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_clear(struct mhu_v3_x_dev_t *dev,
 
     /* Only MBX can clear the Doorbell channel */
     if(dev->frame != MHU_V3_X_MBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_CLEAR_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
@@ -449,14 +449,14 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_clear(struct mhu_v3_x_dev_t *dev,
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_write(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t value)
+    uint8_t channel, uint32_t value)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_pbx_pdbcw_reg_t *pdbcw_reg;
     enum mhu_v3_x_error_t status;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_WRITE_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -469,7 +469,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_write(struct mhu_v3_x_dev_t *dev,
 
     /* Only PBX can set the Doorbell channel value */
     if (dev->frame != MHU_V3_X_PBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_WRITE_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
@@ -484,13 +484,13 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_write(struct mhu_v3_x_dev_t *dev,
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_read(struct mhu_v3_x_dev_t *dev,
-     uint32_t channel, uint32_t *value)
+    uint8_t channel, uint32_t *value)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     enum mhu_v3_x_error_t status;
 
     if ((dev == NULL) || (value == NULL)) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_READ_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -523,14 +523,14 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_read(struct mhu_v3_x_dev_t *dev,
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_set(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t mask)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t mask)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_mbx_mdbcw_reg_t *mdbcw_reg;
     enum mhu_v3_x_error_t status;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_SET_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -543,7 +543,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_set(
 
     /* Doorbell channel mask not applicable for PBX */
     if(dev->frame != MHU_V3_X_MBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_SET_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
@@ -558,14 +558,14 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_set(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_clear(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t mask)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t mask)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_mbx_mdbcw_reg_t *mdbcw_reg;
     enum mhu_v3_x_error_t status;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_CLEAR_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -578,7 +578,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_clear(
 
     /* Doorbell channel mask not applicable for PBX */
     if(dev->frame != MHU_V3_X_MBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_CLEAR_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
@@ -593,14 +593,14 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_clear(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_get(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel, uint32_t *mask_status)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel, uint32_t *mask_status)
 {
     union _mhu_v3_x_frame_t *p_mhu;
     struct _mhu_v3_x_mbx_mdbcw_reg_t *mdbcw_reg;
     enum mhu_v3_x_error_t status;
 
     if ((dev == NULL) || (mask_status == NULL)) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_GET_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -613,7 +613,7 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_get(
 
     /* Doorbell channel mask not applicable for PBX */
     if(dev->frame != MHU_V3_X_MBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_DOORBELL_MASK_GET_INVALID_PARAM;
     }
 
     p_mhu = (union _mhu_v3_x_frame_t *)dev->base;
@@ -628,13 +628,13 @@ enum mhu_v3_x_error_t mhu_v3_x_doorbell_mask_get(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_enable(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
-     enum mhu_v3_x_channel_type_t ch_type)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel,
+    enum mhu_v3_x_channel_type_t ch_type)
 {
     enum mhu_v3_x_error_t status;
 
     if (dev == NULL) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_INTERRUPT_ENABLE_INVALID_PARAM;
     }
 
     /* Check if driver has been initialized */
@@ -647,7 +647,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_enable(
 
     /* Only doorbell channel is supported */
     if (ch_type != MHU_V3_X_CHANNEL_TYPE_DBCH) {
-        return MHU_V_3_X_ERR_UNSUPPORTED;
+        return MHU_V_3_X_ERR_INTERRUPT_ENABLE_UNSUPPORTED;
     }
 
     /* Enable the doorbell channel interrupt */
@@ -657,10 +657,14 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_enable(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_disable(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
-     enum mhu_v3_x_channel_type_t ch_type)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel,
+    enum mhu_v3_x_channel_type_t ch_type)
 {
     enum mhu_v3_x_error_t status;
+
+    if (dev == NULL) {
+        return MHU_V_3_X_ERR_INTERRUPT_DISABLE_INVALID_PARAM;
+    }
 
     /* Check if driver has been initialized */
     if (!(dev->is_initialized)) {
@@ -672,7 +676,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_disable(
 
     /* Only doorbell channel is supported */
     if (ch_type != MHU_V3_X_CHANNEL_TYPE_DBCH) {
-        return MHU_V_3_X_ERR_UNSUPPORTED;
+        return MHU_V_3_X_ERR_INTERRUPT_DISABLE_UNSUPPORTED;
     }
 
     /* Disable the doorbell channel interrupt */
@@ -682,10 +686,14 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_disable(
 }
 
 enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
-     struct mhu_v3_x_dev_t *dev, uint32_t channel,
-     enum mhu_v3_x_channel_type_t ch_type)
+    struct mhu_v3_x_dev_t *dev, uint8_t channel,
+    enum mhu_v3_x_channel_type_t ch_type)
 {
     enum mhu_v3_x_error_t status;
+
+    if (dev == NULL) {
+        return MHU_V_3_X_ERR_INTERRUPT_CLEAR_INVALID_PARAM;
+    }
 
     /* Check if driver has been initialized */
     if (!(dev->is_initialized)) {
@@ -697,7 +705,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
 
     /* Only doorbell channel is supported */
     if (ch_type != MHU_V3_X_CHANNEL_TYPE_DBCH) {
-        return MHU_V_3_X_ERR_UNSUPPORTED;
+        return MHU_V_3_X_ERR_INTERRUPT_CLEAR_UNSUPPORTED;
     }
 
     /*
@@ -705,7 +713,7 @@ enum mhu_v3_x_error_t mhu_v3_x_channel_interrupt_clear(
      * cleared manually.
      */
     if(dev->frame != MHU_V3_X_PBX_FRAME) {
-        return MHU_V_3_X_ERR_INVALID_PARAM;
+        return MHU_V_3_X_ERR_INTERRUPT_CLEAR_INVALID_PARAM;
     }
 
     /* Clear the postbox doorbell channel transfer acknowledge event */

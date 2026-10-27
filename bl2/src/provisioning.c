@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -17,6 +17,16 @@
 
 #define ASSEMBLY_AND_TEST_PROV_DATA_MAGIC 0xC0DEFEED
 
+#ifdef MCUBOOT_ROTPK_SIGN_POLICY
+/* Key policy for each ROTPK
+ * bit 0 corresponds to bl2_rotpk_0,
+ * bit 1 coresponds to bl2_rotpk_1,
+ * ...
+ * If bit set, key is compulsory else optional
+ */
+#define BL2_ROTPK_POLICIES 0b00000111
+#endif /* MCUBOOT_ROTPK_SIGN_POLICY */
+
 #ifdef MCUBOOT_SIGN_EC384
 #define PUB_KEY_HASH_SIZE (48)
 #define PUB_KEY_SIZE      (100) /* Size must be aligned to 4 Bytes */
@@ -33,6 +43,9 @@
 
 __PACKED_STRUCT bl2_assembly_and_test_provisioning_data_t {
     uint32_t magic;
+#ifdef MCUBOOT_ROTPK_SIGN_POLICY
+    uint32_t bl2_rotpk_policies;
+#endif /* MCUBOOT_ROTPK_SIGN_POLICY */
     uint8_t bl2_rotpk_0[PROV_ROTPK_DATA_SIZE];
     uint8_t bl2_rotpk_1[PROV_ROTPK_DATA_SIZE];
 #if (MCUBOOT_IMAGE_NUMBER > 2)
@@ -198,6 +211,10 @@ __PACKED_STRUCT bl2_assembly_and_test_provisioning_data_t {
 
 static const struct bl2_assembly_and_test_provisioning_data_t bl2_assembly_and_test_prov_data = {
     ASSEMBLY_AND_TEST_PROV_DATA_MAGIC,
+#ifdef MCUBOOT_ROTPK_SIGN_POLICY
+    BL2_ROTPK_POLICIES,
+#endif /* MCUBOOT_ROTPK_SIGN_POLICY */
+
 #if defined(MCUBOOT_SIGN_RSA)
 #if (MCUBOOT_SIGN_RSA_LEN == 2048)
     ASSEMBLY_AND_TEST_PROV_DATA_KIND_0, /* bl2 rotpk 0 */
@@ -273,18 +290,24 @@ void tfm_plat_provisioning_check_for_dummy_keys(void)
     memset(&iak_start, 0, sizeof(iak_start));
 }
 
-int tfm_plat_provisioning_is_required(void)
+enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_required)
 {
     enum tfm_plat_err_t err;
     enum plat_otp_lcs_t lcs;
+
+    if (provisioning_required == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(lcs), (uint8_t*)&lcs);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    return lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST
-        || lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
+    *provisioning_required = (lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST)
+                          || (lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING);
+
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t provision_assembly_and_test(void)
@@ -294,13 +317,13 @@ enum tfm_plat_err_t provision_assembly_and_test(void)
     err = tfm_plat_otp_write(PLAT_OTP_ID_BL2_ROTPK_0,
                              sizeof(bl2_assembly_and_test_prov_data.bl2_rotpk_0),
                              bl2_assembly_and_test_prov_data.bl2_rotpk_0);
-    if (err != TFM_PLAT_ERR_SUCCESS && err != TFM_PLAT_ERR_UNSUPPORTED) {
+    if ((err != TFM_PLAT_ERR_SUCCESS) && (err != TFM_PLAT_ERR_UNSUPPORTED)) {
         return err;
     }
     err = tfm_plat_otp_write(PLAT_OTP_ID_BL2_ROTPK_1,
                              sizeof(bl2_assembly_and_test_prov_data.bl2_rotpk_1),
                              bl2_assembly_and_test_prov_data.bl2_rotpk_1);
-    if (err != TFM_PLAT_ERR_SUCCESS && err != TFM_PLAT_ERR_UNSUPPORTED) {
+    if ((err != TFM_PLAT_ERR_SUCCESS) && (err != TFM_PLAT_ERR_UNSUPPORTED)) {
         return err;
     }
 #if (MCUBOOT_IMAGE_NUMBER > 2)
@@ -319,6 +342,16 @@ enum tfm_plat_err_t provision_assembly_and_test(void)
         return err;
     }
 #endif /* MCUBOOT_IMAGE_NUMBER > 3 */
+
+#ifdef MCUBOOT_ROTPK_SIGN_POLICY
+    /* Write the ROTPK policies */
+    err = tfm_plat_otp_write(PLAT_OTP_ID_BL2_ROTPK_POLICIES,
+                             sizeof(bl2_assembly_and_test_prov_data.bl2_rotpk_policies),
+                             (uint8_t *)&bl2_assembly_and_test_prov_data.bl2_rotpk_policies);
+    if ((err != TFM_PLAT_ERR_SUCCESS) && (err != TFM_PLAT_ERR_UNSUPPORTED)) {
+        return err;
+    }
+#endif /* MCUBOOT_ROTPK_SIGN_POLICY */
 
 #ifdef PLATFORM_PSA_ADAC_SECURE_DEBUG
     err = tfm_plat_otp_write(PLAT_OTP_ID_SECURE_DEBUG_PK,

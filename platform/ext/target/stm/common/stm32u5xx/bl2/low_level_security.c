@@ -8,7 +8,7 @@
   * @attention
   *
   * <h2><center>&copy; Copyright (c) 2021 STMicroelectronics.
-  * Copyright (c) 2017-2020 Arm Limited
+  * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
   * All rights reserved.</center></h2>
   *
   * This software component is licensed by ST under BSD 3-Clause license,
@@ -552,7 +552,7 @@ __attribute__((section(".BL2_NoHdp_Code")))
 void LL_SECU_UpdateRunTimeProtections(void)
 {
   /* Write Protect SRAM2 */
-  apply_wrp_sram2(BOOT_TFM_SHARED_DATA_BASE, BOOT_TFM_SHARED_DATA_SIZE);
+  apply_wrp_sram2(SHARED_BOOT_MEASUREMENT_BASE, SHARED_BOOT_MEASUREMENT_SIZE);
 
   /* Enable HDP protection to hide sensible boot material */
   enable_hdp_protection();
@@ -1584,8 +1584,8 @@ static void lock_bl2_shared_area(void)
   /* assumption shared area in SRAM2 in the last 8 Kbytes super block */
   /*  This area in SRAM 2 is updated BL2 and can be lock to avoid any changes */
   if (
-    (BOOT_TFM_SHARED_DATA_BASE >= S_RAM_ALIAS(_SRAM2_TOP - GTZC_MPCBB_SUPERBLOCK_SIZE))
-    && (BOOT_TFM_SHARED_DATA_SIZE <= GTZC_MPCBB_SUPERBLOCK_SIZE))
+    (SHARED_BOOT_MEASUREMENT_BASE >= S_RAM_ALIAS(_SRAM2_TOP - GTZC_MPCBB_SUPERBLOCK_SIZE))
+    && (SHARED_BOOT_MEASUREMENT_SIZE <= GTZC_MPCBB_SUPERBLOCK_SIZE))
   {
     __HAL_RCC_GTZC1_CLK_ENABLE();
     HAL_GTZC_MPCBB_LockConfig(S_RAM_ALIAS(_SRAM2_TOP - GTZC_MPCBB_SUPERBLOCK_SIZE),
@@ -1749,7 +1749,7 @@ RTC_HandleTypeDef RTCHandle;
 static void active_tamper(void)
 {
 #if 0
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 #endif
 #if (TFM_TAMPER_ENABLE == ALL_TAMPER)
     RTC_ActiveTampersTypeDef sAllTamper;
@@ -1899,7 +1899,7 @@ static void active_tamper(void)
             Error_Handler();
         }
         FIH_CALL(boot_fih_memequal, fih_rc,(void *)&TamperSecureConf, (void *)&TamperSecureConfGet, sizeof(TamperSecureConf));
-        if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                 Error_Handler();
         }
 #endif
@@ -1911,7 +1911,7 @@ static void active_tamper(void)
             Error_Handler();
         }
         FIH_CALL(boot_fih_memequal, fih_rc,(void *)&TamperPrivConf, (void *)&TamperPrivConfGet, sizeof(TamperPrivConf));
-        if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
+        if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
                 Error_Handler();
         }
 #endif

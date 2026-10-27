@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 # Copyright (c) 2021-2023 Cypress Semiconductor Corporation (an Infineon
 # company) or an affiliate of Cypress Semiconductor Corporation. All rights
 # reserved.
@@ -11,29 +11,37 @@
 cmake_minimum_required(VERSION 3.21)
 
 if(PSA_FRAMEWORK_HAS_MM_IOVEC)
-    message(NOTICE "**** MM-IOVEC is enabled for memory and runtime optimizations for larger buffers, ****\n"
-                   "**** but reduces mitigation for common security vulnerabilities. ****\n"
-                   "**** Check FF-M 1.1 https://developer.arm.com/documentation/aes0039/latest for more details. ****")
+    message(NOTICE "\n"
+                   "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
+                   "  MM-IOVEC is enabled for memory and runtime optimizations for larger buffers,\n"
+                   "  but reduces mitigation for common security vulnerabilities. Check FF-M v1.1\n"
+                   "  https://developer.arm.com/documentation/aes0039/latest for more details.\n"
+                   "  When used with higher isolation levels, make sure the MPU is aligned correctly.\n"
+                   "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n")
 endif()
 
 add_library(tfm_spm STATIC)
-add_library(tfm_spm_defs INTERFACE)
 add_library(tfm_boot_status INTERFACE)
-add_library(tfm_arch INTERFACE)
 
 add_dependencies(tfm_spm manifest_tool)
 
-# Generate TF-M version
+# Get current time as a timestamp
+string(TIMESTAMP BUILD_TIMESTAMP "%a %d %b %Y %H:%M:%S" UTC)
+
+# Generate TF-M version and timestamp strings
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/include/tfm_version.h.in
                ${CMAKE_BINARY_DIR}/generated/secure_fw/spm/include/tfm_version.h)
 
 target_include_directories(tfm_spm
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/core
+        .
+        include
+        core
+        core/arch
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/boot>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/interface>
     PRIVATE
-        ${CMAKE_SOURCE_DIR}
         ${CMAKE_SOURCE_DIR}/secure_fw/include
         ${CMAKE_SOURCE_DIR}/secure_fw/partitions/lib/runtime
         ${CMAKE_BINARY_DIR}/generated
@@ -45,7 +53,6 @@ target_sources(tfm_spm
     PRIVATE
         core/tfm_boot_data.c
         core/utilities.c
-        $<$<NOT:$<STREQUAL:${TFM_SPM_LOG_LEVEL},TFM_SPM_LOG_LEVEL_SILENCE>>:core/spm_log.c>
         core/arch/tfm_arch.c
         core/main.c
         core/spm_ipc.c
@@ -53,6 +60,7 @@ target_sources(tfm_spm
         core/psa_api.c
         core/psa_call_api.c
         $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:core/mailbox_agent_api.c>
+        $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:core/tfm_rpc.c>
         core/psa_version_api.c
         core/psa_read_write_skip_api.c
         $<$<BOOL:${PSA_FRAMEWORK_HAS_MM_IOVEC}>:core/psa_mmiovec_api.c>
@@ -76,29 +84,14 @@ target_sources(tfm_spm
         $<$<STREQUAL:${TFM_SYSTEM_ARCHITECTURE},armv6-m>:core/arch/tfm_arch_v6m_v7m.c>
         $<$<STREQUAL:${TFM_SYSTEM_ARCHITECTURE},armv7-m>:core/arch/tfm_arch_v6m_v7m.c>
         ${CMAKE_SOURCE_DIR}/platform/ext/common/tfm_hal_nvic.c
-)
-
-target_include_directories(tfm_spm_defs
-    INTERFACE
-        ${CMAKE_CURRENT_SOURCE_DIR}/core
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/boot>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/interface>
-        ${CMAKE_CURRENT_SOURCE_DIR}/core/arch
+        $<$<BOOL:${TFM_MULTI_CORE_TOPOLOGY}>:${CMAKE_BINARY_DIR}/generated/interface/src/ns_mailbox_client_id.c>
 )
 
 target_link_libraries(tfm_spm
-    PUBLIC
-        tfm_arch
-        tfm_spm_defs
     PRIVATE
         platform_s
-        tfm_boot_status
-        tfm_config
         tfm_partitions
-        tfm_fih_headers
         tfm_sprt
-        $<$<NOT:$<STREQUAL:${TFM_FIH_PROFILE},OFF>>:tfm_fih>
 )
 
 target_compile_definitions(tfm_spm
@@ -111,6 +104,14 @@ target_compile_definitions(tfm_spm
         $<$<STREQUAL:${CONFIG_TFM_FLOAT_ABI},hard>:CONFIG_TFM_FLOAT_ABI=2>
         $<$<STREQUAL:${CONFIG_TFM_FLOAT_ABI},soft>:CONFIG_TFM_FLOAT_ABI=0>
         $<$<BOOL:${CONFIG_TFM_STACK_WATERMARKS}>:CONFIG_TFM_STACK_WATERMARKS>
+        $<$<STREQUAL:${CONFIG_TFM_BRANCH_PROTECTION_FEAT},BRANCH_PROTECTION_NONE>:BRANCH_PROTECTION_CONTROL=0>
+        $<$<STREQUAL:${CONFIG_TFM_BRANCH_PROTECTION_FEAT},BRANCH_PROTECTION_STANDARD>:BRANCH_PROTECTION_CONTROL=1>
+        $<$<STREQUAL:${CONFIG_TFM_BRANCH_PROTECTION_FEAT},BRANCH_PROTECTION_PACRET>:BRANCH_PROTECTION_CONTROL=2>
+        $<$<STREQUAL:${CONFIG_TFM_BRANCH_PROTECTION_FEAT},BRANCH_PROTECTION_PACRET_LEAF>:BRANCH_PROTECTION_CONTROL=2>
+        $<$<STREQUAL:${CONFIG_TFM_BRANCH_PROTECTION_FEAT},BRANCH_PROTECTION_BTI>:BRANCH_PROTECTION_CONTROL=3>
+        $<$<BOOL:${PLATFORM_PSA_ADAC_SECURE_DEBUG}>:PLATFORM_PSA_ADAC_SECURE_DEBUG>
+        $<$<BOOL:${CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS}>:CONFIG_TFM_REUSE_COPY_AREA_FOR_SP_STACKS>
+        $<$<BOOL:${TFM_TZ_REENTRANCY_CHECK}>:TFM_TZ_REENTRANCY_CHECK>
 )
 
 target_compile_options(tfm_spm
@@ -124,20 +125,13 @@ set_source_files_properties(tfm_secure_api.c
     PROPERTIES
         COMPILE_FLAGS
             $<$<C_COMPILER_ID:ARMClang>:-Wno-implicit-function-declaration>
-            $<$<C_COMPILER_ID:GNU>:-Wno-implicit-function-declaration>
+            $<$<C_COMPILER_ID:GNU,Clang>:-Wno-implicit-function-declaration>
             $<$<C_COMPILER_ID:IAR>:>
 )
 
 target_compile_definitions(tfm_config
     INTERFACE
         $<$<OR:$<BOOL:${CONFIG_TFM_SPM_BACKEND_IPC}>,$<BOOL:${CONFIG_TFM_CONNECTION_BASED_SERVICE_API}>>:CONFIG_TFM_CONNECTION_POOL_ENABLE>
-)
-
-############################ TFM arch ##########################################
-
-target_include_directories(tfm_arch
-    INTERFACE
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core/arch>
 )
 
 ############################ Boot Status #######################################

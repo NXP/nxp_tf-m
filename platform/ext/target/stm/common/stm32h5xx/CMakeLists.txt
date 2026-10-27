@@ -24,19 +24,16 @@ target_compile_definitions(platform_region_defs
 
 #========================= Platform common defs ===============================#
 target_add_scatter_file(tfm_s
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:ARMClang>>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/armclang/tfm_common_s.sct>
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:GNU>>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/gcc/tfm_common_s.ld>
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:IAR>>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/iar/tfm_common_s.icf>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:ARMClang>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/armclang/tfm_isolation_l3.sct>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:GNU>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/gcc/tfm_isolation_l3.ld>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:IAR>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/iar/tfm_isolation_l3.icf>
+    $<$<C_COMPILER_ID:ARMClang>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/armclang/tfm_common_s.sct>
+    $<$<C_COMPILER_ID:GNU>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/gcc/tfm_common_s.ld>
+    $<$<C_COMPILER_ID:IAR>:${CMAKE_CURRENT_SOURCE_DIR}/Device/Source/iar/tfm_common_s.icf>
 )
 
 if(BL2)
     target_add_scatter_file(bl2
-        $<$<C_COMPILER_ID:GNU>:${STM_COMMON_DIR}/hal/template/gcc/bl2.ld>
-        $<$<C_COMPILER_ID:ARMClang>:${STM_COMMON_DIR}/hal/template/armclang/bl2.sct>
-        $<$<C_COMPILER_ID:IAR>:${STM_COMMON_DIR}/hal/template/iar/bl2.icf>
+        $<$<C_COMPILER_ID:GNU>:${STM_COMMON_DIR}/stm32h5xx/template/gcc/bl2.ld>
+        $<$<C_COMPILER_ID:ARMClang>:${STM_COMMON_DIR}/stm32h5xx/template/armclang/bl2.sct>
+        $<$<C_COMPILER_ID:IAR>:${STM_COMMON_DIR}/stm32h5xx/template/iar/bl2.icf>
     )
 endif()
 
@@ -87,6 +84,7 @@ target_sources(platform_s
         ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_pka.c
         ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_cryp.c
         ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_cryp_ex.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_icache.c
         ${STM_COMMON_DIR}/hal/Native_Driver/low_level_rng.c
 )
 
@@ -154,9 +152,27 @@ if(BL2)
             ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_rtc_ex.c
             ${CMAKE_CURRENT_SOURCE_DIR}/hal/Src/stm32h5xx_hal_icache.c
             ${STM_COMMON_DIR}/hal/Native_Driver/low_level_rng.c
-            ${STM_COMMON_DIR}/hal/provision/otp_provision.c
-            ${STM_COMMON_DIR}/hal/provision/nvm_init.c
-            ${STM_COMMON_DIR}/hal/provision/nvmcnt_init.c
+    )
+
+    # Add sources TF-PSA-Crypto for BL2
+    target_sources(bl2
+        PRIVATE
+            ${TF_PSA_CRYPTO_PATH}/utilities/constant_time.c
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/cipher.c
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/cipher_wrap.c
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_cipher.c
+    )
+
+    target_include_directories(bl2
+        PRIVATE
+            ${TF_PSA_CRYPTO_PATH}/utilities
+            ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
+    )
+
+    # for BL2 Crypto: provide mbedtls_psa_external_get_random()
+    target_sources(bl2_crypto
+        PRIVATE
+            ${STM_COMMON_DIR}/hal/accelerator/rng.c
     )
 
     target_compile_options(platform_bl2
@@ -172,13 +188,6 @@ if(BL2)
         PRIVATE
             ${STM_COMMON_DIR}/hal/Native_Driver/tick.c
             ${CMAKE_CURRENT_SOURCE_DIR}/bl2/stm32h5xx_hal_msp.c
-    )
-
-    # Required because Mbed TLS PSA crypto headers require the configuration to be
-    # available when including the header itself
-    target_link_libraries(platform_bl2
-        PUBLIC
-            bl2_mbedcrypto_config
     )
 
 endif()

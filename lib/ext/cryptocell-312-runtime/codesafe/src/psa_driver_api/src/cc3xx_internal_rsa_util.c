@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -35,7 +35,9 @@
 #endif
 
 /* To be able to include the PSA style configuration */
-#include "mbedtls/build_info.h"
+#include "tf-psa-crypto/build_info.h"
+
+#if defined(PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY)
 
 /*  This function checks if the first byte of a pointer is zero and
  *  skips it when it is. We need this when we convert a PSA RSA key
@@ -648,6 +650,8 @@ end:
 
     return cc3xx_rsa_cc_error_to_psa_error(cc_err);
 }
+
+#endif /* PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY */
 
 psa_status_t cc3xx_rsa_cc_error_to_psa_error(CCError_t cc_error)
 {

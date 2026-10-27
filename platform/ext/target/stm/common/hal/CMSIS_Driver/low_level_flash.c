@@ -22,10 +22,19 @@
 #include "stm32hal.h"
 #include <stdio.h>
 #include "board.h"
+#include "boot_hal_cfg.h"
 
 #ifndef ARG_UNUSED
 #define ARG_UNUSED(arg)  ((void)arg)
 #endif /* ARG_UNUSED */
+
+/* Private typedef -----------------------------------------------------------*/
+/* Private constants ---------------------------------------------------------*/
+/** @addtogroup ICACHE_Private_Constants ICACHE Private Constants
+  * @{
+  */
+#define ICACHE_INVALIDATE_TIMEOUT_VALUE        1U   /* 1ms */
+#define ICACHE_DISABLE_TIMEOUT_VALUE           1U   /* 1ms */
 
 /* config for flash driver */
 /*
@@ -225,11 +234,13 @@ static bool is_erase_aligned(struct arm_flash_dev_t *flash_dev,
   * \return       Returns true if param is aligned to sector_unit, false
   *               otherwise.
   */
+#if defined (FLASH_BANK_2)
 static uint32_t bank_number(struct arm_flash_dev_t *flash_dev,
                             uint32_t param)
 {
-  return ((param >= (FLASH_TOTAL_SIZE / 2)) ? 2 : 1);
+  return ((param >= (FLASH_TOTAL_SIZE / 2)) ? FLASH_BANK_2 : FLASH_BANK_1);
 }
+#endif /*FLASH_BANK_2*/
 
 /**
   * \brief        compute page number.
@@ -412,6 +423,81 @@ static int32_t Flash_ReadData(uint32_t addr, void *data, uint32_t cnt)
   }
 }
 
+#ifdef TFM_ICACHE_ENABLE
+#define HAL_ICACHE_MODULE_ENABLED
+static int stm32_icache_disable(void)
+{
+  int status = 0;
+  uint32_t tickstart;
+
+  /* Clear BSYENDF flag first and then disable the instruction cache
+   * that starts a cache invalidation procedure
+   */
+  CLEAR_BIT(ICACHE->FCR, ICACHE_FCR_CBSYENDF);
+
+  HAL_ICACHE_Disable();
+
+  /* Get tick */
+  tickstart = HAL_GetTick();
+
+  /* Wait for instruction cache to get disabled */
+  while (HAL_ICACHE_IsEnabled()) {
+    if ((HAL_GetTick() - tickstart) >
+            ICACHE_DISABLE_TIMEOUT_VALUE) {
+      /* New check to avoid false timeout detection in case
+       * of preemption.
+       */
+      if (HAL_ICACHE_IsEnabled()) {
+        status = ARM_DRIVER_ERROR_TIMEOUT;
+        break;
+      }
+    }
+  }
+
+  return status;
+}
+
+static void stm32_icache_enable(void)
+{
+  HAL_ICACHE_Enable();
+}
+
+static int icache_wait_for_invalidate_complete(void)
+{
+  int status = ARM_DRIVER_ERROR;
+  uint32_t tickstart;
+
+  /* Check if ongoing invalidation operation */
+  if (__HAL_ICACHE_GET_FLAG(ICACHE_FLAG_BUSY)) {
+    /* Get tick */
+    tickstart = HAL_GetTick();
+
+    /* Wait for end of cache invalidation */
+    while (!__HAL_ICACHE_GET_FLAG(ICACHE_FLAG_BUSYEND)) {
+      if ((HAL_GetTick() - tickstart) >
+          ICACHE_INVALIDATE_TIMEOUT_VALUE) {
+        break;
+      }
+    }
+  }
+
+  /* Clear any pending flags */
+  if (__HAL_ICACHE_GET_FLAG(ICACHE_FLAG_BUSYEND)) {
+    __HAL_ICACHE_CLEAR_FLAG(ICACHE_FLAG_BUSYEND);
+    status = 0;
+  } else {
+    status = ARM_DRIVER_ERROR_TIMEOUT;
+  }
+
+  if (__HAL_ICACHE_GET_FLAG(ICACHE_FLAG_ERROR)) {
+    __HAL_ICACHE_CLEAR_FLAG(ICACHE_FLAG_ERROR);
+    status = ARM_DRIVER_ERROR;
+  }
+
+  return status;
+}
+#endif // TFM_ICACHE_ENABLE
+
 static int32_t Flash_ProgramData(uint32_t addr,
                                  const void *data, uint32_t cnt)
 {
@@ -474,18 +560,36 @@ static int32_t Flash_ProgramData(uint32_t addr,
     return ARM_DRIVER_ERROR_PARAMETER;
   }
 
-  HAL_FLASH_Unlock();
+#ifdef TFM_ICACHE_ENABLE
+  /* Disable icache, this will start the invalidation procedure.
+    * All changes(erase/write) to flash memory should happen when
+    * i-cache is disabled. A write to flash performed without
+    * disabling i-cache will set ERRF error flag in SR register.
+    */
+  stm32_icache_disable();
+#endif /* TFM_ICACHE_ENABLE */
+
+  if (is_range_secure(&ARM_FLASH0_DEV, addr, cnt)) {
+    HAL_FLASH_Unlock_SEC();
+  } else {
+    HAL_FLASH_Unlock_NS();
+  }
+
   ARM_FLASH0_STATUS.busy = DRIVER_STATUS_BUSY;
   do
   {
 #if FLASH0_PROG_UNIT == 0x8
-    /* dword api*/
-    uint64_t dword;
-    memcpy(&dword, (void *)((uint32_t)data + loop), sizeof(dword));
-    if (dword != -1)
-        err = HAL_FLASH_Program(write_type, (flash_base + addr), dword);
+    /* doubleword api*/
+    uint32_t dword[2];
+    memcpy(dword, (void *)((uint32_t)data + loop), sizeof(dword));
+    if ((dword[0] != -1) || (dword[1] != -1))
+    {
+      err = HAL_FLASH_Program(write_type, (flash_base + addr), (uint32_t)&dword[0]);
+    }
     else
+	{
         err = HAL_OK;
+	}
 #elif FLASH0_PROG_UNIT == 0x10
     /* quadword api*/
     uint64_t dword[2];
@@ -502,7 +606,22 @@ static int32_t Flash_ProgramData(uint32_t addr,
   } while ((loop != cnt) && (err == HAL_OK));
 
   ARM_FLASH0_STATUS.busy = DRIVER_STATUS_IDLE;
-  HAL_FLASH_Lock();
+
+  if (is_range_secure(&ARM_FLASH0_DEV, addr, cnt)) {
+    HAL_FLASH_Lock_SEC();
+  } else {
+    HAL_FLASH_Lock_NS();
+  }
+
+#ifdef TFM_ICACHE_ENABLE
+  icache_wait_for_invalidate_complete();
+
+  /* I-cache should be enabled only after the
+    * invalidation is complete.
+    */
+  stm32_icache_enable();
+#endif /* TFM_ICACHE_ENABLE */
+
   /* compare data written */
 #ifdef CHECK_WRITE
   if ((err == HAL_OK) && memcmp(dest, data, cnt))
@@ -552,14 +671,14 @@ static int32_t Flash_EraseSector(uint32_t addr)
 #if defined (__ARM_FEATURE_CMSE) && (__ARM_FEATURE_CMSE == 3U)
   if (is_range_secure(&ARM_FLASH0_DEV, addr, 4))
   {
-#if defined(STM32H573xx)
+#if defined(FLASH_TYPEERASE_SECTORS)
     EraseInit.TypeErase = FLASH_TYPEERASE_SECTORS;
 #else
     EraseInit.TypeErase = FLASH_TYPEERASE_PAGES;
 #endif
   }
   else
-#if defined(STM32H573xx)
+#if defined(FLASH_TYPEERASE_SECTORS_NS)
     EraseInit.TypeErase = FLASH_TYPEERASE_SECTORS_NS;
 #else
     EraseInit.TypeErase = FLASH_TYPEERASE_PAGES_NS;
@@ -569,24 +688,56 @@ static int32_t Flash_EraseSector(uint32_t addr)
 #endif /* defined (__ARM_FEATURE_CMSE) && (__ARM_FEATURE_CMSE == 3U) */
   /*  fix me assume dual bank, reading DBANK in OPTR in Flash init is better */
   /*  flash size in  DB256K in OPTR */
+#if defined (FLASH_BANK_2)
+  /*  fix me assume dual bank, reading DBANK in OPTR in Flash init is better */
+  /*  flash size in  DB256K in OPTR */
   EraseInit.Banks = bank_number(&ARM_FLASH0_DEV, addr);
+#endif /*FLASH_BANK_2*/
 
-#if defined(STM32H573xx)
+#if defined(FLASH_SECTOR_SIZE)
     EraseInit.NbSectors = FLASH0_SECTOR_SIZE / FLASH_SECTOR_SIZE;
 #else
     EraseInit.NbPages = FLASH0_SECTOR_SIZE / FLASH_PAGE_SIZE;
 #endif
-#if defined(STM32H573xx)
+#if defined(FLASH_SECTOR_SIZE)
     EraseInit.Sector = page_number(&ARM_FLASH0_DEV, addr);
 #else
     EraseInit.Page = page_number(&ARM_FLASH0_DEV, addr);
 #endif
+
+#ifdef TFM_ICACHE_ENABLE
+  /* Disable icache, this will start the invalidation procedure.
+    * All changes(erase/write) to flash memory should happen when
+    * i-cache is disabled. A write to flash performed without
+    * disabling i-cache will set ERRF error flag in SR register.
+    */
+  stm32_icache_disable();
+#endif /* TFM_ICACHE_ENABLE */
+
   ARM_FLASH0_STATUS.error = DRIVER_STATUS_NO_ERROR;
-  HAL_FLASH_Unlock();
+  if (is_range_secure(&ARM_FLASH0_DEV, addr, 4)) {
+    HAL_FLASH_Unlock_SEC();
+  } else {
+    HAL_FLASH_Unlock_NS();
+  }
   ARM_FLASH0_STATUS.busy = DRIVER_STATUS_BUSY;
   err = HAL_FLASHEx_Erase(&EraseInit, &pageError);
   ARM_FLASH0_STATUS.busy = DRIVER_STATUS_IDLE;
-  HAL_FLASH_Lock();
+  if (is_range_secure(&ARM_FLASH0_DEV, addr, 4)) {
+    HAL_FLASH_Lock_SEC();
+  } else {
+    HAL_FLASH_Lock_NS();
+  }
+
+#ifdef TFM_ICACHE_ENABLE
+  icache_wait_for_invalidate_complete();
+
+  /* I-cache should be enabled only after the
+    * invalidation is complete.
+    */
+  stm32_icache_enable();
+#endif /* TFM_ICACHE_ENABLE */
+
 #ifdef DEBUG_FLASH_ACCESS
   if (err != HAL_OK)
   {

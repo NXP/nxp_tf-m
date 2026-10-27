@@ -21,11 +21,19 @@ Chris Brand
     :email: `Chris.Brand@cypress.com <chris.brand@cypress.com>`__
     :github: `UEWBot <https://github.com/UEWBot>`__
 
+David Hu
+    :email: `David.Hu2@arm.com <David.Hu2@arm.com>`__
+    :github: `davidhuziji <https://github.com/davidhuziji>`__
+
+Nicola Mazzucato
+    :email: `nicola.mazzucato@arm.com <nicola.mazzucato@arm.com>`__
+    :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
+
 Code owners
 ===========
 
-Bootloader and FWU
-~~~~~~~~~~~~~~~~~~
+Bootloader
+----------
 
 Tamas Ban
     :email: `Tamas.Ban@arm.com <Tamas.Ban@arm.com>`__
@@ -35,43 +43,65 @@ David Vincze
     :email: `David.Vincze@arm.com <David.Vincze@arm.com>`__
     :github: `davidvincze <https://github.com/davidvincze>`__
 
+Firmware Update (FWU)
+---------------------
+
+Maulik Patel
+    :email: `Maulik.Patel@arm.com <Maulik.Patel@arm.com>`__
+    :github: `maulik-arm <https://github.com/maulik-arm>`__
+
 BL1 immutable bootloader
-~~~~~~~~~~~~~~~~~~~~~~~~
+------------------------
 
 Raef Coles
     :email: `Raef.Coles@arm.com <Raef.Coles@arm.com>`__
     :github: `RcColes <https://github.com/RcColes>`__
 
 Secure Storage
-~~~~~~~~~~~~~~
+--------------
 
-Jamie Fox
-    :email: `jamie.fox@arm.com <jamie.fox@arm.com>`__
-    :github: `jf549 <https://github.com/jf549>`__
+Matthew Dalzell
+    :email: `Matthew.Dalzell@arm.com <Matthew.Dalzell@arm.com>`__
+    :github: `mdalzellarm <https://github.com/mdalzellarm>`__
 
 Crypto
-~~~~~~
+------
 
 Antonio de Angelis
     :email: `Antonio.deAngelis@arm.com <Antonio.deAngelis@arm.com>`__
     :github: `adeaarm <https://github.com/adeaarm>`__
 
+David Vincze
+    :email: `David.Vincze@arm.com <David.Vincze@arm.com>`__
+    :github: `davidvincze <https://github.com/davidvincze>`__
+
 Framework (SPM, etc.)
-~~~~~~~~~~~~~~~~~~~~~
+---------------------
 
 Nicola Mazzucato
     :email: `Nicola.Mazzucato@arm.com <Nicola.Mazzucato@arm.com>`__
     :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
 
 Attestation
-~~~~~~~~~~~
+-----------
 
 Maulik Patel
     :email: `Maulik.Patel@arm.com <Maulik.Patel@arm.com>`__
     :github: `maulik-arm <https://github.com/maulik-arm>`__
 
+Mudit Sharma
+    :email: `Mudit.Sharma@arm.com <Mudit.Sharma@arm.com>`__
+    :github: `muditsharmaa-arm <https://github.com/muditsharmaa-arm>`__
+
+Platform Partition
+------------------
+
+Nicola Mazzucato
+    :email: `Nicola.Mazzucato@arm.com <Nicola.Mazzucato@arm.com>`__
+    :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
+
 Build System
-~~~~~~~~~~~~
+------------
 
 Raef Coles
     :email: `Raef.Coles@arm.com <Raef.Coles@arm.com>`__
@@ -82,17 +112,27 @@ Anton Komlev
     :github: `Anton-TF <https://github.com/Anton-TF>`__
 
 Tests
-~~~~~
+-----
 
 Matthew Dalzell
     :email: `Matthew.Dalzell@arm.com <Matthew.Dalzell@arm.com>`__
     :github: `mdalzellarm <https://github.com/mdalzellarm>`__
 
-Arm Platforms
-~~~~~~~~~~~~~
+SCMI Partition (TF-M-Extras)
+----------------------------
 
-MPS2, MPS3, MPS4, Musca(B1,S1)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Nicola Mazzucato
+    :email: `Nicola.Mazzucato@arm.com <Nicola.Mazzucato@arm.com>`__
+    :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
+
+Platform Owners
+===============
+
+Arm
+---
+
+MPS2, MPS3, MPS4, Musca-B1
+^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 David Hazi
     :email: `David.Hazi@arm.com <david.hazi@arm.com>`__
@@ -101,9 +141,9 @@ David Hazi
 Corstone1000
 ^^^^^^^^^^^^
 
-Xueliang Zhong
-    :email: `Xueliang.Zhong@arm.com <xueliang.zhong@arm.com>`__
-    :github: `xueliang-zhong <https://github.com/xueliang-zhong-arm>`__
+Hugues Kamba Mpiana
+    :email: `Hugues.KambaMpiana@arm.com <hugues.kambampiana@arm.com>`__
+    :github: `hugueskamba <https://github.com/hugueskamba>`__
 
 Emekcan Aras
     :email: `Emekcan.Aras@arm.com <emekcan.aras@arm.com>`__
@@ -112,71 +152,93 @@ Emekcan Aras
 RSE
 ^^^
 
-Jamie Fox
-    :email: `jamie.fox@arm.com <jamie.fox@arm.com>`__
-    :github: `jf549 <https://github.com/jf549>`__
+Raef Coles
+    :email: `Raef.Coles@arm.com <Raef.Coles@arm.com>`__
+    :github: `RcColes <https://github.com/RcColes>`__
 
-NXP Platforms
-~~~~~~~~~~~~~
+Antonio de Angelis
+    :email: `Antonio.deAngelis@arm.com <Antonio.deAngelis@arm.com>`__
+    :github: `adeaarm <https://github.com/adeaarm>`__
 
-Andrej Butok
-    :email: `Andrey.Butok@nxp.com <andrey.butok@nxp.com>`__
-    :github: `butok <https://github.com/butok>`__
+Arm Automotive RD
+^^^^^^^^^^^^^^^^^
 
-STM Platforms: DISCO_L562QE, NUCLEO_L552ZE_Q
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Diego Sueiro
+    :email: `diego.sueiro@arm.com <diego.sueiro@arm.com>`__
+    :github: `diego-sueiro <https://github.com/diego-sueiro>`__
 
-Michel JAOUEN
-    :email: `Michel.Jaouen@st.com <michel.jaouen@st.com>`__
-    :github: `jamike <https://github.com/jamike>`__
+Peter Hoyes
+    :email: `peter.hoyes@arm.com <peter.hoyes@arm.com>`__
+    :github: `hoyes <https://github.com/hoyes>`__
 
+Ziad Elhanafy
+   :email: `ziad.elhanafy@arm.com <ziad.elhanafy@arm.com>`__
+   :github: `ZiadElhanafy <https://github.com/ZiadElhanafy>`__
 
-Infineon/Cypress Platforms
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+NXP
+---
+
+Ruchika Gupta
+    :email: `ruchika.gupta_1@nxp.com <ruchika.gupta_1@nxp.com>`__
+    :github: `ruchi393 <https://github.com/ruchi393>`__
+
+STM
+---
+
+Ronan Gabou
+    :email: `ronan.gabou@st.com <ronan.gabou@st.com>`__
+    :github: `RGASTM <https://github.com/RGASTM>`__
+
+Marc Jacob
+    :email: `marc.jacob@st.com <marc.jacob@st.com>`__
+    :github: `MJASTM <https://github.com/MJASTM>`__
+
+Infineon/Cypress
+----------------
 
 Chris Brand
     :email: `Chris Brand@cypress.com <chris.brand@cypress.com>`__
     :github: `UEWBot <https://github.com/UEWBot>`__
 
-Laird Connectivity Platforms:
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Greg Leach
-    :email: `Greg.Leach@lairdconnect.com <greg.leach@lairdconnect.com>`__
-    :github: `greg-leach <https://github.com/greg-leach>`__
-
-Nordic Semiconductor Platforms
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Nordic Semiconductor
+--------------------
 
 Georgios Vasilakis
     :email: `georgios.vasilakis@nordicsemi.no <georgios.vasilakis@nordicsemi.no>`__
     :github: `Vge0rge <https://github.com/Vge0rge>`__
 
-
-Nuvoton Platform:
-~~~~~~~~~~~~~~~~~
+Nuvoton
+-------
 
 WS Chang
     :email: `MS20 WSChang0@nuvoton.com <wschang0@nuvoton.com>`__
     :github: `wschang0 <https://github.com/wschang0>`__
 
-
-ArmChina Platform:
-~~~~~~~~~~~~~~~~~~
+ArmChina
+--------
 
 Jidong Mei
     :email: `Jidong.Mei@armchina.com <Jidong.Mei@armchina.com>`__
     :github: `JidongMei <https://github.com/JidongMei>`__
 
-Raspberry Pi Platform:
-~~~~~~~~~~~~~~~~~~~~~~
+Raspberry Pi
+------------
 
 William Vinnicombe
     :email: `William.Vinnicombe@raspberrypi.com <william.vinnicombe@raspberrypi.com>`__
     :github: `Raspberry Pi <https://github.com/raspberrypi>`__
 
-=============
+Analog Devices Platform
+-----------------------
+
+Sadik Ozer
+    :email: `Sadik.Ozer@analog.com <Sadik.Ozer@analog.com>`__
+    :github: `ozersa <https://github.com/ozersa>`__
+
+-------------
 
 .. _Project Maintenance Process: https://trusted-firmware-docs.readthedocs.io/en/latest/generic_processes/project_maintenance_process.html
 
-*Copyright (c) 2017-2024, Arm Limited. All rights reserved.*
+*SPDX-License-Identifier: BSD-3-Clause*
+
+*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors*

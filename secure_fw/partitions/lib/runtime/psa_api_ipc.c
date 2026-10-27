@@ -12,6 +12,11 @@
 #include "sprt_partition_metadata_indicator.h"
 #include "runtime_defs.h"
 
+#ifdef CONFIG_TFM_BACKTRACE_ON_CORE_PANIC
+#include "tfm_log_unpriv.h"
+#include "backtrace.h"
+#endif
+
 uint32_t psa_framework_version(void)
 {
     return PART_METADATA()->psa_fns->psa_framework_version();
@@ -58,13 +63,16 @@ void psa_write(psa_handle_t msg_handle, uint32_t outvec_idx,
     PART_METADATA()->psa_fns->psa_write(msg_handle, outvec_idx, buffer, num_bytes);
 }
 
-void psa_reply(psa_handle_t msg_handle, psa_status_t retval)
+void psa_reply(psa_handle_t msg_handle, psa_status_t status)
 {
-    PART_METADATA()->psa_fns->psa_reply(msg_handle, retval);
+    PART_METADATA()->psa_fns->psa_reply(msg_handle, status);
 }
 
 void psa_panic(void)
 {
+#ifdef CONFIG_TFM_BACKTRACE_ON_CORE_PANIC
+    tfm_dump_backtrace(__func__, tfm_log_unpriv);
+#endif
     PART_METADATA()->psa_fns->psa_panic();
 }
 
@@ -102,7 +110,7 @@ void psa_clear(void)
 }
 #endif /* CONFIG_TFM_DOORBELL_API == 1 */
 
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
 void psa_irq_enable(psa_signal_t irq_signal)
 {
     PART_METADATA()->psa_fns->psa_irq_enable(irq_signal);
@@ -141,7 +149,7 @@ void psa_unmap_invec(psa_handle_t msg_handle, uint32_t invec_idx)
 
 void *psa_map_outvec(psa_handle_t msg_handle, uint32_t outvec_idx)
 {
-    PART_METADATA()->psa_fns->psa_map_outvec(msg_handle, outvec_idx);
+    return PART_METADATA()->psa_fns->psa_map_outvec(msg_handle, outvec_idx);
 }
 
 void psa_unmap_outvec(psa_handle_t msg_handle, uint32_t outvec_idx, size_t len)
@@ -161,7 +169,7 @@ psa_status_t agent_psa_call(psa_handle_t handle,
 }
 
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
-psa_handle_t agent_psa_connect(uint32_t sid, uint32_t version,
+psa_status_t agent_psa_connect(uint32_t sid, uint32_t version,
                                int32_t ns_client_id, const void *client_data)
 {
     return PART_METADATA()->psa_fns->agent_psa_connect(sid, version,

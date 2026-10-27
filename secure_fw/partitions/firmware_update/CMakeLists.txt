@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2021-2022, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -38,16 +38,22 @@ target_sources(tfm_partitions
 )
 
 # The bootloader specific configuration.
-if ((NOT TFM_FWU_BOOTLOADER_LIB) OR (NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/bootloader/${TFM_FWU_BOOTLOADER_LIB}))
-    message(FATAL_ERROR "TFM_FWU_BOOTLOADER_LIB invalid")
+if(TFM_FWU_BOOTLOADER_LIB STREQUAL "mcuboot")
+    add_subdirectory(bootloader/${TFM_FWU_BOOTLOADER_LIB})
+else()
+    # Use platform specific bootloader configuration if present.
+    if ((NOT TFM_FWU_BOOTLOADER_LIB) OR (NOT EXISTS ${TFM_FWU_BOOTLOADER_LIB}))
+        message(FATAL_ERROR "TFM_FWU_BOOTLOADER_LIB invalid")
+    endif()
+    add_subdirectory(${TFM_FWU_BOOTLOADER_LIB} ${CMAKE_CURRENT_BINARY_DIR}/${TFM_FWU_BOOTLOADER_LIB})
 endif()
-add_subdirectory(bootloader/${TFM_FWU_BOOTLOADER_LIB})
 
 target_link_libraries(tfm_psa_rot_partition_fwu
     PRIVATE
         platform_s
         tfm_config
         tfm_sprt
+        psa_crypto_config
 )
 
 
@@ -64,6 +70,7 @@ target_compile_definitions(tfm_psa_rot_partition_fwu
     PRIVATE
         $<$<BOOL:${DEFAULT_MCUBOOT_FLASH_MAP}>:DEFAULT_MCUBOOT_FLASH_MAP>
         FWU_DEVICE_CONFIG_FILE="${FWU_DEVICE_CONFIG_FILE}"
+        $<$<BOOL:${FWU_DEVICE_IMPL_INFO_DEF_FILE}>:FWU_DEVICE_IMPL_INFO_DEF_FILE="${FWU_DEVICE_IMPL_INFO_DEF_FILE}">
 )
 
 ############################ Partition Defs ####################################

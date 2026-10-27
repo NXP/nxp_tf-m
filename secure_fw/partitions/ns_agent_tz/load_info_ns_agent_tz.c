@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
- * Copyright (c) 2021-2023 Cypress Semiconductor Corporation (an Infineon
+ * Copyright (c) 2021-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
  *
@@ -12,17 +12,19 @@
 
 #include <stdint.h>
 #include <stddef.h>
-#include "compiler_ext_defs.h"
 #include "config_impl.h"
 #include "spm.h"
 #include "load/partition_defs.h"
 #include "load/service_defs.h"
 #include "load/asset_defs.h"
+#include "load/ns_client_id_tz.h"
 /* Note that region_defs.h must be included before tfm_s_linker_alignments.h
  * to let platform overwrite default alignment values.
  */
 #include "region_defs.h"
 #include "tfm_s_linker_alignments.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 #define TFM_SP_NS_AGENT_NDEPS                                   (0)
 #define TFM_SP_NS_AGENT_NSERVS                                  (0)
@@ -31,12 +33,7 @@
 #endif
 
 /* Entrypoint function declaration */
-extern void ns_agent_tz_main(void);
-
-/* Stack size must be aligned to satisfy platform alignment requirements */
-#define TFM_NS_AGENT_TZ_STACK_SIZE_ALIGNED \
-    ROUND_UP_TO_MULTIPLE(CONFIG_TFM_NS_AGENT_TZ_STACK_SIZE,\
-                         TFM_LINKER_NS_AGENT_TZ_STACK_ALIGNMENT)
+extern void ns_agent_tz_main(uint32_t c_entry);
 
 /* Stack */
 uint8_t ns_agent_tz_stack[TFM_NS_AGENT_TZ_STACK_SIZE_ALIGNED] __aligned(TFM_LINKER_NS_AGENT_TZ_STACK_ALIGNMENT);
@@ -55,11 +52,11 @@ struct partition_tfm_sp_ns_agent_tz_load_info_t {
 /* Partition load, deps, service load data. Put to a dedicated section. */
 #if defined(__ICCARM__)
 /* Section priority: lowest */
-#pragma location = ".part_load_priority_00"
+#pragma location = ".part_load"
 __root
 #endif
 const struct partition_tfm_sp_ns_agent_tz_load_info_t
-    tfm_sp_ns_agent_tz_load __attribute__((used, section(".part_load_priority_00"))) = {
+    tfm_sp_ns_agent_tz_load __attribute__((used, section(".part_load"))) = {
     .load_info = {
         .psa_ff_ver                 = 0x0100 | PARTITION_INFO_MAGIC,
         .pid                        = TFM_SP_TZ_AGENT,
@@ -70,8 +67,8 @@ const struct partition_tfm_sp_ns_agent_tz_load_info_t
         .entry                      = ENTRY_TO_POSITION(ns_agent_tz_main),
         .stack_size                 = TFM_NS_AGENT_TZ_STACK_SIZE_ALIGNED,
         .heap_size                  = 0,
-        .client_id_base             = -0x3c00ffff,
-        .client_id_limit            = -0x3c000000,
+        .client_id_base             = TZ_NS_CLIENT_ID_BASE,
+        .client_id_limit            = TZ_NS_CLIENT_ID_LIMIT,
         .ndeps                      = TFM_SP_NS_AGENT_NDEPS,
         .nservices                  = TFM_SP_NS_AGENT_NSERVS,
 #if TFM_ISOLATION_LEVEL == 3
@@ -79,6 +76,7 @@ const struct partition_tfm_sp_ns_agent_tz_load_info_t
 #else
         .nassets                    = 0,
 #endif
+        .load_order                 = LOAD_ORDER_BY_PRIORITY(PARTITION_PRI_LOWEST - 1),
     },
     .stack_addr                     = (uintptr_t)ns_agent_tz_stack,
     .heap_addr                      = 0,
@@ -96,9 +94,9 @@ const struct partition_tfm_sp_ns_agent_tz_load_info_t
 };
 #if defined(__ICCARM__)
 /* Section priority: lowest */
-#pragma location = ".bss.part_runtime_priority_00"
+#pragma location = ".bss.part_runtime"
 __root
 #endif
 /* Placeholder for partition runtime space. Do not reference it. */
 static struct partition_t tfm_sp_ns_agent_tz_partition_runtime_item
-    __attribute__((used, section(".bss.part_runtime_priority_00")));
+    __attribute__((used, section(".bss.part_runtime")));

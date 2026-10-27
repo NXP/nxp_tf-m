@@ -64,6 +64,7 @@ target_compile_definitions(platform_region_defs
     INTERFACE
         # u modifier in scatter file is not valid
         NO_U_MODIFIER=1
+        $<$<BOOL:${TFM_LOAD_NS_IMAGE}>:TFM_LOAD_NS_IMAGE>
 )
 #========================= Platform region defs ===============================#
 
@@ -126,7 +127,6 @@ target_include_directories(platform_ns
         ${PLATFORM_DIR}/ext/cmsis/Include/m-profile
         ${PLATFORM_DIR}/include
         ${PLATFORM_DIR}/ext/common
-        ${PLATFORM_DIR}/ext/driver
 )
 
 target_link_libraries(platform_ns

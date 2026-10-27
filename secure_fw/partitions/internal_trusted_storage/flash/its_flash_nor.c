@@ -9,7 +9,7 @@
 #include "its_flash_nor.h"
 
 #include "flash_fs/its_flash_fs.h"
-#include "driver/Driver_Flash.h"
+#include "Driver_Flash.h"
 
 /* Valid entries for data item width */
 static const uint32_t data_width_byte[] = {
@@ -80,7 +80,7 @@ static psa_status_t flash_read_unaligned(
         }
 
         /* Record how many target data have been read. */
-        read_length = ((addr - aligned_addr + size >= data_width) ?
+        read_length = (((addr - aligned_addr + size) >= data_width) ?
          (data_width - (addr - aligned_addr)) : size);
 
         /* Copy the read data. */
@@ -107,7 +107,7 @@ static psa_status_t flash_read_unaligned(
         }
     }
 
-    /* Read the last data item if there is still remaing data. */
+    /* Read the last data item if there is still remaining data. */
     if (remaining_len) {
         ret = ((ARM_DRIVER_FLASH *)cfg->flash_dev)->ReadData(
                                                             addr + read_length,
@@ -161,7 +161,7 @@ static psa_status_t its_flash_nor_write(const struct its_flash_fs_config_t *cfg,
 static psa_status_t its_flash_nor_flush(const struct its_flash_fs_config_t *cfg,
                                         uint32_t block_id)
 {
-    /* Nothing needs to be done for NOR flash, as writes are commited to flash
+    /* Nothing needs to be done for NOR flash, as writes are committed to flash
      * immediately.
      */
     (void)cfg;

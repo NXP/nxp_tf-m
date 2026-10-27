@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -11,6 +11,7 @@
 #include "flash_map_backend/flash_map_backend.h"
 #include "bootutil_priv.h"
 #include "bootutil/bootutil_log.h"
+#include "bootutil/fault_injection_hardening.h"
 #include "Driver_Flash.h"
 #ifdef PLATFORM_HAS_BOOT_DMA
 #include "boot_dma.h"
@@ -113,7 +114,8 @@ void flash_area_close(const struct flash_area *area)
 int flash_area_read(const struct flash_area *area, uint32_t off, void *dst,
                     uint32_t len)
 {
-    uint32_t remaining_len, read_length;
+    volatile uint32_t remaining_len;
+    uint32_t read_length;
     uint32_t aligned_off;
     uint32_t item_number;
 #ifdef PLATFORM_HAS_BOOT_DMA
@@ -132,6 +134,7 @@ int flash_area_read(const struct flash_area *area, uint32_t off, void *dst,
     if (!is_range_valid(area, off, len)) {
         return -1;
     }
+
     remaining_len = len;
 
     /* CMSIS ARM_FLASH_ReadData API requires the `addr` data type size aligned.
@@ -170,8 +173,8 @@ int flash_area_read(const struct flash_area *area, uint32_t off, void *dst,
         }
 
         /* Record how many target data have been read. */
-        read_length = off - aligned_off + len >= data_width ?
-                                        data_width - (off - aligned_off) : len;
+        read_length = ((off - aligned_off + len) >= data_width) ?
+                                        (data_width - (off - aligned_off)) : len;
 
         /* Copy the read data from off. */
         for (i = 0; i < read_length; i++) {
@@ -180,42 +183,53 @@ int flash_area_read(const struct flash_area *area, uint32_t off, void *dst,
         remaining_len -= read_length;
     }
 
-    /* The `cnt` parameter in CMSIS ARM_FLASH_ReadData indicates number of data
-     * items to read.
-     */
-    if (remaining_len) {
-        item_number = remaining_len / data_width;
-        if (item_number) {
-            ret = DRV_FLASH_AREA(area)->ReadData(area->fa_off + off + i,
-                                                (uint8_t *)dst + i,
-                                                item_number);
-            if (ret < 0) {
-                return ret;
-            }
-            remaining_len -= item_number * data_width;
-        }
+    if (remaining_len == 0) {
+        return 0;
     }
-    if (remaining_len) {
-        ret = DRV_FLASH_AREA(area)->ReadData(
-                            area->fa_off + off + i + item_number * data_width,
-                            temp_buffer,
-                            1);
+
+    /* The `cnt` parameter in CMSIS ARM_FLASH_ReadData indicates number of data
+     * items to read. The size of a data item is equal to the data_width value.
+     *
+     * When using the FIH library with at least the medium profile the below
+     * division operation is repeated and the results are checked for consistency
+     * (remaining_len is declared volatile to avoid compiler optimization).
+     * This helps to prevent a FI assisted overflow of the 'dst' buffer.
+     */
+    FIH_SET(item_number, (remaining_len / data_width));
+
+    if (item_number) {
+        /* There is at least one data item (of size data_width) to read. */
+        ret = DRV_FLASH_AREA(area)->ReadData(area->fa_off + off + i,
+                                            (uint8_t *)dst + i,
+                                            item_number);
         if (ret < 0) {
             return ret;
         }
-        for (j = 0; j < remaining_len; j++) {
-            ((uint8_t *)dst)[i + item_number * data_width + j] = temp_buffer[j];
+        remaining_len -= item_number * data_width;
+
+        if (remaining_len == 0) {
+            return 0;
         }
     }
+
+    /* The number of remaining bytes is less than data_width (of the driver) */
+    ret = DRV_FLASH_AREA(area)->ReadData(
+                        area->fa_off + off + i + (item_number * data_width),
+                        temp_buffer,
+                        1);
 
     /* CMSIS ARM_FLASH_ReadData can return the number of data items read or
      * Status Error Codes which are negative for failures.
      */
     if (ret < 0) {
         return ret;
-    } else {
-        return 0;
     }
+
+    for (j = 0; j < remaining_len; j++) {
+        ((uint8_t *)dst)[i + (item_number * data_width) + j] = temp_buffer[j];
+    }
+
+    return 0;
 }
 
 /* Writes `len` bytes of flash memory at `off` from the buffer at `src`.
@@ -292,7 +306,7 @@ int flash_area_write(const struct flash_area *area, uint32_t off,
     if (add_padding_size) {
         /* Fill the first program unit bytes with data from src. */
         for (i = add_padding_size, src_written_idx = 0;
-             i < FLASH_PROGRAM_UNIT && src_written_idx < len;
+             (i < FLASH_PROGRAM_UNIT) && (src_written_idx < len);
              i++, src_written_idx++) {
             add_padding[i] = ((uint8_t *)src)[src_written_idx];
         }
@@ -300,7 +314,7 @@ int flash_area_write(const struct flash_area *area, uint32_t off,
             /* aligned_len equals to FLASH_PROGRAM_UNIT in this case.
              * Fill the len_padding_size datas into add_padding.
              */
-            for (k = 0; i < FLASH_PROGRAM_UNIT && k < len_padding_size;
+            for (k = 0; (i < FLASH_PROGRAM_UNIT) && (k < len_padding_size);
                  i++, k++) {
                 add_padding[i] = len_padding[k];
             }
@@ -346,7 +360,7 @@ int flash_area_write(const struct flash_area *area, uint32_t off,
         /* Program the last program unit data into flash. */
         if (len_padding_size) {
             /* Copy the last unaligned bytes in src to add_padding. */
-            for (i = 0; i < FLASH_PROGRAM_UNIT && src_written_idx < len;
+            for (i = 0; (i < FLASH_PROGRAM_UNIT) && (src_written_idx < len);
                  i++, src_written_idx++) {
                 add_padding[i] = ((uint8_t *)src)[src_written_idx];
             }
@@ -355,14 +369,14 @@ int flash_area_write(const struct flash_area *area, uint32_t off,
                 return -1;
             }
             /* Copy the len_padding_size bytes in len_padding to add_padding. */
-            for (k = 0; i < FLASH_PROGRAM_UNIT && k < len_padding_size;
+            for (k = 0; (i < FLASH_PROGRAM_UNIT) && (k < len_padding_size);
                  i++, k++) {
                 add_padding[i] = len_padding[k];
             }
             write_size = add_padding_size + last_unit_start_off +
                          FLASH_PROGRAM_UNIT;
-            if (i != FLASH_PROGRAM_UNIT || k != len_padding_size ||
-                aligned_len != write_size) {
+            if ((i != FLASH_PROGRAM_UNIT) || (k != len_padding_size) ||
+                (aligned_len != write_size)) {
                 return -1;
             }
             if (DRV_FLASH_AREA(area)->ProgramData(

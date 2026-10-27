@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,10 +9,12 @@
 #include <stdint.h>
 #include "aapcs_local.h"
 #include "config_spm.h"
+#include "current.h"
 #include "interrupt.h"
 #include "internal_status_code.h"
 #include "memory_symbols.h"
 #include "spm.h"
+#include "coverity_check.h"
 #include "svc_num.h"
 #include "tfm_arch.h"
 #include "tfm_svcalls.h"
@@ -37,8 +39,6 @@ extern int32_t platform_svc_handlers(uint8_t svc_number,
 
 #if TFM_ISOLATION_LEVEL > 1
 
-extern uintptr_t spm_boundary;
-
 /*
  * TODO: To be updated after secure context management is going to implemented.
  * The variables are used to save PSP, PSPLimit and the EXC_RETURN payload because
@@ -52,7 +52,7 @@ static uint32_t saved_exc_return;
 typedef psa_status_t (*psa_api_svc_func_t)(uint32_t p0, uint32_t p1, uint32_t p2, uint32_t p3);
 
 /* The order of the functions must match the SVC number index defined in svc_num.h */
-static psa_api_svc_func_t psa_api_svc_func_table[] = {
+static const psa_api_svc_func_t psa_api_svc_func_table[] = {
     /* Client APIs */
     (psa_api_svc_func_t)tfm_spm_client_psa_framework_version,
     (psa_api_svc_func_t)tfm_spm_client_psa_version,
@@ -78,20 +78,35 @@ static psa_api_svc_func_t psa_api_svc_func_table[] = {
     (psa_api_svc_func_t)tfm_spm_agent_psa_call,
     (psa_api_svc_func_t)tfm_spm_agent_psa_connect,
     (psa_api_svc_func_t)tfm_spm_agent_psa_close,
+#if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
+    (psa_api_svc_func_t)tfm_spm_partition_psa_map_invec,
+    (psa_api_svc_func_t)tfm_spm_partition_psa_unmap_invec,
+    (psa_api_svc_func_t)tfm_spm_partition_psa_map_outvec,
+    (psa_api_svc_func_t)tfm_spm_partition_psa_unmap_outvec,
+#endif
 };
 
 static uint32_t thread_mode_spm_return(uint32_t result)
 {
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     FIH_RET_TYPE(bool) fih_bool;
-    struct partition_t *p_part_next = GET_CURRENT_COMPONENT();
+    const struct partition_t *p_part_next = GET_CURRENT_COMPONENT();
     struct tfm_state_context_t *p_tctx = (struct tfm_state_context_t *)saved_psp;
 
-    FIH_CALL(tfm_hal_boundary_need_switch, fih_bool, spm_boundary, p_part_next->boundary);
-    if (fih_not_eq(fih_bool, fih_int_encode(false))) {
+    /*
+     * FPU lazy stacking context preservation uses privilege and relative priorities
+     * recorded during original stacking. Thus it's important to flush FP context
+     * before boundary is changed for a new partition.
+     * Flush is always done (even if tfm_hal_boundary_need_switch returns false) to
+     * avoid issues in complex scheduling scenarios.
+     */
+    ARCH_FLUSH_FP_CONTEXT();
+
+    FIH_CALL(tfm_hal_boundary_need_switch, fih_bool, get_spm_boundary(), p_part_next->boundary);
+    if (FIH_NOT_EQ(fih_bool, false)) {
         FIH_CALL(tfm_hal_activate_boundary, fih_rc,
                  p_part_next->p_ldinf, p_part_next->boundary);
-        if (fih_not_eq(fih_rc, fih_int_encode(TFM_HAL_SUCCESS))) {
+        if (FIH_NOT_EQ(fih_rc, TFM_HAL_SUCCESS)) {
             tfm_core_panic();
         }
     }
@@ -144,9 +159,9 @@ static void init_spm_func_context(psa_api_svc_func_t svc_func, uint32_t *ctx)
 
 static int32_t prepare_to_thread_mode_spm(uint8_t svc_number, uint32_t *ctx, uint32_t exc_return)
 {
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     FIH_RET_TYPE(bool) fih_bool;
-    struct partition_t *p_curr_sp;
+    const struct partition_t *p_curr_sp;
     psa_api_svc_func_t svc_func = NULL;
     uint8_t svc_idx = svc_number & TFM_SVC_NUM_INDEX_MSK;
 
@@ -155,33 +170,42 @@ static int32_t prepare_to_thread_mode_spm(uint8_t svc_number, uint32_t *ctx, uin
         tfm_core_panic();
     }
 
-    if (svc_idx >= sizeof(psa_api_svc_func_table)/sizeof(psa_api_svc_func_t)) {
-        SPMLOG_ERRMSGVAL("Invalid PSA API SVC requested: ", svc_number);
-        ctx[0] = PSA_ERROR_GENERIC_ERROR;
+    if (svc_idx >= (sizeof(psa_api_svc_func_table)/sizeof(psa_api_svc_func_t))) {
+        ERROR_RAW("Invalid PSA API SVC requested: 0x%08x\n", svc_number);
+        ctx[0] = (uint32_t)PSA_ERROR_GENERIC_ERROR;
         return exc_return;
     }
 
     svc_func = psa_api_svc_func_table[svc_idx];
     if (!svc_func) {
-        SPMLOG_ERRMSGVAL("Corresponding SVC function is not included for number ", svc_number);
-        ctx[0] = PSA_ERROR_GENERIC_ERROR;
+        ERROR_RAW("Corresponding SVC function is not included for number 0x%08x\n", svc_number);
+        ctx[0] = (uint32_t)PSA_ERROR_GENERIC_ERROR;
         return exc_return;
     }
 
     saved_exc_return = exc_return;
 
+    /*
+     * FPU lazy stacking context preservation uses privilege and relative priorities
+     * recorded during original stacking. Thus it's important to flush FP context
+     * before boundary is changed for a new partition.
+     * Flush is always done (even if tfm_hal_boundary_need_switch returns false) to
+     * avoid issues in complex scheduling scenarios.
+     */
+    ARCH_FLUSH_FP_CONTEXT();
+
     p_curr_sp = GET_CURRENT_COMPONENT();
-    FIH_CALL(tfm_hal_boundary_need_switch, fih_bool, p_curr_sp->boundary, spm_boundary);
-    if (fih_not_eq(fih_bool, fih_int_encode(false))) {
-        FIH_CALL(tfm_hal_activate_boundary, fih_rc, NULL, spm_boundary);
-        if (fih_not_eq(fih_rc, fih_int_encode(TFM_HAL_SUCCESS))) {
+    FIH_CALL(tfm_hal_boundary_need_switch, fih_bool, p_curr_sp->boundary, get_spm_boundary());
+    if (FIH_NOT_EQ(fih_bool, false)) {
+        FIH_CALL(tfm_hal_activate_boundary, fih_rc, NULL, get_spm_boundary());
+        if (FIH_NOT_EQ(fih_rc, TFM_HAL_SUCCESS)) {
             tfm_core_panic();
         }
     }
 
     init_spm_func_context(svc_func, ctx);
 
-    ctx[0] = PSA_SUCCESS;
+    ctx[0] = (uint32_t)PSA_SUCCESS;
 
     return EXC_RETURN_THREAD_PSP;
 }
@@ -197,12 +221,13 @@ static uint32_t handle_spm_svc_requests(uint32_t svc_number, uint32_t exc_return
 {
 #if TFM_SP_LOG_RAW_ENABLED
     struct partition_t *curr_partition;
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 #endif
 
     switch (svc_number) {
     case TFM_SVC_SPM_INIT:
         exc_return = tfm_spm_init();
+        TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_2_2, "Parameters can be changed by user and this code will make effect")
         tfm_arch_check_msp_sealing();
         /* The following call does not return */
         tfm_arch_free_msp_and_exc_ret(SPM_BOOT_STACK_BOTTOM, exc_return);
@@ -227,7 +252,7 @@ static uint32_t handle_spm_svc_requests(uint32_t svc_number, uint32_t exc_return
         curr_partition = GET_CURRENT_COMPONENT();
         FIH_CALL(tfm_hal_memory_check, fih_rc, curr_partition->boundary, (uintptr_t)svc_args[0],
                 svc_args[1], TFM_HAL_ACCESS_READABLE);
-        if (fih_eq(fih_rc, fih_int_encode(PSA_SUCCESS))) {
+        if (FIH_EQ(fih_rc, PSA_SUCCESS)) {
             svc_args[0] = tfm_hal_output_spm_log((const char *)svc_args[0], svc_args[1]);
         } else {
             tfm_core_panic();
@@ -240,8 +265,8 @@ static uint32_t handle_spm_svc_requests(uint32_t svc_number, uint32_t exc_return
         break;
 #endif
     default:
-        SPMLOG_ERRMSGVAL("Unknown SPM SVC requested: ", svc_number);
-        svc_args[0] = PSA_ERROR_GENERIC_ERROR;
+        ERROR_RAW("Unknown SPM SVC requested: 0x%08x\n", svc_number);
+        svc_args[0] = (uint32_t)PSA_ERROR_GENERIC_ERROR;
     }
 
     return exc_return;
@@ -305,8 +330,8 @@ uint32_t spm_svc_handler(uint32_t *msp, uint32_t exc_return, uint32_t *psp)
     }
 #endif
 
-    SPMLOG_ERRMSGVAL("Unknown SVC number requested: ", svc_number);
-    svc_args[0] = PSA_ERROR_GENERIC_ERROR;
+    ERROR_RAW("Unknown SVC number requested: 0x%08x\n", svc_number);
+    svc_args[0] = (uint32_t)PSA_ERROR_GENERIC_ERROR;
 
     return exc_return;
 }

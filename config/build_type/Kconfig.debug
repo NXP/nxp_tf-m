@@ -1,11 +1,11 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 #-------------------------------------------------------------------------------
 
-config MBEDCRYPTO_BUILD_TYPE
+config TF_PSA_CRYPTO_BUILD_TYPE
     default "relwithdebinfo"
 
 config BL1_2_BUILD_TYPE
@@ -15,9 +15,9 @@ config CONFIG_TFM_HALT_ON_CORE_PANIC
     default y
 
 choice SPM_LOG_LEVEL
-    default SPM_LOG_LEVEL_DEBUG
+    default LOG_LEVEL_VERBOSE
 endchoice
 
 choice PARTITION_LOG_LEVEL
-    default PARTITION_LOG_LEVEL_DEBUG
+    default LOG_LEVEL_VERBOSE
 endchoice

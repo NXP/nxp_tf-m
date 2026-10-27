@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2020-2024, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -28,15 +28,12 @@ target_sources(tfm_s
         Device/Source/startup_musca.c
 )
 
-# Use a common scatter file for Isolation L1 and L2, a dedicated one for Isolation L3
-# IAR is not supported for L3
+# Use the common scatter file for Isolation L1 to L3
 target_add_scatter_file(tfm_s
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:ARMClang>>:${PLATFORM_DIR}/ext/common/armclang/tfm_common_s.sct>
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:GNU>>:${PLATFORM_DIR}/ext/common/gcc/tfm_common_s.ld>
-    $<$<AND:$<VERSION_LESS:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:IAR>>:${PLATFORM_DIR}/ext/common/iar/tfm_common_s.icf>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:ARMClang>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/armclang/tfm_isolation_l3.sct>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:GNU>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/gcc/tfm_isolation_l3.ld>
-    $<$<AND:$<VERSION_EQUAL:${TFM_ISOLATION_LEVEL},3>,$<C_COMPILER_ID:IAR>>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/iar/tfm_isolation_l3.icf>
+    $<$<C_COMPILER_ID:ARMClang>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/armclang/tfm_isolation_s.sct>
+    $<$<C_COMPILER_ID:GNU>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/gcc/tfm_isolation_s.ld>
+    $<$<C_COMPILER_ID:IAR>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/iar/tfm_isolation_s.icf>
+    $<$<C_COMPILER_ID:Clang>:${CMAKE_BINARY_DIR}/generated/platform/ext/common/atfe/tfm_isolation_s.ld>
 )
 
 if(BL2)
@@ -48,6 +45,7 @@ if(BL2)
             $<$<C_COMPILER_ID:ARMClang>:Device/Source/armclang/musca_bl2.sct>
             $<$<C_COMPILER_ID:GNU>:Device/Source/gcc/musca_bl2.ld>
             $<$<C_COMPILER_ID:IAR>:Device/Source/iar/musca_bl2.icf>
+            $<$<C_COMPILER_ID:Clang>:Device/Source/atfe/musca_bl2.ld>
     )
 endif()
 
@@ -64,13 +62,18 @@ target_include_directories(platform_s
         partition
         services/include
         Libraries
+        ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011
+        ${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk
     INTERFACE
         cc312
 )
 
 target_sources(platform_s
+    INTERFACE
+        $<$<STREQUAL:"${TFM_FIH_PROFILE}","HIGH">:${PLATFORM_DIR}/ext/common/template/tfm_fih_platform.c>
     PRIVATE
+        tfm_peripherals_def.c
         CMSIS_Driver/Driver_QSPI_Flash.c
         CMSIS_Driver/Driver_MPC.c
         CMSIS_Driver/Driver_PPC.c
@@ -78,14 +81,14 @@ target_sources(platform_s
         Device/Source/device_definition.c
         Device/Source/system_core_init.c
         Native_Driver/mpc_sie200_drv.c
-        Native_Driver/mpu_armv8m_drv.c
         Native_Driver/gpio_cmsdk_drv.c
         Libraries/mt25ql_flash_lib.c
         Native_Driver/qspi_ip6514e_drv.c
         Native_Driver/musca_b1_scc_drv.c
         Native_Driver/ppc_sse200_drv.c
+        ${CMAKE_SOURCE_DIR}/secure_fw/shared/crt_strcmp.c
         ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c
-        $<$<NOT:$<BOOL:${TFM_PARTITION_SLIH_TEST}>>:${CMAKE_CURRENT_SOURCE_DIR}/Native_Driver/timer_cmsdk_drv.c>
+        $<$<NOT:$<BOOL:${TFM_PARTITION_SLIH_TEST}>>:${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk/timer_cmsdk_drv.c>
         $<$<OR:$<BOOL:${TFM_S_REG_TEST}>,$<BOOL:${TFM_NS_REG_TEST}>>:${CMAKE_CURRENT_SOURCE_DIR}/plat_test.c>
         $<$<BOOL:${TFM_PARTITION_PLATFORM}>:${CMAKE_CURRENT_SOURCE_DIR}/services/src/tfm_platform_system.c>
 )
@@ -99,7 +102,7 @@ target_sources(tfm_sprt
     PRIVATE
         # The SLIH test Partition accesses the timer as ARoT Partitions.
         # Put the driver to SPRT so that the SLIH tests can access it.
-        $<$<BOOL:${TFM_PARTITION_SLIH_TEST}>:${CMAKE_CURRENT_SOURCE_DIR}/Native_Driver/timer_cmsdk_drv.c>
+        $<$<BOOL:${TFM_PARTITION_SLIH_TEST}>:${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk/timer_cmsdk_drv.c>
 )
 
 #========================= Platform BL2 =======================================#
@@ -125,7 +128,9 @@ if(BL2)
             CMSIS_Driver/Config
             Device/Config
             Native_Driver
+            ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common
             ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011
+            ${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk
             ${CMAKE_SOURCE_DIR}/bl2/ext/mcuboot/include # for fih.h interop only
             ${MCUBOOT_PATH}/boot/bootutil/include # for fault_injection_hardening.h only
             ${CMAKE_BINARY_DIR}/bl2/ext/mcuboot # for mcuboot_config.h only
@@ -153,9 +158,10 @@ if (${PLATFORM_PSA_ADAC_SECURE_DEBUG})
             trusted-firmware-m-psa-adac
     )
 
-    target_link_libraries(trusted-firmware-m-psa-adac
+    # For microsecond_timer.h
+    target_include_directories(trusted-firmware-m-psa-adac
         PRIVATE
-            psa_adac_cc312
+            ${CMAKE_CURRENT_SOURCE_DIR}
     )
 
 endif()
@@ -165,7 +171,7 @@ endif()
 target_sources(tfm_spm
     PRIVATE
         target_cfg.c
-        tfm_hal_isolation.c
+        ${PLATFORM_DIR}/ext/common/tfm_hal_isolation_v8m.c
         tfm_hal_platform.c
         faults.c
         $<$<OR:$<BOOL:${CONFIG_TFM_FLIH_API}>,$<BOOL:${CONFIG_TFM_SLIH_API}>>:${CMAKE_CURRENT_SOURCE_DIR}/tfm_interrupts.c>
@@ -177,8 +183,9 @@ add_library(flash_drivers STATIC)
 
 target_include_directories(flash_drivers
     PRIVATE
+        ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common
         ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011
-        ${PLATFORM_DIR}/ext/driver
+        ${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk
         ${PLATFORM_DIR}/ext/common
         ${PLATFORM_DIR}/include
         Native_Driver
@@ -215,11 +222,6 @@ target_link_libraries(platform_s
 )
 
 #========================= Files for building NS side platform ================#
-install(FILES       ${PLATFORM_DIR}/ext/driver/Driver_Common.h
-                    ${PLATFORM_DIR}/ext/driver/Driver_Flash.h
-                    ${PLATFORM_DIR}/ext/driver/Driver_USART.h
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/ext/driver)
-
 install(FILES       Device/Source/startup_musca.c
                     Device/Source/system_core_init.c
                     Device/Source/device_definition.c
@@ -227,6 +229,7 @@ install(FILES       Device/Source/startup_musca.c
 )
 
 install(FILES       ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.c
+                    ${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk/timer_cmsdk_drv.c
                     CMSIS_Driver/Driver_USART.c
                     Libraries/mt25ql_flash_lib.c
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}
@@ -250,8 +253,11 @@ install(FILES       target_cfg.h
                     Libraries/mt25ql_flash_lib.h
                     tfm_peripherals_def.h
                     ${PLATFORM_DIR}/include/tfm_plat_defs.h
+                    ${PLATFORM_DIR}/ext/common/common_target_cfg.h
                     ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/uart_pl011_drv.h
-                    ${PLATFORM_DIR}/ext/accelerator/cc312/crypto_accelerator_config.h
+                    ${PLATFORM_DIR}/ext/target/arm/drivers/usart/common/Driver_USART_Common.h
+                    ${PLATFORM_DIR}/ext/target/arm/drivers/usart/pl011/Driver_USART_PL011.h
+                    ${PLATFORM_DIR}/ext/target/arm/drivers/timer/cmsdk/timer_cmsdk_drv.h
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/include)
 
 # copy all files from active platform directory
@@ -266,8 +272,15 @@ install(FILES       ${TARGET_PLATFORM_PATH}/cpuarch.cmake
 install(FILES       Device/Source/armclang/musca_ns.sct
                     Device/Source/gcc/musca_ns.ld
                     Device/Source/iar/musca_ns.icf
+                    Device/Source/atfe/musca_ns.ldc
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/linker_scripts)
 
 # Install test configs
 install(DIRECTORY   ${TARGET_PLATFORM_PATH}/tests
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
+
+create_tfm_s_hex_merge_list(
+    BL2_TARGET          bl2_hex
+    TFM_S_TARGET        tfm_s_hex
+    TFM_S_SIGNED_TARGET tfm_s_signed_hex
+)

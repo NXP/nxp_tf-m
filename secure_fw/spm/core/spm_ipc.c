@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2021-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -11,7 +11,8 @@
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include "bitops.h"
+#include <assert.h>
+#include "async.h"
 #include "config_impl.h"
 #include "config_spm.h"
 #include "critical_section.h"
@@ -39,7 +40,6 @@
 #include "load/asset_defs.h"
 #include "load/spm_load_api.h"
 #include "tfm_nspm.h"
-#include "private/assert.h"
 
 /* Partition and service runtime data list head/runtime data table */
 static struct service_head_t services_listhead;
@@ -49,10 +49,36 @@ struct service_t *stateless_services_ref_tbl[STATIC_HANDLE_NUM_LIMIT];
 
 /* This API is only used in IPC backend. */
 #if CONFIG_TFM_SPM_BACKEND_IPC == 1
+struct connection_t *spm_get_async_replied_handle(struct partition_t *partition)
+{
+    struct connection_t **pr_handle_iter, **prev = NULL, *handle = NULL;
+    struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
+
+    /* Remove tail of the list, which is the first item added */
+    CRITICAL_SECTION_ENTER(cs_assert);
+    if (!partition->p_replied) {
+        tfm_core_panic();
+    }
+    UNI_LIST_FOREACH_NODE_PNODE(pr_handle_iter, handle,
+                                partition, p_replied) {
+        prev = pr_handle_iter;
+    }
+    handle = *prev;
+    UNI_LIST_REMOVE_NODE_BY_PNODE(prev, p_replied);
+
+    /* Clear the signal if there are no more asynchronous responses waiting */
+    if (!partition->p_replied) {
+        partition->signals_asserted &= ~ASYNC_MSG_REPLY;
+    }
+    CRITICAL_SECTION_LEAVE(cs_assert);
+
+    return handle;
+}
+
 struct connection_t *spm_get_handle_by_signal(struct partition_t *p_ptn,
                                               psa_signal_t signal)
 {
-    struct connection_t *p_handle_iter;
+    struct connection_t *p_handle_iter = NULL;
     struct connection_t **pr_handle_iter, **last_found_handle_holder = NULL;
     struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
     uint32_t nr_found_msgs = 0;
@@ -61,7 +87,7 @@ struct connection_t *spm_get_handle_by_signal(struct partition_t *p_ptn,
 
     /* Return the last found message which applies a FIFO mechanism. */
     UNI_LIST_FOREACH_NODE_PNODE(pr_handle_iter, p_handle_iter,
-                                p_ptn, p_handles) {
+                                p_ptn, p_reqs) {
         if (p_handle_iter->service->p_ldinf->signal == signal) {
             last_found_handle_holder = pr_handle_iter;
             nr_found_msgs++;
@@ -70,7 +96,7 @@ struct connection_t *spm_get_handle_by_signal(struct partition_t *p_ptn,
 
     if (last_found_handle_holder) {
         p_handle_iter = *last_found_handle_holder;
-        UNI_LIST_REMOVE_NODE_BY_PNODE(last_found_handle_holder, p_handles);
+        UNI_LIST_REMOVE_NODE_BY_PNODE(last_found_handle_holder, p_reqs);
 
         if (nr_found_msgs == 1) {
             p_ptn->signals_asserted &= ~signal;
@@ -124,7 +150,7 @@ struct partition_t *tfm_spm_get_partition_by_id(int32_t partition_id)
 int32_t tfm_spm_check_client_version(const struct service_t *service,
                                      uint32_t version)
 {
-    SPM_ASSERT(service);
+    assert(service);
 
     switch (SERVICE_GET_VERSION_POLICY(service->p_ldinf->flags)) {
     case SERVICE_VERSION_POLICY_RELAXED:
@@ -147,11 +173,11 @@ int32_t tfm_spm_check_authorization(uint32_t sid,
                                     const struct service_t *service,
                                     bool ns_caller)
 {
-    struct partition_t *partition = NULL;
+    const struct partition_t *partition = NULL;
     const uint32_t *dep;
     int32_t i;
 
-    SPM_ASSERT(service);
+    assert(service);
 
     if (ns_caller) {
         if (!SERVICE_IS_NS_ACCESSIBLE(service->p_ldinf->flags)) {
@@ -185,10 +211,10 @@ psa_status_t spm_get_idle_connection(struct connection_t **p_connection,
     struct connection_t *connection;
     const struct service_t *service;
     uint32_t sid, version, index;
-    struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
-    bool ns_caller = tfm_spm_is_ns_caller();
+    int32_t psa_ret;
+    bool ns_caller;
 
-    SPM_ASSERT(p_connection);
+    assert(p_connection != NULL);
 
     /* It is a PROGRAMMER ERROR if the handle is a null handle. */
     if (handle == PSA_NULL_HANDLE) {
@@ -198,19 +224,22 @@ psa_status_t spm_get_idle_connection(struct connection_t **p_connection,
     if (IS_STATIC_HANDLE(handle)) {
         /* Allocate space from handle pool for static handle. */
         index = GET_INDEX_FROM_STATIC_HANDLE(handle);
+        assert(index < STATIC_HANDLE_NUM_LIMIT);
 
         service = stateless_services_ref_tbl[index];
-        if (!service) {
+        if (service == NULL) {
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
 
         sid = service->p_ldinf->sid;
+        ns_caller = tfm_spm_is_ns_caller();
 
         /*
          * It is a PROGRAMMER ERROR if the caller is not authorized to access
          * the RoT Service.
          */
-        if (tfm_spm_check_authorization(sid, service, ns_caller) != PSA_SUCCESS) {
+        psa_ret = tfm_spm_check_authorization(sid, service, ns_caller);
+        if (psa_ret != PSA_SUCCESS) {
             return PSA_ERROR_CONNECTION_REFUSED;
         }
 
@@ -220,10 +249,15 @@ psa_status_t spm_get_idle_connection(struct connection_t **p_connection,
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
 
-        CRITICAL_SECTION_ENTER(cs_assert);
+        /*
+         * Current SPM doesn't support multiple context management. There is
+         * only one instance in SPM to call the connection pool allocation.
+         * There is no need to be protected.
+         * Protection should be established after the context management is
+         * implemented.
+         */
         connection = spm_allocate_connection();
-        CRITICAL_SECTION_LEAVE(cs_assert);
-        if (!connection) {
+        if (connection == NULL) {
             return PSA_ERROR_CONNECTION_BUSY;
         }
 
@@ -231,7 +265,7 @@ psa_status_t spm_get_idle_connection(struct connection_t **p_connection,
     } else {
 #if CONFIG_TFM_CONNECTION_BASED_SERVICE_API == 1
         connection = handle_to_connection(handle);
-        if (!connection) {
+        if (connection == NULL) {
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
 
@@ -252,7 +286,7 @@ psa_status_t spm_get_idle_connection(struct connection_t **p_connection,
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
 
-        if (!(connection->service)) {
+        if (connection->service == NULL) {
             /* FixMe: Need to implement a mechanism to resolve this failure. */
             return PSA_ERROR_PROGRAMMER_ERROR;
         }
@@ -297,8 +331,8 @@ void spm_init_idle_connection(struct connection_t *p_connection,
                               const struct service_t *service,
                               int32_t client_id)
 {
-    SPM_ASSERT(p_connection);
-    SPM_ASSERT(service);
+    assert(p_connection);
+    assert(service);
 
     /* Clear message buffer before using it */
     spm_memset(&p_connection->msg, 0, sizeof(psa_msg_t));
@@ -321,7 +355,7 @@ void spm_init_idle_connection(struct connection_t *p_connection,
 
 int32_t tfm_spm_partition_get_running_partition_id(void)
 {
-    struct partition_t *partition;
+    const struct partition_t *partition;
 
     partition = GET_CURRENT_COMPONENT();
     if (partition && partition->p_ldinf) {
@@ -333,7 +367,7 @@ int32_t tfm_spm_partition_get_running_partition_id(void)
 
 bool tfm_spm_is_ns_caller(void)
 {
-    struct partition_t *partition = GET_CURRENT_COMPONENT();
+    const struct partition_t *partition = GET_CURRENT_COMPONENT();
 
     if (!partition) {
         tfm_core_panic();
@@ -364,12 +398,12 @@ uint32_t tfm_spm_init(void)
 {
     struct partition_t *partition;
     uint32_t service_setting;
-    fih_int fih_rc = FIH_FAILURE;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
 
     spm_init_connection_space();
 
-    UNI_LISI_INIT_NODE(PARTITION_LIST_ADDR, next);
-    UNI_LISI_INIT_NODE(&services_listhead, next);
+    UNI_LIST_INIT_NODE(PARTITION_LIST_ADDR, next);
+    UNI_LIST_INIT_NODE(&services_listhead, next);
 
     /* Init the nonsecure context. */
     tfm_nspm_ctx_init();
@@ -391,27 +425,23 @@ uint32_t tfm_spm_init(void)
         /* Bind the partition with platform. */
         FIH_CALL(tfm_hal_bind_boundary, fih_rc, partition->p_ldinf,
                  &partition->boundary);
-        if (fih_not_eq(fih_rc, fih_int_encode(TFM_HAL_SUCCESS))) {
+        if (FIH_NOT_EQ(fih_rc, TFM_HAL_SUCCESS)) {
             tfm_core_panic();
         }
 
         backend_init_comp_assuredly(partition, service_setting);
     }
 
-    return backend_system_run();
-}
-
-void update_caller_outvec_len(struct connection_t *handle)
-{
-    uint32_t i;
-
-    for (i = 0; i < PSA_MAX_IOVEC; i++) {
-        if (handle->msg.out_size[i] == 0) {
-            continue;
-        }
-
-        SPM_ASSERT(handle->caller_outvec[i].base == handle->outvec_base[i]);
-
-        handle->caller_outvec[i].len = handle->outvec_written[i];
+#if CONFIG_TFM_POST_PARTITION_INIT_HOOK == 1
+    /*
+     * Platform can use CONFIG_TFM_POST_PARTITION_INIT_HOOK option to add extra initialization
+     * steps after static initialization of partitions' isolation has been completed.
+     */
+    FIH_CALL(tfm_hal_post_partition_init_hook, fih_rc);
+    if (FIH_NOT_EQ(fih_rc, TFM_HAL_SUCCESS)) {
+        tfm_core_panic();
     }
+#endif /* CONFIG_TFM_POST_PARTITION_INIT_HOOK == 1 */
+
+    return backend_system_run();
 }

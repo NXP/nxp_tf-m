@@ -1,13 +1,10 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+# Copyright (c) 2024, Arm Limited. All rights reserved.
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 #-------------------------------------------------------------------------------
 
-# Set architecture and CPU
-set(TFM_SYSTEM_PROCESSOR cortex-m85)
-set(TFM_SYSTEM_ARCHITECTURE armv8.1-m.main)
+set(MPS4_COMMON_DIR ${CMAKE_CURRENT_LIST_DIR}/../common)
 
-set(CONFIG_TFM_FP_ARCH "fpv5-d16")
-set(CONFIG_TFM_FP_ARCH_ASM "FPv5_D16")
+include(${MPS4_COMMON_DIR}/cpuarch.cmake)

@@ -1,6 +1,8 @@
 /*
  * Copyright (c) 2012-2014 Wind River Systems, Inc.
- * Copyright (c) 2017-2024 Arm Limited.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,11 +42,17 @@
 /* A few macros for stringification */
 #define str(X) #X
 #define xstr(X) str(X)
+#if defined(MCUBOOT_BUILTIN_KEY)
+static const char *key_type_str = ", using builtin keys";
+#else
+static const char *key_type_str = "";
+#endif
 #endif /* MCUBOOT_USE_PSA_CRYPTO */
 
 /* Avoids the semihosting issue */
 #if defined (__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
 __asm("  .global __ARM_use_no_argv\n");
+__asm("  .global __use_no_semihosting\n");
 #endif
 
 #ifdef MCUBOOT_ENCRYPT_RSA
@@ -85,36 +93,54 @@ static void do_boot(struct boot_rsp *rsp)
                                          rsp->br_hdr->ih_hdr_size);
     }
 
-#if MCUBOOT_LOG_LEVEL > MCUBOOT_LOG_LEVEL_OFF || TEST_BL2
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL2)
     stdio_uninit();
 #endif
 
     /* This function never returns, because it calls the secure application
      * Reset_Handler().
      */
-    boot_platform_quit(vt);
+    boot_platform_start_next_image(vt);
 }
+
+#if defined(TEST_BL2)
+static inline void uart_putch(char ch)
+{
+    (void)stdio_output_string(&ch, sizeof(ch));
+}
+#endif /* TEST_BL2 */
 
 int main(void)
 {
+    int err;
     fih_ret fih_rc = FIH_FAILURE;
     fih_ret recovery_succeeded = FIH_FAILURE;
     enum tfm_plat_err_t plat_err;
     int32_t image_id;
+    bool provisioning_required;
 
     /* Initialise the mbedtls static memory allocator so that mbedtls allocates
      * memory from the provided static buffer instead of from the heap.
      */
     mbedtls_memory_buffer_alloc_init(mbedtls_mem_buf, BL2_MBEDTLS_MEM_BUF_LEN);
 
-#if MCUBOOT_LOG_LEVEL > MCUBOOT_LOG_LEVEL_OFF || TEST_BL2
+#if (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL2)
     stdio_init();
-#endif
+#if defined(TEST_BL2)
+    for (int i = 0; i < 0xFFFFF; i++) {
+        if ((i & 0xFFF) == 0x0) {
+            uart_putch(0x55);
+        }
+    }
+    (void)stdio_output_string("\r\n", 2);
+#endif /* defined(TEST_BL2) */
+#endif /* (LOG_LEVEL > LOG_LEVEL_NONE) || defined(TEST_BL2) */
 
     /* Perform platform specific initialization */
-    if (boot_platform_init() != 0) {
+    err = boot_platform_init();
+    if (err != 0) {
         BOOT_LOG_ERR("Platform init failed");
-        FIH_PANIC;
+        boot_platform_error_state(err);
     }
 
     BOOT_LOG_INF("Starting bootloader");
@@ -122,14 +148,20 @@ int main(void)
     plat_err = tfm_plat_otp_init();
     if (plat_err != TFM_PLAT_ERR_SUCCESS) {
         BOOT_LOG_ERR("OTP system initialization failed");
-        FIH_PANIC;
+        boot_platform_error_state(plat_err);
     }
 
-    if (tfm_plat_provisioning_is_required()) {
+    plat_err = tfm_plat_provisioning_is_required(&provisioning_required);
+    if (plat_err != TFM_PLAT_ERR_SUCCESS) {
+        BOOT_LOG_ERR("Provisioning required check failed");
+        boot_platform_error_state(plat_err);
+    }
+
+    if (provisioning_required) {
         plat_err = tfm_plat_provisioning_perform();
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
             BOOT_LOG_ERR("Provisioning failed");
-            FIH_PANIC;
+            boot_platform_error_state(plat_err);
         }
     }
     tfm_plat_provisioning_check_for_dummy_keys();
@@ -137,13 +169,14 @@ int main(void)
     FIH_CALL(boot_nv_security_counter_init, fih_rc);
     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         BOOT_LOG_ERR("Error while initializing the security counter");
-        FIH_PANIC;
+        boot_platform_error_state(fih_rc);
     }
 
     /* Perform platform specific post-initialization */
-    if (boot_platform_post_init() != 0) {
+    err = boot_platform_post_init();
+    if (err != 0) {
         BOOT_LOG_ERR("Platform post init failed");
-        FIH_PANIC;
+        boot_platform_error_state(err);
     }
 
 #if defined(MCUBOOT_USE_PSA_CRYPTO)
@@ -155,9 +188,9 @@ int main(void)
     psa_status_t status = psa_crypto_init();
     if (status != PSA_SUCCESS) {
         BOOT_LOG_ERR("PSA Crypto init failed with error code %d", status);
-        FIH_PANIC;
+        boot_platform_error_state(status);
     }
-    BOOT_LOG_INF("PSA Crypto init done, sig_type: %s", xstr(MCUBOOT_SIGNATURE_TYPE));
+    BOOT_LOG_INF("PSA Crypto init done, sig_type: %s%s", xstr(MCUBOOT_SIGNATURE_TYPE), key_type_str);
 #endif /* MCUBOOT_USE_PSA_CRYPTO */
 
 #ifdef TEST_BL2
@@ -172,9 +205,10 @@ int main(void)
             continue;
         }
 
-        if (boot_platform_pre_load(image_id)) {
+        err = boot_platform_pre_load(image_id);
+        if (err != 0) {
             BOOT_LOG_ERR("Pre-load step for image %d failed", image_id);
-            FIH_PANIC;
+            boot_platform_error_state(err);
         }
 
         do {
@@ -191,39 +225,52 @@ int main(void)
 
                 recovery_succeeded = fih_ret_encode_zero_equality(boot_initiate_recovery_mode(image_id));
                 if (FIH_NOT_EQ(recovery_succeeded, FIH_SUCCESS)) {
-                    FIH_PANIC;
+                    boot_platform_error_state(recovery_succeeded);
                 }
             }
         } while FIH_NOT_EQ(fih_rc, FIH_SUCCESS);
 
-        if (boot_platform_post_load(image_id)) {
+        err = boot_platform_post_load(image_id);
+        if (err != 0) {
             BOOT_LOG_ERR("Post-load step for image %d failed", image_id);
-            FIH_PANIC;
+            boot_platform_error_state(err);
         }
     }
 
     BOOT_LOG_INF("Bootloader chainload address offset: 0x%x",
                  rsp.br_image_off);
+    BOOT_LOG_INF("Image version: v%d.%d.%d", rsp.br_hdr->ih_ver.iv_major,
+                                                    rsp.br_hdr->ih_ver.iv_minor,
+                                                    rsp.br_hdr->ih_ver.iv_revision);
     BOOT_LOG_INF("Jumping to the first image slot");
     do_boot(&rsp);
 
     BOOT_LOG_ERR("Never should get here");
-    FIH_PANIC;
+    boot_platform_error_state(0);
 
     /* Dummy return to be compatible with some check tools */
     return FIH_FAILURE;
 }
 
-#if defined(MCUBOOT_USE_PSA_CRYPTO)
-/* When MCUBOOT_USE_PSA_CRYPTO is set, the PSA Crypto layer is configured
- * to use an external RNG generator through MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG.
- * But the cryptographic APIs required by BL2 don't require access to randomness
- * hence we can just stub this API to always return an error code
+/* The PSA Crypto core acts as an Hardware Abstraction Layer which replaces
+ * functionalities offered by crypto_hw_accelerator_* functions called by the
+ * boot_hal_bl2 in the legacy solution when CRYPTO_HW_ACCELERATOR is present.
+ * Hence we can just stub them here to avoid breaking compatibility with the
+ * boot_hal_bl2. Note that by not supporting the _ALT interfaces anymore, these
+ * APIs won't do anything in case the define MCUBOOT_USE_PSA_CRYPTO is not enabled
  */
-psa_status_t mbedtls_psa_external_get_random(
-    mbedtls_psa_external_random_context_t *context,
-    uint8_t *output, size_t output_size, size_t *output_length)
+int crypto_hw_accelerator_init(void)
 {
-    return PSA_ERROR_NOT_SUPPORTED;
+    /* Do not perform any init in the boot_hal_bl2 itself as the init will
+     * be done by psa_crypto_init() in this case
+     */
+    return 0;
 }
+
+int crypto_hw_accelerator_finish(void)
+{
+#if defined(MCUBOOT_USE_PSA_CRYPTO)
+    mbedtls_psa_crypto_free();
 #endif /* MCUBOOT_USE_PSA_CRYPTO */
+    return 0;
+}

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -8,6 +8,7 @@
 #ifndef __TFM_PLAT_CRYPTO_KEYS_H__
 #define __TFM_PLAT_CRYPTO_KEYS_H__
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "psa/crypto.h"
 #include "tfm_plat_defs.h"
@@ -23,6 +24,7 @@ extern "C" {
  * key can be probed by the tfm_builtin_key_loader driver during the init phase. Note that the key
  * must be readable from the secure processing element to be able to use the tfm_builtin_key_loader
  *
+ * \param[in]  ctx       Context for the loader function
  * \param[out] buf       Buffer to hold the retrieved key material from the platform
  * \param[in]  buf_len   Size of the buf buffer
  * \param[out] key_len   Actual length of the key material in bytes retrieved from the platform
@@ -34,18 +36,19 @@ extern "C" {
  * \return Returns an error value as specified by the \ref tfm_plat_err_t type.
  *
  */
-typedef enum tfm_plat_err_t (*key_loader_func_ptr)
-    (uint8_t *buf, size_t buf_len, size_t *key_len, psa_key_bits_t *key_bits, psa_algorithm_t *algorithm, psa_key_type_t *type);
+typedef enum tfm_plat_err_t (*key_loader_func_ptr_t)
+    (const void *ctx, uint8_t *buf, size_t buf_len, size_t *key_len, psa_key_bits_t *key_bits, psa_algorithm_t *algorithm, psa_key_type_t *type);
 
 /**
  * \brief This type describes the information that each TF-M builtin key
  *        must key in the associated descriptor table in \ref crypto_keys.c
  */
 typedef struct {
-    psa_key_id_t key_id;                 /*!< Key id associated to the builtin key */
-    psa_drv_slot_number_t slot_number;   /*!< Slot number for the builtin key in the platform */
-    psa_key_lifetime_t lifetime;         /*!< Lifetime (persistence + location) for the builtin key */
-    key_loader_func_ptr loader_key_func; /*!< Loader function that reads the key from the platform */
+    psa_key_id_t key_id;                   /*!< Key id associated to the builtin key */
+    psa_drv_slot_number_t slot_number;     /*!< Slot number for the builtin key in the platform */
+    psa_key_lifetime_t lifetime;           /*!< Lifetime (persistence + location) for the builtin key */
+    key_loader_func_ptr_t loader_key_func; /*!< Loader function that reads the key from the platform */
+    const void *loader_key_ctx;            /*!< Context passed to the key loader function */
 } tfm_plat_builtin_key_descriptor_t;
 
 /**
@@ -92,6 +95,61 @@ typedef struct {
  * \return size_t The number of builtin keys available in the platform with associated policies
  */
 size_t tfm_plat_builtin_key_get_policy_table_ptr(const tfm_plat_builtin_key_policy_t *desc_ptr[]);
+
+/**
+ * @brief Policy associated to the given key
+ *
+ * @enum tfm_bl2_key_policy_t
+ */
+enum tfm_bl2_key_policy_t {
+    TFM_BL2_KEY_MIGHT_SIGN = 0b00,
+    TFM_BL2_KEY_MUST_SIGN  = 0b01,
+};
+
+/**
+ * \brief Reads the BL2 Root-of-Trust Public Key (ROTPK) policies from OTP.
+ *
+ * \param[out] buf      Pointer to the buffer where the policy blob will be stored.
+ * \param[in]  buf_len  Size of the \p buf buffer in bytes.
+ *
+ * \retval TFM_PLAT_ERR_SUCCESS       The policies were read successfully.
+ * \retval tfm_plat_err_t (other)     An error code indicating why the read failed.
+ */
+enum tfm_plat_err_t tfm_plat_get_bl2_rotpk_policies(uint8_t *buf, size_t buf_len);
+
+/**
+ * @brief Look up the policy bit mask associated with a particular key ID.
+ *
+ *        This function scans the platform-specific `tfm_image_key_map` array
+ *        to find which image index and key slot correspond to the given key_id.
+ *        It then calculates the bit position as:
+ *        bit = (image_index * MAX_KEYS_PER_IMAGE) + key_index
+ *        and returns a 32-bit mask with that single bit set.
+ *        If `key_id` is not found in the map, the function returns 0.
+ *
+ * @param[in] key_id   The PSA key identifier to look up in `tfm_image_key_map`.
+ *
+ * @return
+ *      A `uint32_t` mask with exactly one bit set if `key_id` was found:
+ *      - Bit position = (image_index * MAX_KEYS_PER_IMAGE) + key_index
+ *      Returns 0 if:
+ *      - `key_id` is not present in `tfm_image_key_map`, or
+ *      - the computed bit index would overflow a 32-bit word (should not occur
+ *       if `MCUBOOT_IMAGE_NUMBER * MAX_KEYS_PER_IMAGE <= 32`).
+ */
+uint32_t tfm_plat_get_policy_bit_mask(uint32_t key_id);
+
+/**
+ * @brief Retrieves the key identifier for a given image and key index.
+ *
+ * This function returns a unique key ID based on the provided image index
+ * and key index.
+ *
+ * @param img_idx Index of the image
+ * @param key_idx Index of the key associated with the image.
+ * @return uint32_t The key identifier corresponding to the specified indices.
+ */
+uint32_t tfm_plat_get_key_id(uint8_t img_idx, uint8_t key_idx);
 
 #ifdef __cplusplus
 }

@@ -1,31 +1,43 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
- * Copyright (c) 2021-2024 Cypress Semiconductor Corporation (an Infineon company)
- * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+#include <assert.h>
 
 #include "cmsis_compiler.h"
 
 #include "async.h"
 #include "config_impl.h"
+#include "current.h"
+#include "fih.h"
 #include "internal_status_code.h"
 #include "psa/error.h"
 #include "utilities.h"
-#include "private/assert.h"
 #include "tfm_arch.h"
 #include "thread.h"
 #include "tfm_psa_call_pack.h"
 #include "tfm_spe_mailbox.h"
 #include "tfm_rpc.h"
+#include "tfm_hal_isolation.h"
 #include "tfm_hal_multi_core.h"
 #include "tfm_multi_core.h"
 #include "ffm/mailbox_agent_api.h"
+
+/* If there's no dcache at all, the SCB cache functions won't exist */
+/* If the mailbox is uncached on the S side, no need to flush and invalidate */
+#if !defined(__DCACHE_PRESENT) || (__DCACHE_PRESENT == 0U) || (MAILBOX_IS_UNCACHED_S == 1)
+#define MAILBOX_CLEAN_CACHE(addr, size) __DSB()
+#define MAILBOX_INVALIDATE_CACHE(addr, size) do {} while (0)
+#else
+#define MAILBOX_CLEAN_CACHE(addr, size) SCB_CleanDCache_by_Addr((addr), (size))
+#define MAILBOX_INVALIDATE_CACHE(addr, size) SCB_InvalidateDCache_by_Addr((addr), (size))
+#endif
 
 static struct secure_mailbox_queue_t spe_mailbox_queue;
 
@@ -36,7 +48,6 @@ static struct secure_mailbox_queue_t spe_mailbox_queue;
 struct vectors {
     psa_invec in_vec[PSA_MAX_IOVEC];
     psa_outvec out_vec[PSA_MAX_IOVEC];
-    psa_outvec *original_out_vec;
     size_t out_len;
     bool in_use;
 };
@@ -70,6 +81,7 @@ __STATIC_INLINE bool get_spe_queue_empty_status(uint8_t idx)
 __STATIC_INLINE mailbox_queue_status_t get_nspe_queue_pend_status(
                                     const struct mailbox_status_t *ns_status)
 {
+    MAILBOX_INVALIDATE_CACHE(ns_status, sizeof(*ns_status));
     return ns_status->pend_slots;
 }
 
@@ -77,14 +89,18 @@ __STATIC_INLINE void set_nspe_queue_replied_status(
                                             struct mailbox_status_t *ns_status,
                                             mailbox_queue_status_t mask)
 {
+    MAILBOX_INVALIDATE_CACHE(ns_status, sizeof(*ns_status));
     ns_status->replied_slots |= mask;
+    MAILBOX_CLEAN_CACHE(ns_status, sizeof(*ns_status));
 }
 
 __STATIC_INLINE void clear_nspe_queue_pend_status(
                                             struct mailbox_status_t *ns_status,
                                             mailbox_queue_status_t mask)
 {
+    MAILBOX_INVALIDATE_CACHE(ns_status, sizeof(*ns_status));
     ns_status->pend_slots &= ~mask;
+    MAILBOX_CLEAN_CACHE(ns_status, sizeof(*ns_status));
 }
 
 __STATIC_INLINE int32_t get_spe_mailbox_msg_handle(uint8_t idx,
@@ -141,21 +157,21 @@ __STATIC_INLINE struct mailbox_reply_t *get_nspe_reply_addr(uint8_t idx)
 static void mailbox_direct_reply(uint8_t idx, uint32_t result)
 {
     struct mailbox_reply_t *reply_ptr;
-    uint32_t ret_result = result;
+
+    /* Get reply address */
+    reply_ptr = get_nspe_reply_addr(idx);
+    reply_ptr->return_val = result;
 
     /* Copy outvec lengths back if necessary */
-    if ((vectors[idx].in_use) && (result == PSA_SUCCESS)) {
-        for (int i = 0; i < vectors[idx].out_len; i++) {
-            vectors[idx].original_out_vec[i].len = vectors[idx].out_vec[i].len;
+    if (vectors[idx].in_use && (result == PSA_SUCCESS)) {
+        for (int i = 0; i < PSA_MAX_IOVEC; i++) {
+            reply_ptr->out_vec_len[i] = vectors[idx].out_vec[i].len;
         }
     }
 
     vectors[idx].in_use = false;
 
-    /* Get reply address */
-    reply_ptr = get_nspe_reply_addr(idx);
-    spm_memcpy(&reply_ptr->return_val, &ret_result,
-               sizeof(reply_ptr->return_val));
+    MAILBOX_CLEAN_CACHE(reply_ptr, sizeof(*reply_ptr));
 
     mailbox_clean_queue_slot(idx);
 
@@ -165,16 +181,10 @@ static void mailbox_direct_reply(uint8_t idx, uint32_t result)
      */
 }
 
-__STATIC_INLINE int32_t check_mailbox_msg(const struct mailbox_msg_t *msg)
-{
-    /*
-     * TODO
-     * Comprehensive check of mailbox msessage content can be implemented here.
-     */
-    (void)msg;
-    return MAILBOX_SUCCESS;
-}
-
+/*
+ * The full validation of the copied vectors[] take place inside SPM within
+ * spm_associate_call_params from tfm_rpc_psa_call().
+ */
 static int local_copy_vects(const struct psa_client_params_t *params,
                             uint32_t idx,
                             uint32_t *control)
@@ -183,11 +193,6 @@ static int local_copy_vects(const struct psa_client_params_t *params,
 
     in_len = params->psa_call_params.in_len;
     out_len = params->psa_call_params.out_len;
-
-    if (((params->psa_call_params.out_vec == NULL) && (out_len != 0)) ||
-        ((params->psa_call_params.in_vec == NULL) && (in_len != 0))) {
-        return MAILBOX_INVAL_PARAMS;
-    }
 
     if ((in_len > PSA_MAX_IOVEC) ||
         (out_len > PSA_MAX_IOVEC) ||
@@ -198,6 +203,10 @@ static int local_copy_vects(const struct psa_client_params_t *params,
     for (unsigned int i = 0; i < PSA_MAX_IOVEC; i++) {
         if (i < in_len) {
             vectors[idx].in_vec[i] = params->psa_call_params.in_vec[i];
+            if ((vectors[idx].in_vec[i].base == NULL) &&
+                (vectors[idx].in_vec[i].len != 0)) {
+                return MAILBOX_INVAL_PARAMS;
+            }
         } else {
             vectors[idx].in_vec[i].base = 0;
             vectors[idx].in_vec[i].len = 0;
@@ -207,6 +216,10 @@ static int local_copy_vects(const struct psa_client_params_t *params,
     for (unsigned int i = 0; i < PSA_MAX_IOVEC; i++) {
         if (i < out_len) {
             vectors[idx].out_vec[i] = params->psa_call_params.out_vec[i];
+            if ((vectors[idx].out_vec[i].base == NULL) &&
+                (vectors[idx].out_vec[i].len != 0)) {
+                return MAILBOX_INVAL_PARAMS;
+            }
         } else {
             vectors[idx].out_vec[i].base = 0;
             vectors[idx].out_vec[i].len = 0;
@@ -217,7 +230,6 @@ static int local_copy_vects(const struct psa_client_params_t *params,
     *control = PARAM_SET_NS_OUTVEC(*control);
 
     vectors[idx].out_len = out_len;
-    vectors[idx].original_out_vec = params->psa_call_params.out_vec;
 
     vectors[idx].in_use = true;
     return MAILBOX_SUCCESS;
@@ -250,7 +262,7 @@ static int32_t tfm_mailbox_dispatch(const struct mailbox_msg_t *msg_ptr,
     bool sync = true;
 #endif
 
-    SPM_ASSERT(params != NULL);
+    assert(params != NULL);
 
     switch (msg_ptr->call_type) {
     case MAILBOX_PSA_FRAMEWORK_VERSION:
@@ -264,13 +276,6 @@ static int32_t tfm_mailbox_dispatch(const struct mailbox_msg_t *msg_ptr,
         break;
 
     case MAILBOX_PSA_CALL:
-        ret = local_copy_vects(params, idx, &control);
-        if (ret != MAILBOX_SUCCESS) {
-            sync = true;
-            psa_ret = PSA_ERROR_INVALID_ARGUMENT;
-            break;
-        }
-
         if (tfm_multi_core_hal_client_id_translate(CLIENT_ID_OWNER_MAGIC,
                                                    msg_ptr->client_id,
                                                    &client_id) != SPM_SUCCESS) {
@@ -278,6 +283,14 @@ static int32_t tfm_mailbox_dispatch(const struct mailbox_msg_t *msg_ptr,
             psa_ret = PSA_ERROR_INVALID_ARGUMENT;
             break;
         }
+
+        ret = local_copy_vects(params, idx, &control);
+        if (ret != MAILBOX_SUCCESS) {
+            sync = true;
+            psa_ret = PSA_ERROR_INVALID_ARGUMENT;
+            break;
+        }
+
         client_params.ns_client_id_stateless = client_id;
         client_params.p_invecs = vectors[idx].in_vec;
         client_params.p_outvecs = vectors[idx].out_vec;
@@ -341,21 +354,26 @@ int32_t tfm_mailbox_handle_msg(void)
     mailbox_queue_status_t mask_bits, pend_slots, reply_slots = 0;
     struct mailbox_status_t *ns_status = spe_mailbox_queue.ns_status;
     struct mailbox_msg_t *msg_ptr;
+    uint32_t critical_section;
+    int32_t status;
+    int32_t msg_dispatched = 0;
 
-    SPM_ASSERT(ns_status != NULL);
+    assert(ns_status != NULL);
 
-    tfm_mailbox_hal_enter_critical();
+    critical_section = tfm_mailbox_hal_enter_critical();
 
     pend_slots = get_nspe_queue_pend_status(ns_status);
 
-    tfm_mailbox_hal_exit_critical();
+    tfm_mailbox_hal_exit_critical(critical_section);
 
     /* Check if NSPE mailbox did assert a PSA client call request */
     if (!pend_slots) {
         return MAILBOX_NO_PEND_EVENT;
     }
 
-    for (idx = 0; idx < spe_mailbox_queue.ns_slot_count; idx++) {
+    for (idx = 0;
+         (idx < spe_mailbox_queue.ns_slot_count) && (idx < NUM_MAILBOX_QUEUE_SLOT);
+         idx++) {
         mask_bits = (1 << idx);
         /* Check if current NSPE mailbox queue slot is pending for handling */
         if (!(pend_slots & mask_bits)) {
@@ -373,23 +391,22 @@ int32_t tfm_mailbox_handle_msg(void)
         spe_mailbox_queue.queue[idx].ns_slot_idx = idx;
 
         msg_ptr = &spe_mailbox_queue.queue[idx].msg;
+        MAILBOX_INVALIDATE_CACHE(&spe_mailbox_queue.ns_slots[idx].msg, sizeof(*msg_ptr));
         spm_memcpy(msg_ptr, &spe_mailbox_queue.ns_slots[idx].msg, sizeof(*msg_ptr));
-
-        if (check_mailbox_msg(msg_ptr) != MAILBOX_SUCCESS) {
-            mailbox_clean_queue_slot(idx);
-            continue;
-        }
 
         get_spe_mailbox_msg_handle(idx,
                                    &spe_mailbox_queue.queue[idx].msg_handle);
 
-        if (tfm_mailbox_dispatch(msg_ptr, idx, &reply_slots) != MAILBOX_SUCCESS) {
+        status = tfm_mailbox_dispatch(msg_ptr, idx, &reply_slots);
+        if (status == MAILBOX_SUCCESS) {
+            msg_dispatched++;
+        } else {
             mailbox_clean_queue_slot(idx);
             continue;
         }
     }
 
-    tfm_mailbox_hal_enter_critical();
+    critical_section = tfm_mailbox_hal_enter_critical();
 
     /* Clean the NSPE mailbox pending status. */
     clear_nspe_queue_pend_status(ns_status, pend_slots);
@@ -397,22 +414,23 @@ int32_t tfm_mailbox_handle_msg(void)
     /* Set the NSPE mailbox replied status */
     set_nspe_queue_replied_status(ns_status, reply_slots);
 
-    tfm_mailbox_hal_exit_critical();
+    tfm_mailbox_hal_exit_critical(critical_section);
 
     if (reply_slots) {
         tfm_mailbox_hal_notify_peer();
     }
 
-    return MAILBOX_SUCCESS;
+    return (int32_t)msg_dispatched;
 }
 
 int32_t tfm_mailbox_reply_msg(mailbox_msg_handle_t handle, int32_t reply)
 {
     uint8_t idx;
     int32_t ret;
+    uint32_t critical_section;
     struct mailbox_status_t *ns_status = spe_mailbox_queue.ns_status;
 
-    SPM_ASSERT(ns_status != NULL);
+    assert(ns_status != NULL);
 
     /*
      * If handle == MAILBOX_MSG_NULL_HANDLE, reply to the mailbox message
@@ -435,12 +453,12 @@ int32_t tfm_mailbox_reply_msg(mailbox_msg_handle_t handle, int32_t reply)
 
     mailbox_direct_reply(idx, (uint32_t)reply);
 
-    tfm_mailbox_hal_enter_critical();
+    critical_section = tfm_mailbox_hal_enter_critical();
 
     /* Set the NSPE mailbox replied status */
     set_nspe_queue_replied_status(ns_status, (1 << idx));
 
-    tfm_mailbox_hal_exit_critical();
+    tfm_mailbox_hal_exit_critical(critical_section);
 
     tfm_mailbox_hal_notify_peer();
 
@@ -466,11 +484,65 @@ static void mailbox_reply(const void *owner, int32_t ret)
     (void)tfm_mailbox_reply_msg(handle, ret);
 }
 
+/* Process new mailbox message callback */
+static int32_t mailbox_process_new_msg(uint32_t *nr_msg)
+{
+    int32_t status;
+
+    status = tfm_mailbox_handle_msg();
+    if (status < 0) {
+        return status;
+    } else {
+        *nr_msg = (uint32_t)status;
+        return MAILBOX_SUCCESS;
+    }
+}
+
 /* Mailbox specific operations callback for TF-M RPC */
 static const struct tfm_rpc_ops_t mailbox_rpc_ops = {
     .handle_req = mailbox_handle_req,
     .reply      = mailbox_reply,
+    .process_new_msg = mailbox_process_new_msg,
 };
+
+/*
+ * Validate that the ranges stored in spe_mailbox_queue are NS
+ * read/write accessible. Also validate the slots count.
+ * If the validation fails, the ns_agent_mailbox entry point panics.
+ */
+static int32_t validate_mailbox_address_ranges(void)
+{
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
+    const struct partition_t *partition = GET_CURRENT_COMPONENT();
+    struct secure_mailbox_queue_t *s_queue = &spe_mailbox_queue;
+
+    if ((s_queue->ns_slot_count > NUM_MAILBOX_QUEUE_SLOT) ||
+        (s_queue->ns_slot_count == 0)){
+        return MAILBOX_INIT_ERROR;
+    }
+
+    FIH_CALL(tfm_hal_memory_check,
+             fih_rc,
+             partition->boundary,
+             (uintptr_t)s_queue->ns_status,
+             sizeof(*s_queue->ns_status),
+             (TFM_HAL_ACCESS_READWRITE | TFM_HAL_ACCESS_NS));
+    if (FIH_NOT_EQ(fih_rc, PSA_SUCCESS)) {
+        return MAILBOX_INVAL_PARAMS;
+    }
+
+    FIH_CALL(tfm_hal_memory_check,
+             fih_rc,
+             partition->boundary,
+             (uintptr_t)s_queue->ns_slots,
+             sizeof(*s_queue->ns_slots) * s_queue->ns_slot_count,
+             (TFM_HAL_ACCESS_READWRITE | TFM_HAL_ACCESS_NS));
+    if (FIH_NOT_EQ(fih_rc, PSA_SUCCESS)) {
+        return MAILBOX_INVAL_PARAMS;
+    }
+
+    return MAILBOX_SUCCESS;
+}
 
 static int32_t tfm_mailbox_init(void)
 {
@@ -495,6 +567,13 @@ static int32_t tfm_mailbox_init(void)
      * NSPE mailbox queue
      */
     ret = tfm_mailbox_hal_init(&spe_mailbox_queue);
+    if (ret != MAILBOX_SUCCESS) {
+        tfm_rpc_unregister_ops();
+
+        return ret;
+    }
+
+    ret = validate_mailbox_address_ranges();
     if (ret != MAILBOX_SUCCESS) {
         tfm_rpc_unregister_ops();
 

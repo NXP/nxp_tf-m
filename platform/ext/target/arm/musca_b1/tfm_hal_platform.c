@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
-
+#include <assert.h>
 #include <stdint.h>
 
 #include "tfm_hal_device_header.h"
-#include "target_cfg.h"
+#include "common_target_cfg.h"
 #include "tfm_hal_platform.h"
 #include "tfm_plat_defs.h"
 #include "uart_stdout.h"
@@ -47,11 +47,28 @@ enum tfm_hal_status_t tfm_hal_platform_init(void)
         return TFM_HAL_ERROR_GENERIC;
     }
 
+#if (RTE_USART0)
+    #include "cmsis_driver_config.h"
+    enum musca_b1_scc_error_t scc_err = SCC_ERR_NONE;
+
+    /* Set pin for UART functionality */
+    scc_err = musca_b1_scc_set_alt_func(&MUSCA_B1_SCC_DEV, GPIO_ALTFUNC_1, 1<<AHB_GPIO0_0);
+    if (scc_err != SCC_ERR_NONE) {
+        return TFM_HAL_ERROR_GENERIC;
+    }
+
+    scc_err = musca_b1_scc_set_alt_func(&MUSCA_B1_SCC_DEV, GPIO_ALTFUNC_1, 1<<AHB_GPIO0_1);
+    if (scc_err != SCC_ERR_NONE) {
+        return TFM_HAL_ERROR_GENERIC;
+    }
+#endif
+
     return TFM_HAL_SUCCESS;
 }
 
-void tfm_hal_system_reset(void)
+__NO_RETURN void tfm_hal_system_reset(uint32_t sw_reset_syn_value)
 {
+    assert(sw_reset_syn_value == TFM_PLAT_SWSYN_DEFAULT);
     __disable_irq();
     mpc_revert_non_secure_to_secure_cfg();
 
@@ -67,7 +84,7 @@ void tfm_hal_system_reset(void)
     NVIC_SystemReset();
 }
 
-void tfm_hal_system_halt(void)
+__NO_RETURN void tfm_hal_system_halt(void)
 {
     /*
      * Disable IRQs to stop all threads, not just the thread that

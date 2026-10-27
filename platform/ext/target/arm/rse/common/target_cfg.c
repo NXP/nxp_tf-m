@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024 Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -20,25 +20,29 @@
 #include "tfm_hal_device_header.h"
 #include "utilities.h"
 #include "common_target_cfg.h"
-#include "Driver_PPC.h"
+#include "ppc_drv.h"
 #include "Driver_MPC.h"
 #include "region_defs.h"
 #include "tfm_plat_defs.h"
 #include "region.h"
 #include "dma350_lib.h"
 #include "device_definition.h"
+#include "rse_sam_config.h"
 
 /* Throw out bus error when an access causes security violation */
 #define CMSDK_SECRESPCFG_BUS_ERR_MASK   (1UL)
 
+#ifdef TFM_LOAD_NS_IMAGE
 /* The section names come from the scatter file */
 REGION_DECLARE(Load$$LR$$, LR_NS_PARTITION, $$Base);
+#endif
 #ifdef CONFIG_TFM_USE_TRUSTZONE
 REGION_DECLARE(Image$$, ER_VENEER, $$Base);
 REGION_DECLARE(Image$$, VENEER_ALIGN, $$Limit);
 #endif
 
 const struct memory_region_limits memory_regions = {
+#ifdef TFM_LOAD_NS_IMAGE
 #ifdef RSE_XIP
     .non_secure_code_start = RSE_RUNTIME_NS_XIP_BASE_NS,
 
@@ -58,6 +62,7 @@ const struct memory_region_limits memory_regions = {
         (uint32_t)&REGION_NAME(Load$$LR$$, LR_NS_PARTITION, $$Base) +
         NS_PARTITION_SIZE - 1,
 #endif /* RSE_XIP */
+#endif /* TFM_LOAD_NS_IMAGE */
 
 #ifdef CONFIG_TFM_USE_TRUSTZONE
     .veneer_base = (uint32_t)&REGION_NAME(Image$$, ER_VENEER, $$Base),
@@ -106,22 +111,11 @@ extern ARM_DRIVER_MPC Driver_VM0_MPC;
 extern ARM_DRIVER_MPC Driver_VM1_MPC;
 extern ARM_DRIVER_MPC Driver_SIC_MPC;
 
-/* Import PPC drivers */
-extern DRIVER_PPC_RSE Driver_PPC_RSE_MAIN0;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_MAIN_EXP0;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_MAIN_EXP1;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_MAIN_EXP2;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_MAIN_EXP3;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH0;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH1;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH_EXP0;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH_EXP1;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH_EXP2;
-extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH_EXP3;
-
+#ifdef TFM_LOAD_NS_IMAGE
 /* Define Peripherals NS address range for the platform */
 #define PERIPHERALS_BASE_NS_START      (0x40000000)
 #define PERIPHERALS_BASE_NS_END        (0x4FFFFFFF)
+#endif /* TFM_LOAD_NS_IMAGE */
 
 /* Enable system reset request for CPU 0 */
 #define ENABLE_CPU0_SYSTEM_RESET_REQUEST (1U << 8U)
@@ -144,21 +138,21 @@ extern DRIVER_PPC_RSE Driver_PPC_RSE_PERIPH_EXP3;
 #define All_SEL_STATUS (SPNIDEN_SEL_STATUS | SPIDEN_SEL_STATUS | \
                         NIDEN_SEL_STATUS | DBGEN_SEL_STATUS)
 
-static DRIVER_PPC_RSE *const ppc_bank_drivers[] = {
-    &Driver_PPC_RSE_MAIN0,
-    &Driver_PPC_RSE_MAIN_EXP0,
-    &Driver_PPC_RSE_MAIN_EXP1,
-    &Driver_PPC_RSE_MAIN_EXP2,
-    &Driver_PPC_RSE_MAIN_EXP3,
-    &Driver_PPC_RSE_PERIPH0,
-    &Driver_PPC_RSE_PERIPH1,
-    &Driver_PPC_RSE_PERIPH_EXP0,
-    &Driver_PPC_RSE_PERIPH_EXP1,
-    &Driver_PPC_RSE_PERIPH_EXP2,
-    &Driver_PPC_RSE_PERIPH_EXP3,
+static struct ppc_dev_t* const ppc_dev_bank[] = {
+    &PPC_RSE_MAIN0_DEV_S,
+    &PPC_RSE_MAIN_EXP0_DEV_S,
+    &PPC_RSE_MAIN_EXP1_DEV_S,
+    &PPC_RSE_MAIN_EXP2_DEV_S,
+    &PPC_RSE_MAIN_EXP3_DEV_S,
+    &PPC_RSE_PERIPH0_DEV_S,
+    &PPC_RSE_PERIPH1_DEV_S,
+    &PPC_RSE_PERIPH_EXP0_DEV_S,
+    &PPC_RSE_PERIPH_EXP1_DEV_S,
+    &PPC_RSE_PERIPH_EXP2_DEV_S,
+    &PPC_RSE_PERIPH_EXP3_DEV_S
 };
 
-#define PPC_BANK_COUNT (sizeof(ppc_bank_drivers)/sizeof(ppc_bank_drivers[0]))
+#define PPC_BANK_COUNT (sizeof(ppc_dev_bank)/sizeof(ppc_dev_bank[0]))
 
 enum tfm_plat_err_t enable_fault_handlers(void)
 {
@@ -244,41 +238,17 @@ enum tfm_plat_err_t nvic_interrupt_enable(void)
     /* PPC interrupt enabling */
     ppc_clear_irq();
 
-    for (i = 0; i < PPC_BANK_COUNT; i++)  {
-        ret = ppc_bank_drivers[i]->EnableInterrupt();
-        if (ret != ARM_DRIVER_OK) {
-            ERROR_MSG("Failed to Enable interrupt on PPC");
-            return TFM_PLAT_ERR_SYSTEM_ERR;
-        }
+    for (i = 0; i < PPC_BANK_COUNT; i++) {
+        ppc_irq_enable(ppc_dev_bank[i]);
     }
 
     NVIC_ClearPendingIRQ(PPC_IRQn);
     NVIC_EnableIRQ(PPC_IRQn);
 
-    /* Enable SAM interrupts. Set SAM critical security fault to the highest
-     * priority and other SAM faults to one lower priority.
-     */
-    NVIC_SetPriority(SAM_Critical_Sec_Fault_S_IRQn, 0);
-    NVIC_SetPriority(SAM_Sec_Fault_S_IRQn, 1);
-    NVIC_SetPriority(SRAM_TRAM_ECC_Err_S_IRQn, 1);
-    NVIC_SetPriority(SRAM_ECC_Partial_Write_S_IRQn, 1);
-
-    NVIC_EnableIRQ(SAM_Critical_Sec_Fault_S_IRQn);
-    NVIC_EnableIRQ(SAM_Sec_Fault_S_IRQn);
-    NVIC_EnableIRQ(SRAM_TRAM_ECC_Err_S_IRQn);
-    NVIC_EnableIRQ(SRAM_ECC_Partial_Write_S_IRQn);
-
-    /* Set the SAM watchdog counter to trigger if NMI, Critical Sec Fault
-     * interrupt or Sec Fault interrupt are not handled within 64K cycles.
-     */
-    sam_set_watchdog_counter_initial_value(&SAM_DEV_S, 0xFFFF,
-                                           SAM_RESPONSE_NMI |
-                                           SAM_RESPONSE_CRITICAL_FAULT_INTERRUPT |
-                                           SAM_RESPONSE_FAULT_INTERRUPT);
-
-    /* Set watchdog event response to reset */
-    sam_set_event_response(&SAM_DEV_S, SAM_EVENT_WATCHDOG_TIMER,
-                           SAM_RESPONSE_COLD_RESET, true);
+    ret = rse_sam_init(RSE_SAM_INIT_SETUP_HANDLERS_ONLY);
+    if (ret) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -325,6 +295,7 @@ enum tfm_plat_err_t init_debug(void)
 void sau_and_idau_cfg(void)
 {
     struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
+    struct cpu0_secctrl_t *secctrl = (struct cpu0_secctrl_t *)CPU0_SECCTRL_BASE_S;
 
     /* Ensure all memory accesses are completed */
     __DMB();
@@ -332,6 +303,7 @@ void sau_and_idau_cfg(void)
     /* Enables SAU */
     TZ_SAU_Enable();
 
+#ifdef TFM_LOAD_NS_IMAGE
     /* Configures SAU regions to be non-secure */
     SAU->RNR  = 0;
     SAU->RBAR = (memory_regions.non_secure_partition_base
@@ -371,6 +343,7 @@ void sau_and_idau_cfg(void)
 #else
     sacfg->nsccfg |= RAMNSC;
 #endif
+#endif /* TFM_LOAD_NS_IMAGE */
 
     /* Configure MSC to enable secure accesses for the DMA */
     sacfg->nsmscexp = 0x0;
@@ -379,12 +352,63 @@ void sau_and_idau_cfg(void)
     __DSB();
     __ISB();
 
+    /* Lock down SAU registers to prevent further changes */
+    secctrl->cpuseccfg |= CPUSECCFG_LOCKSAU_POS_MASK;
 }
+
+#ifdef TFM_LOAD_NS_IMAGE
+static int32_t init_mpc_region_for_required_vms(uintptr_t base, uintptr_t limit,
+                                                enum _ARM_MPC_SEC_ATTR attr)
+{
+    int32_t ret = ARM_DRIVER_OK;
+    const bool is_ns = (attr == ARM_MPC_ATTR_NONSECURE);
+    const uintptr_t vm1_base = is_ns ? VM1_BASE_NS : VM1_BASE_S;
+
+    /* Force the addresses to be S ones */
+    if (is_ns) {
+        if ((base & 0x10000000) != 0 || (limit & 0x10000000) != 0) {
+            return ARM_DRIVER_ERROR_PARAMETER;
+        }
+    } else {
+        if ((base & 0x10000000) == 0 || (limit & 0x10000000) == 0) {
+            return ARM_DRIVER_ERROR_PARAMETER;
+        }
+    }
+
+    const uintptr_t vm0_start = base < vm1_base ? base : 0;
+    const uintptr_t vm0_end   = limit < vm1_base ? limit : vm1_base - 1;
+    const uintptr_t vm1_start = base < vm1_base ? vm1_base : base;
+    const uintptr_t vm1_end   = limit < vm1_base ? 0 : limit;
+
+    if (vm0_start != 0) {
+        ret = Driver_VM0_MPC.ConfigRegion(vm0_start, vm0_end, attr);
+        if (ret != ARM_DRIVER_OK) {
+            return ret;
+        }
+    }
+
+    if (vm1_end != 0) {
+        ret = Driver_VM1_MPC.ConfigRegion(vm1_start, vm1_end, attr);
+        if (ret != ARM_DRIVER_OK) {
+            return ret;
+        }
+    }
+
+    return ret;
+}
+#endif /* TFM_LOAD_NS_IMAGE */
 
 /*------------------- Memory configuration functions -------------------------*/
 enum tfm_plat_err_t mpc_init_cfg(void)
 {
     int32_t ret = ARM_DRIVER_OK;
+    struct cpu0_secctrl_t *secctrl = (struct cpu0_secctrl_t *)CPU0_SECCTRL_BASE_S;
+
+    /* TCM config is left as default (all Secure, faults enabled) */
+    /* Lock down TCM config registers to prevent further changes */
+    secctrl->cpuseccfg |= CPUSECCFG_LOCKTCM_POS_MASK |
+                          CPUSECCFG_LOCKITGU_POS_MASK |
+                          CPUSECCFG_LOCKDTGU_POS_MASK;
 
     ret = Driver_VM0_MPC.Initialize();
     if (ret != ARM_DRIVER_OK) {
@@ -401,29 +425,25 @@ enum tfm_plat_err_t mpc_init_cfg(void)
     }
 #endif /* RSE_XIP */
 
-    /* Configuring primary non-secure partition.
-     * It is ensured in flash_layout.h that these memory regions are located in
-     * VM1 SRAM device. */
-
-    ret = Driver_VM1_MPC.ConfigRegion(NS_DATA_START,
-                                      NS_DATA_LIMIT,
-                                      ARM_MPC_ATTR_NONSECURE);
-    if (ret != ARM_DRIVER_OK) {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
-    }
+#ifdef TFM_LOAD_NS_IMAGE
+    /* Configuring NS Data. It might be in VM0, VM1 or in spanning both. */
+    ret = init_mpc_region_for_required_vms(NS_DATA_START, NS_DATA_LIMIT,
+                                           ARM_MPC_ATTR_NONSECURE);
 
 #ifdef RSE_XIP
     ret = Driver_SIC_MPC.ConfigRegion(memory_regions.non_secure_partition_base,
                                       memory_regions.non_secure_partition_limit,
                                       ARM_MPC_ATTR_NONSECURE);
 #else
-    ret = Driver_VM1_MPC.ConfigRegion(memory_regions.non_secure_partition_base,
-                                      memory_regions.non_secure_partition_limit,
-                                      ARM_MPC_ATTR_NONSECURE);
+    /* Configuring NS Code. It might be in VM0, VM1 or in spanning both. */
+    ret = init_mpc_region_for_required_vms(memory_regions.non_secure_partition_base,
+                                           memory_regions.non_secure_partition_limit,
+                                           ARM_MPC_ATTR_NONSECURE);
 #endif /* !RSE_XIP */
     if (ret != ARM_DRIVER_OK) {
         return TFM_PLAT_ERR_SYSTEM_ERR;
     }
+#endif /* TFM_LOAD_NS_IMAGE */
 
     /* Lock down the MPC configuration */
     ret = Driver_VM0_MPC.LockDown();
@@ -464,20 +484,6 @@ void mpc_clear_irq(void)
 enum tfm_plat_err_t ppc_init_cfg(void)
 {
     struct rse_sacfg_t *sacfg = (struct rse_sacfg_t *)RSE_SACFG_BASE_S;
-    int32_t err = ARM_DRIVER_OK;
-
-    /* Initialize not used PPC drivers */
-    err |= Driver_PPC_RSE_MAIN0.Initialize();
-    err |= Driver_PPC_RSE_MAIN_EXP0.Initialize();
-    err |= Driver_PPC_RSE_MAIN_EXP1.Initialize();
-    err |= Driver_PPC_RSE_MAIN_EXP2.Initialize();
-    err |= Driver_PPC_RSE_MAIN_EXP3.Initialize();
-    err |= Driver_PPC_RSE_PERIPH0.Initialize();
-    err |= Driver_PPC_RSE_PERIPH1.Initialize();
-    err |= Driver_PPC_RSE_PERIPH_EXP0.Initialize();
-    err |= Driver_PPC_RSE_PERIPH_EXP1.Initialize();
-    err |= Driver_PPC_RSE_PERIPH_EXP2.Initialize();
-    err |= Driver_PPC_RSE_PERIPH_EXP3.Initialize();
 
     /*
      * Configure the response to a security violation as a
@@ -485,70 +491,55 @@ enum tfm_plat_err_t ppc_init_cfg(void)
      */
     sacfg->secrespcfg |= CMSDK_SECRESPCFG_BUS_ERR_MASK;
 
-    if (err != ARM_DRIVER_OK) {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
-    }
-
     return TFM_PLAT_ERR_SUCCESS;
 }
 
 void ppc_configure_to_secure(ppc_bank_t bank, uint32_t pos)
 {
-    DRIVER_PPC_RSE *ppc_driver;
-
     if (bank >= PPC_BANK_COUNT) {
         return;
     }
 
-    ppc_driver = ppc_bank_drivers[bank];
-    if (ppc_driver) {
-        ppc_driver->ConfigSecurity(pos, PPC_RSE_SECURE_CONFIG);
+    if (ppc_dev_bank[bank]) {
+        ppc_config_security(ppc_dev_bank[bank], pos, PPC_SECURE_ACCESS);
     }
 }
 
 void ppc_configure_to_non_secure(ppc_bank_t bank, uint32_t pos)
 {
-    DRIVER_PPC_RSE *ppc_driver;
-
     if (bank >= PPC_BANK_COUNT) {
         return;
     }
-
-    ppc_driver = ppc_bank_drivers[bank];
-    if (ppc_driver) {
-        ppc_driver->ConfigSecurity(pos, PPC_RSE_NONSECURE_CONFIG);
+     if (ppc_dev_bank[bank]) {
+        ppc_config_security(ppc_dev_bank[bank], pos, PPC_NONSECURE_ACCESS);
     }
 }
 
 void ppc_en_secure_unpriv(ppc_bank_t bank, uint32_t pos)
 {
-    DRIVER_PPC_RSE *ppc_driver;
-
     if (bank >= PPC_BANK_COUNT) {
         return;
     }
 
-    ppc_driver = ppc_bank_drivers[bank];
-    if (ppc_driver) {
-        ppc_driver->ConfigPrivilege(pos,
-                                    PPC_RSE_SECURE_CONFIG,
-                                    PPC_RSE_PRIV_AND_NONPRIV_CONFIG);
+    if (ppc_dev_bank[bank]) {
+        ppc_config_privilege(ppc_dev_bank[bank],
+                             pos,
+                             PPC_SECURE_ACCESS,
+                             PPC_PRIV_AND_NONPRIV_ACCESS);
     }
 }
 
 void ppc_clr_secure_unpriv(ppc_bank_t bank, uint32_t pos)
 {
-    DRIVER_PPC_RSE *ppc_driver;
-
     if (bank >= PPC_BANK_COUNT) {
         return;
     }
 
-    ppc_driver = ppc_bank_drivers[bank];
-    if (ppc_driver) {
-        ppc_driver->ConfigPrivilege(pos,
-                                    PPC_RSE_SECURE_CONFIG,
-                                    PPC_RSE_PRIV_CONFIG);
+    if (ppc_dev_bank[bank]) {
+        ppc_config_privilege(ppc_dev_bank[bank],
+                             pos,
+                             PPC_SECURE_ACCESS,
+                             PPC_PRIV_ONLY_ACCESS);
     }
 }
 
@@ -557,7 +548,9 @@ void ppc_clear_irq(void)
     int32_t i = 0;
 
     for (i = 0; i < PPC_BANK_COUNT; i++) {
-        ppc_bank_drivers[i]->ClearInterrupt();
+        if (ppc_dev_bank[i]) {
+            ppc_clr_irq(ppc_dev_bank[i]);
+        }
     }
 }
 

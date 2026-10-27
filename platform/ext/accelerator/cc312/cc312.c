@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -11,8 +11,8 @@
 #include "cc_pal_buff_attr.h"
 #include "cc_rnd_common.h"
 #include "mbedtls/platform.h"
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/entropy.h"
+#include "mbedtls/private/ctr_drbg.h"
+#include "mbedtls/private/entropy.h"
 #include "mbedtls_cc_mng_int.h"
 #include "arm_cmse.h"
 #include "mbedtls_cc_util_key_derivation.h"
@@ -148,7 +148,7 @@ int crypto_hw_apply_debug_permissions(uint8_t *permissions_mask, uint32_t len)
                         DX_BASE_HOST_RGF + DX_HOST_DCU_EN2_REG_OFFSET,
                         DX_BASE_HOST_RGF + DX_HOST_DCU_EN3_REG_OFFSET};
 
-    if (len != 16 || permissions_mask == NULL) {
+    if ((len != 16) || (permissions_mask == NULL)) {
         return ret_val;
     }
 

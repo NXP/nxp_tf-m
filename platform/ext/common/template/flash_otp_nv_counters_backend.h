@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -58,7 +58,11 @@ __PACKED_STRUCT flash_otp_nv_counters_region_t {
         uint8_t implementation_id[32];
         uint8_t cert_ref[32];
         uint8_t verification_service_url[32];
+#if PROFILE_DEFINITION_LARGE
+        uint8_t profile_definition[48];
+#else
         uint8_t profile_definition[32];
+#endif /* PROFILE_DEFINITION_LARGE */
 
 #ifdef BL2
         uint8_t bl2_rotpk_0[BL2_ROTPK_SIZE];
@@ -71,6 +75,7 @@ __PACKED_STRUCT flash_otp_nv_counters_region_t {
 
         uint8_t bl2_rotpk_2[BL2_ROTPK_SIZE];
         uint8_t bl2_rotpk_3[BL2_ROTPK_SIZE];
+        uint32_t bl2_rotpk_policies;
 #endif /* BL2 */
 
 #ifdef BL1

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -9,7 +9,6 @@
  */
 
 #include <inttypes.h>
-#include "compiler_ext_defs.h"
 #include "config_spm.h"
 #include "security_defs.h"
 #include "spm.h"
@@ -18,6 +17,8 @@
 #include "tfm_arch.h"
 #include "tfm_svcalls.h"
 #include "utilities.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 #if !defined(__ARM_ARCH_8M_BASE__)
 #error "Unsupported ARM Architecture."
@@ -281,19 +282,20 @@ FIH_RET_TYPE(int32_t) tfm_arch_verify_secure_exception_priorities(void)
     if ((scb->AIRCR & SCB_AIRCR_PRIS_Msk) !=  SCB_AIRCR_PRIS_Msk) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(SVCall_IRQn)),
-                  fih_int_encode(SVCall_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(SVCall_IRQn),
+                  SVCall_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(PendSV_IRQn)),
-                  fih_int_encode(PENDSV_PRIO_FOR_SCHED))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(PendSV_IRQn),
+                  PENDSV_PRIO_FOR_SCHED)) {
         FIH_RET(FIH_FAILURE);
     }
     FIH_RET(FIH_SUCCESS);
 }
 #endif
 
-/* There are no coprocessors in Armv8-M Baseline implementations */
 void tfm_arch_config_extensions(void)
 {
+    /* There are no coprocessors in Armv8-M Baseline implementations */
+    return;
 }

@@ -1,5 +1,7 @@
 /*
  * Copyright (c) 2017-2022, Arm Limited. All rights reserved.
+ * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
+ * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -14,6 +16,8 @@
 #include "tfm_crypto_defs.h"
 #include "psa/crypto.h"
 
+#define PS_KEY_LEN_BYTES  16
+
 #ifndef PS_CRYPTO_AEAD_ALG
 #define PS_CRYPTO_AEAD_ALG PSA_ALG_GCM
 #endif
@@ -27,6 +31,13 @@
 #define PS_CRYPTO_ALG \
     PSA_ALG_AEAD_WITH_SHORTENED_TAG(PS_CRYPTO_AEAD_ALG, PS_TAG_LEN_BYTES)
 
+/* Length of the label used to derive a crypto key */
+#if PS_AES_KEY_USAGE_LIMIT == 0
+#define LABEL_LEN (sizeof(int32_t) + sizeof(psa_storage_uid_t))
+#else
+#define LABEL_LEN (sizeof(int32_t) + sizeof(psa_storage_uid_t) + sizeof(uint32_t))
+#endif
+
 /*
  * \brief Check whether the PS AEAD algorithm is a valid one
  *
@@ -36,28 +47,27 @@
  */
 typedef char PS_ERROR_NOT_AEAD_ALG[(PSA_ALG_IS_AEAD(PS_CRYPTO_ALG)) ? 1 : -1];
 
-static psa_key_id_t ps_key;
 static uint8_t ps_crypto_iv_buf[PS_IV_LEN_BYTES];
 
-psa_status_t ps_crypto_init(void)
+static void fill_key_label(const union ps_crypto_t *crypto,
+                           uint8_t *label)
 {
-    /* For GCM and CCM it is essential that nonce doesn't get repeated. If there
-     * is no rollback protection, an attacker could try to rollback the storage and
-     * encrypt another plaintext block with same IV/Key pair; this breaks GCM and CCM
-     * usage rules.
-     */
-    const psa_algorithm_t ps_crypto_aead_alg = PS_CRYPTO_AEAD_ALG;
-#ifndef PS_ROLLBACK_PROTECTION
-    if ((ps_crypto_aead_alg == PSA_ALG_GCM) || (ps_crypto_aead_alg == PSA_ALG_CCM)) {
-        return PSA_ERROR_PROGRAMMER_ERROR;
-    }
-#else
-    (void)ps_crypto_aead_alg;
+    psa_storage_uid_t uid = crypto->ref.uid;
+    int32_t client_id = crypto->ref.client_id;
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    uint32_t gen = crypto->ref.key_gen_nr;
 #endif
-    return PSA_SUCCESS;
+
+    memcpy(label, &client_id, sizeof(client_id));
+    memcpy(label + sizeof(client_id), &uid, sizeof(uid));
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    memcpy(label + sizeof(client_id) + sizeof(uid), &gen, sizeof(gen));
+#endif
 }
 
-psa_status_t ps_crypto_setkey(const uint8_t *key_label, size_t key_label_len)
+static psa_status_t ps_crypto_setkey(psa_key_id_t *ps_key,
+                                     const uint8_t *key_label,
+                                     size_t key_label_len)
 {
     psa_status_t status;
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
@@ -94,7 +104,7 @@ psa_status_t ps_crypto_setkey(const uint8_t *key_label, size_t key_label_len)
     }
 
     /* Create the storage key from the key derivation operation */
-    status = psa_key_derivation_output_key(&attributes, &op, &ps_key);
+    status = psa_key_derivation_output_key(&attributes, &op, ps_key);
     if (status != PSA_SUCCESS) {
         goto err_release_op;
     }
@@ -108,7 +118,7 @@ psa_status_t ps_crypto_setkey(const uint8_t *key_label, size_t key_label_len)
     return PSA_SUCCESS;
 
 err_release_key:
-    (void)psa_destroy_key(ps_key);
+    (void)psa_destroy_key(*ps_key);
 
 err_release_op:
     (void)psa_key_derivation_abort(&op);
@@ -116,17 +126,29 @@ err_release_op:
     return PSA_ERROR_GENERIC_ERROR;
 }
 
-psa_status_t ps_crypto_destroykey(void)
+psa_status_t ps_crypto_init(void)
 {
-    psa_status_t status;
-
-    /* Destroy the transient key */
-    status = psa_destroy_key(ps_key);
-    if (status != PSA_SUCCESS) {
-        return PSA_ERROR_GENERIC_ERROR;
+    /* For GCM and CCM it is essential that nonce doesn't get repeated. If there
+     * is no rollback protection, an attacker could try to rollback the storage and
+     * encrypt another plaintext block with same IV/Key pair; this breaks GCM and CCM
+     * usage rules.
+     */
+    const psa_algorithm_t ps_crypto_aead_alg = PS_CRYPTO_AEAD_ALG;
+#ifndef PS_ROLLBACK_PROTECTION
+    if ((ps_crypto_aead_alg == PSA_ALG_GCM) || (ps_crypto_aead_alg == PSA_ALG_CCM)) {
+        return PSA_ERROR_PROGRAMMER_ERROR;
     }
-
+#else
+    (void)ps_crypto_aead_alg;
+#endif
     return PSA_SUCCESS;
+}
+
+uint32_t ps_crypto_to_blocks(size_t in_len)
+{
+    /* add one additional block to account for the finish operation */
+    return 1 + (in_len + PSA_BLOCK_CIPHER_BLOCK_LENGTH(PSA_KEY_TYPE_AES) - 1)
+                / PSA_BLOCK_CIPHER_BLOCK_LENGTH(PSA_KEY_TYPE_AES);
 }
 
 void ps_crypto_set_iv(const union ps_crypto_t *crypto)
@@ -198,6 +220,15 @@ psa_status_t ps_crypto_encrypt_and_tag(union ps_crypto_t *crypto,
                                        size_t *out_len)
 {
     psa_status_t status;
+    psa_key_id_t ps_key = 0;
+    uint8_t label[LABEL_LEN];
+
+    fill_key_label(crypto, label);
+
+    status = ps_crypto_setkey(&ps_key, label, sizeof(label));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     status = psa_aead_encrypt(ps_key, PS_CRYPTO_ALG,
                               crypto->ref.iv, PS_IV_LEN_BYTES,
@@ -205,12 +236,19 @@ psa_status_t ps_crypto_encrypt_and_tag(union ps_crypto_t *crypto,
                               in, in_len,
                               out, out_size, out_len);
     if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(ps_key);
         return PSA_ERROR_GENERIC_ERROR;
     }
 
     /* Copy the tag out of the output buffer */
     *out_len -= PS_TAG_LEN_BYTES;
     (void)memcpy(crypto->ref.tag, (out + *out_len), PS_TAG_LEN_BYTES);
+
+    /* Destroy the transient key */
+    status = psa_destroy_key(ps_key);
+    if (status != PSA_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
 
     return PSA_SUCCESS;
 }
@@ -225,10 +263,19 @@ psa_status_t ps_crypto_auth_and_decrypt(const union ps_crypto_t *crypto,
                                         size_t *out_len)
 {
     psa_status_t status;
+    psa_key_id_t ps_key = 0;
+    uint8_t label[LABEL_LEN];
+
+    fill_key_label(crypto, label);
 
     /* Copy the tag into the input buffer */
     (void)memcpy((in + in_len), crypto->ref.tag, PS_TAG_LEN_BYTES);
     in_len += PS_TAG_LEN_BYTES;
+
+    status = ps_crypto_setkey(&ps_key, label, sizeof(label));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     status = psa_aead_decrypt(ps_key, PS_CRYPTO_ALG,
                               crypto->ref.iv, PS_IV_LEN_BYTES,
@@ -236,7 +283,14 @@ psa_status_t ps_crypto_auth_and_decrypt(const union ps_crypto_t *crypto,
                               in, in_len,
                               out, out_size, out_len);
     if (status != PSA_SUCCESS) {
+        (void)psa_destroy_key(ps_key);
         return PSA_ERROR_INVALID_SIGNATURE;
+    }
+
+    /* Destroy the transient key */
+    status = psa_destroy_key(ps_key);
+    if (status != PSA_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
     }
 
     return PSA_SUCCESS;
@@ -248,6 +302,15 @@ psa_status_t ps_crypto_generate_auth_tag(union ps_crypto_t *crypto,
 {
     psa_status_t status;
     size_t out_len;
+    psa_key_id_t ps_key = 0;
+    uint8_t label[LABEL_LEN];
+
+    fill_key_label(crypto, label);
+
+    status = ps_crypto_setkey(&ps_key, label, sizeof(label));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     status = psa_aead_encrypt(ps_key, PS_CRYPTO_ALG,
                               crypto->ref.iv, PS_IV_LEN_BYTES,
@@ -255,6 +318,13 @@ psa_status_t ps_crypto_generate_auth_tag(union ps_crypto_t *crypto,
                               0, 0,
                               crypto->ref.tag, PS_TAG_LEN_BYTES, &out_len);
     if (status != PSA_SUCCESS || out_len != PS_TAG_LEN_BYTES) {
+        (void)psa_destroy_key(ps_key);
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    /* Destroy the transient key */
+    status = psa_destroy_key(ps_key);
+    if (status != PSA_SUCCESS) {
         return PSA_ERROR_GENERIC_ERROR;
     }
 
@@ -267,6 +337,15 @@ psa_status_t ps_crypto_authenticate(const union ps_crypto_t *crypto,
 {
     psa_status_t status;
     size_t out_len;
+    psa_key_id_t ps_key = 0;
+    uint8_t label[LABEL_LEN];
+
+    fill_key_label(crypto, label);
+
+    status = ps_crypto_setkey(&ps_key, label, sizeof(label));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
 
     status = psa_aead_decrypt(ps_key, PS_CRYPTO_ALG,
                               crypto->ref.iv, PS_IV_LEN_BYTES,
@@ -274,8 +353,52 @@ psa_status_t ps_crypto_authenticate(const union ps_crypto_t *crypto,
                               crypto->ref.tag, PS_TAG_LEN_BYTES,
                               0, 0, &out_len);
     if (status != PSA_SUCCESS || out_len != 0) {
+        (void)psa_destroy_key(ps_key);
         return PSA_ERROR_INVALID_SIGNATURE;
+    }
+
+    /* Destroy the transient key */
+    status = psa_destroy_key(ps_key);
+    if (status != PSA_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
     }
 
     return PSA_SUCCESS;
 }
+
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+psa_status_t ps_crypto_authenticate_transition(const union ps_crypto_t *crypto,
+                                               const uint8_t *add,
+                                               uint32_t add_len)
+{
+    psa_status_t status;
+    size_t out_len;
+    /* Fixed object table label used in older version of PS */
+    uint8_t ps_table_key_label[] = "table_key_label";
+    psa_key_id_t ps_key = 0;
+
+    /* Set object table key */
+    status = ps_crypto_setkey(&ps_key, ps_table_key_label, sizeof(ps_table_key_label));
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    status = psa_aead_decrypt(ps_key, PS_CRYPTO_ALG,
+                              crypto->ref.iv, PS_IV_LEN_BYTES,
+                              add, add_len,
+                              crypto->ref.tag, PS_TAG_LEN_BYTES,
+                              0, 0, &out_len);
+    if (status != PSA_SUCCESS || out_len != 0) {
+        (void)psa_destroy_key(ps_key);
+        return PSA_ERROR_INVALID_SIGNATURE;
+    }
+
+    /* Destroy the transient key */
+    status = psa_destroy_key(ps_key);
+    if (status != PSA_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    return PSA_SUCCESS;
+}
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */

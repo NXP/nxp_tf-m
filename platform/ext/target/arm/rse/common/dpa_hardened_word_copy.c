@@ -4,119 +4,70 @@
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
+#include <assert.h>
 
 #include "dpa_hardened_word_copy.h"
 
 #include "device_definition.h"
 #include "cc3xx_rng.h"
-#include "cc3xx_config.h"
+#include "fih.h"
 
-#include <assert.h>
+#define ROUND_UP(x, bound) ((((x) + bound - 1) / bound) * bound)
 
-/**
- * \brief This is a requirement for the maximum number of words that can
- *        be copied through a single call to \ref cc3xx_dpa_hardened_word_copy
+/*
+ * These can be tweaked depending on the memory and security requirements.
+ * CHUNK_WORD_SIZE = 32 and CHUNK_MAX_COUNT = 16 is enough to cover 2 KiB copy.
  */
-#define CC3XX_STDLIB_SECURE_COPY_MAX_WORDS (256)
+#define CHUNK_WORD_SIZE 32
+#define CHUNK_MAX_COUNT 16
 
-static uint32_t xorshift_plus_128_lfsr(void)
+void dpa_hardened_word_copy(volatile uint32_t *dst,
+                             volatile const uint32_t *src, size_t word_count)
 {
-    static uint64_t state[2] = {0};
-    uint64_t temp0;
-    uint64_t temp1;
-    static bool seed_done = false;
+    static uint8_t permutation_buf[CHUNK_WORD_SIZE];
+    static uint8_t chunks_permutation_buf[CHUNK_MAX_COUNT];
+    size_t idx;
 
-    if (!seed_done) {
-        /* This function doesn't need to be perfectly random as it is only used
-         * for the permutation function, so only seed once per boot.
-         */
-        cc3xx_lowlevel_rng_get_random((uint8_t *)&state, sizeof(state));
-        seed_done = true;
-    }
+    assert(word_count <= CHUNK_WORD_SIZE * CHUNK_MAX_COUNT);
 
-    temp0 = state[0];
-    temp1 = state[1];
-    state[0] = state[1];
-
-    temp0 ^= temp0 << 23;
-    temp0 ^= temp0 >> 18;
-    temp0 ^= temp1 ^ (temp1 >> 5);
-
-    state[1] = temp0;
-
-    return (temp0 + temp1) >> 32;
-}
-
-static uint32_t xorshift_get_random_uint(uint32_t bound)
-{
-    uint32_t mask;
-    uint32_t value;
-    uint32_t retry_count = 0;
-
-    if ((bound & (bound - 1)) == 0) {
-        /* If a single bit is set, we can get the mask by subtracting one */
-        mask = bound - 1;
-    } else {
-        /* Else, we shift the all-one word right until it matches the offset of
-         * the leading one-bit in the bound.
-         */
-        mask = UINT32_MAX >> __builtin_clz(bound);
-    }
-
-    do {
-        value = xorshift_plus_128_lfsr() & mask;
-
-        if (retry_count < CC3XX_CONFIG_STDLIB_LFSR_MAX_ATTEMPTS) {
-            /* In the case of an error 0 is always a reasonable return value */
-            return 0;
-        }
-
-        retry_count++;
-    } while (value >= bound);
-
-    return value;
-}
-
-/* https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle. This returns a
- * uniformly random permutation, verified by experiment.
- */
-static void fisher_yates_shuffle(uint8_t *permutation_buf, size_t len)
-{
-    uint32_t idx;
-    uint32_t swap_idx;
-    uint8_t temp_elem;
-
-    if (len == 0) {
+    if (!word_count) {
         return;
     }
 
-    for (idx = 0; idx <= len - 1; idx++) {
-        swap_idx = xorshift_get_random_uint(len - idx);
+    if (word_count > CHUNK_WORD_SIZE) {
+        /* Split src into chunks */
+        size_t chunks = ROUND_UP(word_count, CHUNK_WORD_SIZE) / CHUNK_WORD_SIZE;
+        size_t unaligned_words = word_count % CHUNK_WORD_SIZE;
 
-        swap_idx += idx;
-        temp_elem = permutation_buf[idx];
-        permutation_buf[idx] = permutation_buf[swap_idx];
-        permutation_buf[swap_idx] = temp_elem;
-    }
-}
+        /* Initializes the permutation buffer */
+        for (idx = 0; idx < chunks; idx++) {
+            chunks_permutation_buf[idx] = idx;
+        }
 
-void dpa_hardened_word_copy(volatile uint32_t *dst,
-                            volatile const uint32_t *src, size_t word_count)
-{
-    uint8_t permutation_buf[word_count]; /* This is a VLA */
-    size_t idx;
+        cc3xx_lowlevel_rng_get_random_permutation(chunks_permutation_buf, chunks);
 
-    /* We don't support more than 256 word permutations per copy, i.e. 2048 bit copy */
-    assert(word_count <= CC3XX_STDLIB_SECURE_COPY_MAX_WORDS);
+        for (idx = 0; idx < chunks; idx++) {
+            size_t chunk_idx = chunks_permutation_buf[idx];
+            /* Handle a potential last unaligned chunk */
+            size_t copy_size = ((chunk_idx == chunks - 1) && !!unaligned_words) ?
+                                    unaligned_words : CHUNK_WORD_SIZE;
+            size_t copy_shift = chunk_idx * CHUNK_WORD_SIZE;
 
-    /* Initializes the permutation buffer */
-    for (idx = 0; idx < word_count; idx++) {
-        permutation_buf[idx] = idx;
-    }
-    
-    fisher_yates_shuffle(permutation_buf, word_count);
-    for(idx = 0; idx < word_count; idx++) {
-        kmu_random_delay(&KMU_DEV_S, KMU_DELAY_LIMIT_32_CYCLES);
-        dst[permutation_buf[idx]] = src[permutation_buf[idx]];
+            (void)fih_delay();
+            dpa_hardened_word_copy(dst + copy_shift,
+                                    src + copy_shift, copy_size);
+            }
+    } else {
+        /* Initializes the permutation buffer */
+        for (idx = 0; idx < word_count; idx++) {
+            permutation_buf[idx] = idx;
+        }
+
+        cc3xx_lowlevel_rng_get_random_permutation(permutation_buf, word_count);
+
+        for(idx = 0; idx < word_count; idx++) {
+            (void)fih_delay();
+            dst[permutation_buf[idx]] = src[permutation_buf[idx]];
+        }
     }
 }

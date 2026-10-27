@@ -20,7 +20,7 @@ target_include_directories(platform_region_defs
         ${PLATFORM_DIR}
 )
 
-target_sources(tfm_ns
+target_sources(platform_ns
     PRIVATE
         ${ALCOR_COMMON_DIR}/device/source/startup_alcor_mps3.c
         ${ALCOR_COMMON_DIR}/device/source/system_core_init.c
@@ -65,7 +65,6 @@ target_include_directories(cmsis_includes
         ${ALCOR_COMMON_DIR}/partition
         ${CMAKE_CURRENT_SOURCE_DIR}/include
         ${CMAKE_CURRENT_SOURCE_DIR}/partition
-        ${CMAKE_CURRENT_SOURCE_DIR}/ext/driver
         ${PLATFORM_DIR}/ext/common
         ${ALCOR_COMMON_DIR}
 )
@@ -83,7 +82,6 @@ target_sources(platform_ns
     PRIVATE
         ${ALCOR_COMMON_DIR}/cmsis_drivers/Driver_USART.c
         ${CMAKE_CURRENT_SOURCE_DIR}/ext/target/arm/drivers/usart/cmsdk/uart_cmsdk_drv.c
-    INTERFACE
         $<$<BOOL:${TEST_NS_FPU}>:${ALCOR_COMMON_DIR}/device/source/alcor_ns_init.c>
         $<$<BOOL:${TEST_NS_FPU}>:${PLATFORM_DIR}/ext/common/test_interrupt.c>
 )

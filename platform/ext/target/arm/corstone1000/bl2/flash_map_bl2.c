@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,11 +9,11 @@
 #include "bootutil/ramload.h"
 #include "platform_base_address.h"
 #include "region_defs.h"
+#include "tfm_utils.h"
 
 /* Flash device name must be specified by target */
 extern ARM_DRIVER_FLASH FLASH_DEV_NAME;
 
-#define ARRAY_SIZE(arr) (sizeof(arr)/sizeof((arr)[0]))
 /*
  * flash_map[0]: TF-M Primary
  * flash_map[1]: TF-M Secondary
@@ -70,7 +70,7 @@ int boot_get_image_exec_ram_info(uint32_t image_id,
         rc = 0;
     }
     else if (image_id == 1 || image_id == 2) {
-        (*exec_ram_start) = CORSTONE1000_HOST_SHARED_RAM_BASE;
+        (*exec_ram_start) = CORSTONE1000_HOST_TRUSTED_RAM_BASE;
         (*exec_ram_size) = 0x20000000U;
         rc = 0;
     }

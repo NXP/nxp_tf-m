@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -7,16 +7,20 @@
 
 #include "ps_object_table.h"
 
+#include <assert.h>
 #include <stddef.h>
 #include <string.h>
 
 #include "cmsis_compiler.h"
 #include "config_tfm.h"
 #include "crypto/ps_crypto_interface.h"
+#include "psa_manifest/pid.h"
 #include "nv_counters/ps_nv_counters.h"
 #include "psa/internal_trusted_storage.h"
 #include "ps_utils.h"
 #include "tfm_ps_defs.h"
+#include "utilities.h"
+#include "coverity_check.h"
 
 /* FIXME: Duplicated from flash info */
 #define PS_FLASH_DEFAULT_VAL 0xFFU
@@ -36,6 +40,9 @@
 struct ps_obj_table_entry_t {
 #ifdef PS_ENCRYPTION
     uint8_t tag[PS_TAG_LEN_BYTES];  /*!< MAC value of AEAD object */
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    uint32_t num_blocks;            /*!< blocks encrypted/decrypted with current key */
+#endif
 #else
     uint32_t version;               /*!< File version */
 #endif
@@ -73,10 +80,11 @@ struct ps_obj_table_t {
 };
 
 #ifdef PS_ENCRYPTION
-/* Even tho ps_table_key_label is read only it is left as non constant variable
- * to ensure that it is protected as part of PS partition data.
- */
-static uint8_t ps_table_key_label[] = "table_key_label";
+/* Constants used to derive key for the object table */
+/* Avoid potential clashes with objects */
+#define PS_OBJ_TABLE_CLIENT_ID TFM_SP_PS
+/* This one is an arbitrary 64-bit number */
+#define PS_OBJ_TABLE_UID       0x4ee143e1df40bd00
 #endif
 
 /* Object table indexes */
@@ -121,8 +129,15 @@ static uint8_t ps_table_key_label[] = "table_key_label";
  *
  * \return Returns object table index
  */
-#define PS_OBJECT_FS_ID_TO_IDX(fid) ((fid - 1) - \
-                                      PS_TABLE_FS_ID(PS_OBJ_TABLE_IDX_1))
+#define PS_OBJECT_FS_ID_TO_IDX(fid) ps_object_fs_id_to_idx(fid)
+
+static inline uint32_t ps_object_fs_id_to_idx(uint32_t fid)
+{
+    const uint32_t idx = (fid - 1) - PS_TABLE_FS_ID(PS_OBJ_TABLE_IDX_1);
+    assert(idx < PS_OBJ_TABLE_ENTRIES);
+
+    return idx;
+}
 
 /*!
  * \struct ps_obj_table_ctx_t
@@ -171,6 +186,10 @@ struct ps_crypto_assoc_data_t {
 #define PS_CRYPTO_ASSOCIATED_DATA_LEN (PS_OBJ_TABLE_SIZE - \
                                        PS_NON_AUTH_OBJ_TABLE_SIZE)
 #endif /* PS_ROLLBACK_PROTECTION */
+
+#if PS_AES_KEY_USAGE_LIMIT != 0
+#define PS_INITIAL_GEN_NUM 0
+#endif
 
 /* The ps_object_table_init function uses the static memory allocated for
  * the object data manipulation, in ps_object_table.c (g_ps_object), to load a
@@ -381,6 +400,12 @@ static void ps_object_table_authenticate(uint8_t table_idx,
 
     err = ps_crypto_authenticate(crypto, (const uint8_t *)&assoc_data,
                                  PS_CRYPTO_ASSOCIATED_DATA_LEN);
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+    if (err != PSA_SUCCESS) {
+        err = ps_crypto_authenticate_transition(crypto, (const uint8_t *)&assoc_data,
+                                                PS_CRYPTO_ASSOCIATED_DATA_LEN);
+    }
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */
     if (err == PSA_SUCCESS) {
         init_ctx->table_state[table_idx] = PS_OBJ_TABLE_NVC_1_VALID;
         return;
@@ -396,6 +421,12 @@ static void ps_object_table_authenticate(uint8_t table_idx,
 
     err = ps_crypto_authenticate(crypto, (const uint8_t *)&assoc_data,
                                  PS_CRYPTO_ASSOCIATED_DATA_LEN);
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+    if (err != PSA_SUCCESS) {
+        err = ps_crypto_authenticate_transition(crypto, (const uint8_t *)&assoc_data,
+                                                PS_CRYPTO_ASSOCIATED_DATA_LEN);
+    }
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */
     if (err != PSA_SUCCESS) {
         init_ctx->table_state[table_idx] = PS_OBJ_TABLE_INVALID;
     } else {
@@ -502,6 +533,13 @@ __STATIC_INLINE void ps_object_table_authenticate_ctx_tables(
         err = ps_crypto_authenticate(crypto,
                                      PS_CRYPTO_ASSOCIATED_DATA(crypto),
                                      PS_CRYPTO_ASSOCIATED_DATA_LEN);
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+        if (err != PSA_SUCCESS) {
+            err = ps_crypto_authenticate_transition(crypto,
+                                                    PS_CRYPTO_ASSOCIATED_DATA(crypto),
+                                                    PS_CRYPTO_ASSOCIATED_DATA_LEN);
+        }
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */
         if (err != PSA_SUCCESS) {
             init_ctx->table_state[PS_OBJ_TABLE_IDX_0] = PS_OBJ_TABLE_INVALID;
         }
@@ -514,6 +552,13 @@ __STATIC_INLINE void ps_object_table_authenticate_ctx_tables(
         err = ps_crypto_authenticate(crypto,
                                      PS_CRYPTO_ASSOCIATED_DATA(crypto),
                                      PS_CRYPTO_ASSOCIATED_DATA_LEN);
+#ifdef PS_SUPPORT_FORMAT_TRANSITION
+        if (err != PSA_SUCCESS) {
+            err = ps_crypto_authenticate_transition(crypto,
+                                                    PS_CRYPTO_ASSOCIATED_DATA(crypto),
+                                                    PS_CRYPTO_ASSOCIATED_DATA_LEN);
+        }
+#endif /* PS_SUPPORT_FORMAT_TRANSITION */
         if (err != PSA_SUCCESS) {
             init_ctx->table_state[PS_OBJ_TABLE_IDX_1] = PS_OBJ_TABLE_INVALID;
         }
@@ -561,12 +606,6 @@ static psa_status_t ps_object_table_save_table(
 #endif /* PS_ROLLBACK_PROTECTION */
 
 #ifdef PS_ENCRYPTION
-    /* Set object table key */
-    err = ps_crypto_setkey(ps_table_key_label, sizeof(ps_table_key_label));
-    if (err != PSA_SUCCESS) {
-        return err;
-    }
-
 #if PS_ROLLBACK_PROTECTION
     /* Generate authentication tag from the current table content and PS
      * NV counter 1.
@@ -576,13 +615,6 @@ static psa_status_t ps_object_table_save_table(
     /* Generate authentication tag from the current table content */
     err = ps_object_table_generate_auth_tag(obj_table);
 #endif /* PS_ROLLBACK_PROTECTION */
-
-    if (err != PSA_SUCCESS) {
-        (void)ps_crypto_destroykey();
-        return err;
-    }
-
-    err = ps_crypto_destroykey();
     if (err != PSA_SUCCESS) {
         return err;
     }
@@ -829,6 +861,14 @@ psa_status_t ps_object_table_create(void)
     (void)memset(&ps_obj_table_ctx, PS_DEFAULT_EMPTY_BUFF_VAL,
                  sizeof(struct ps_obj_table_ctx_t));
 
+#ifdef PS_ENCRYPTION
+    p_table->crypto.ref.client_id = PS_OBJ_TABLE_CLIENT_ID;
+    p_table->crypto.ref.uid = PS_OBJ_TABLE_UID;
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    p_table->crypto.ref.key_gen_nr = PS_INITIAL_GEN_NUM;
+#endif
+#endif
+
     /* Invert the other in the context as ps_object_table_save_table will
      * use the scratch index to create and store the current table.
      */
@@ -853,38 +893,26 @@ psa_status_t ps_object_table_init(uint8_t *obj_data)
 #endif /* PS_ROLLBACK_PROTECTION */
     };
 
+    TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_11_3, "Intentional pointer cast");
     init_ctx.p_table[PS_OBJ_TABLE_IDX_1] = (struct ps_obj_table_t *)obj_data;
 
     /* Read table from the file system */
     ps_object_table_fs_read_table(&init_ctx);
 
 #ifdef PS_ENCRYPTION
-    err = ps_crypto_init();
-    if (err != PSA_SUCCESS) {
-        return err;
+    for (uint32_t i = 0; i < PS_NUM_OBJ_TABLES; i++) {
+        init_ctx.p_table[i]->crypto.ref.client_id = PS_OBJ_TABLE_CLIENT_ID;
+        init_ctx.p_table[i]->crypto.ref.uid = PS_OBJ_TABLE_UID;
     }
-
-    /* Set object table key */
-    err = ps_crypto_setkey(ps_table_key_label, sizeof(ps_table_key_label));
-    if (err != PSA_SUCCESS) {
-        return err;
-    }
-
 #if PS_ROLLBACK_PROTECTION
     /* Authenticate table */
     err = ps_object_table_nvc_authenticate(&init_ctx);
     if (err != PSA_SUCCESS) {
-        (void)ps_crypto_destroykey();
         return err;
     }
 #else
     ps_object_table_authenticate_ctx_tables(&init_ctx);
 #endif /* PS_ROLLBACK_PROTECTION */
-
-    err = ps_crypto_destroykey();
-    if (err != PSA_SUCCESS) {
-        return err;
-    }
 #endif /* PS_ENCRYPTION */
 
     /* Check tables version */
@@ -901,14 +929,6 @@ psa_status_t ps_object_table_init(uint8_t *obj_data)
     if (err != PSA_SUCCESS && err != PSA_ERROR_DOES_NOT_EXIST) {
         return err;
     }
-
-#if PS_ROLLBACK_PROTECTION
-    /* Align PS NV counters */
-    err = ps_object_table_align_nv_counters(init_ctx.nvc_1);
-    if (err != PSA_SUCCESS) {
-        return err;
-    }
-#endif /* PS_ROLLBACK_PROTECTION */
 
 #ifdef PS_ENCRYPTION
     ps_crypto_set_iv(&ps_obj_table_ctx.obj_table.crypto);
@@ -956,6 +976,27 @@ psa_status_t ps_object_table_get_free_fid(uint32_t fid_num,
     return PSA_SUCCESS;
 }
 
+#if PS_AES_KEY_USAGE_LIMIT != 0
+uint32_t ps_object_table_current_gen(void)
+{
+    struct ps_obj_table_t *p_table = &ps_obj_table_ctx.obj_table;
+
+    return p_table->crypto.ref.key_gen_nr;
+}
+
+void ps_object_table_set_gen(uint32_t new_gen)
+{
+    struct ps_obj_table_t *p_table = &ps_obj_table_ctx.obj_table;
+
+    /* Sanity check the parameter */
+    /* Note that this will also catch running out of generations */
+    if (new_gen <= p_table->crypto.ref.key_gen_nr) {
+        tfm_core_panic();
+    }
+    p_table->crypto.ref.key_gen_nr = new_gen;
+}
+#endif /* PS_AES_KEY_USAGE_LIMIT != 0 */
+
 psa_status_t ps_object_table_set_obj_tbl_info(psa_storage_uid_t uid,
                                               int32_t client_id,
                                 const struct ps_obj_table_info_t *obj_tbl_info)
@@ -994,6 +1035,9 @@ psa_status_t ps_object_table_set_obj_tbl_info(psa_storage_uid_t uid,
 #ifdef PS_ENCRYPTION
     (void)memcpy(p_table->obj_db[idx].tag, obj_tbl_info->tag,
                  PS_TAG_LEN_BYTES);
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    p_table->obj_db[idx].num_blocks = obj_tbl_info->num_blocks;
+#endif
 #else
     p_table->obj_db[idx].version = obj_tbl_info->version;
 #endif
@@ -1030,6 +1074,9 @@ psa_status_t ps_object_table_get_obj_tbl_info(psa_storage_uid_t uid,
 #ifdef PS_ENCRYPTION
     (void)memcpy(obj_tbl_info->tag, p_table->obj_db[idx].tag,
                  PS_TAG_LEN_BYTES);
+#if PS_AES_KEY_USAGE_LIMIT != 0
+    obj_tbl_info->num_blocks = p_table->obj_db[idx].num_blocks;
+#endif
 #else
     obj_tbl_info->version = p_table->obj_db[idx].version;
 #endif

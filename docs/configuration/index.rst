@@ -156,8 +156,6 @@ Initial Attestation
 +-------------------------------------+-----------+-------------+
 |SYMMETRIC_INITIAL_ATTESTATION        | Build     |   OFF       |
 +-------------------------------------+-----------+-------------+
-|ATTEST_INCLUDE_TEST_CODE             | Build     |   OFF       |
-+-------------------------------------+-----------+-------------+
 |ATTEST_KEY_BITS                      | Build     |   256       |
 +-------------------------------------+-----------+-------------+
 |ATTEST_TOKEN_PROFILE                 | Component | "PSA_IOT_1" |
@@ -166,7 +164,7 @@ Initial Attestation
 +-------------------------------------+-----------+-------------+
 |ATTEST_INCLUDE_COSE_KEY_ID           | Component |   0         |
 +-------------------------------------+-----------+-------------+
-|ATTEST_STACK_SIZE                    | Component |   0x700     |
+|ATTEST_STACK_SIZE                    | Component |   0x800     |
 +-------------------------------------+-----------+-------------+
 
 Internal Trusted Storage
@@ -200,7 +198,11 @@ Protected Storage
 +---------------------------------------+-----------+-----------------+
 |PS_ENCRYPTION                          | Build     |   ON            |
 +---------------------------------------+-----------+-----------------+
+|PS_SUPPORT_FORMAT_TRANSITION           | Build     |   OFF           |
++---------------------------------------+-----------+-----------------+
 |PS_CRYPTO_AEAD_ALG                     | Build     |   PSA_ALG_GCM   |
++---------------------------------------+-----------+-----------------+
+|PS_AES_KEY_USAGE_LIMIT                 | Build     |   0             |
 +---------------------------------------+-----------+-----------------+
 |PS_CREATE_FLASH_LAYOUT                 | Component |   1             |
 +---------------------------------------+-----------+-----------------+
@@ -236,6 +238,8 @@ Firmware Update
 +-------------------------------------+-----------+-------------------------------------+
 |TFM_FWU_BOOTLOADER_LIB               | Build     |   "mcuboot"                         |
 +-------------------------------------+-----------+-------------------------------------+
+|FWU_DEVICE_IMPL_INFO_DEF_FILE        | Build     |   ""                                |
++-------------------------------------+-----------+-------------------------------------+
 |TFM_FWU_BUF_SIZE                     | Component |   PSA_FWU_MAX_BLOCK_SIZE            |
 +-------------------------------------+-----------+-------------------------------------+
 |FWU_STACK_SIZE                       | Component |   0x600                             |
@@ -264,30 +268,50 @@ NS Agent Mailbox Secure Partition
 +=====================================+===========+============+
 |NS_AGENT_MAILBOX_STACK_SIZE          | Component |   0x800    |
 +-------------------------------------+-----------+------------+
+|MAILBOX_IS_UNCACHED_S                | Component |   1        |
++-------------------------------------+-----------+------------+
+|MAILBOX_IS_UNCACHED_NS               | Component |   1        |
++-------------------------------------+-----------+------------+
 
+NS Agent TrustZone Secure Partition
+===================================
++-------------------------------------+-----------+------------+
+| Options                             | Type      | Base Value |
++=====================================+===========+============+
+|TFM_TZ_REENTRANCY_CHECK              | Component |   OFF      |
++-------------------------------------+-----------+------------+
 
 Secure Partition Manager
 ========================
-+----------------------------------------+-----------+-------------+
-| Options                                | Type      | Base Values |
-+========================================+===========+=============+
-|TFM_ISOLATION_LEVEL                     | Build     |   1         |
-+----------------------------------------+-----------+-------------+
-|PSA_FRAMEWORK_HAS_MM_IOVEC              | Build     |   OFF       |
-+----------------------------------------+-----------+-------------+
-|CONFIG_TFM_SPM_BACKEND                  | Build     |   "SFN"     |
-+----------------------------------------+-----------+-------------+
-|TFM_SPM_LOG_LEVEL                       | Build     |   1         |
-+----------------------------------------+-----------+-------------+
-|CONFIG_TFM_CONN_HANDLE_MAX_NUM          | Component |   8         |
-+----------------------------------------+-----------+-------------+
-|CONFIG_TFM_DOORBELL_API                 | Component |   0         |
-+----------------------------------------+-----------+-------------+
-|CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED | Component |   0         |
-+----------------------------------------+-----------+-------------+
++--------------------------------------------+-----------+-------------+
+| Options                                    | Type      | Base Values |
++============================================+===========+=============+
+|TFM_ISOLATION_LEVEL                         | Build     |   1         |
++--------------------------------------------+-----------+-------------+
+|PSA_FRAMEWORK_HAS_MM_IOVEC                  | Build     |   OFF       |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_SPM_BACKEND                      | Build     |   "SFN"     |
++--------------------------------------------+-----------+-------------+
+|TFM_SPM_LOG_LEVEL                           | Build     |   1         |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_STACK_WATERMARKS                 | Build     |   OFF       |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_CONN_HANDLE_MAX_NUM              | Component |   8         |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_DOORBELL_API                     | Component |   0         |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_SCHEDULE_WHEN_NS_INTERRUPTED     | Component |   0         |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_HYBRID_PLAT_SCHED_TYPE           | Component |   0         |
++--------------------------------------------+-----------+-------------+
+|CONFIG_TFM_PARTITION_META_DYNAMIC_ISOLATION | Component |   0         |
++--------------------------------------------+-----------+-------------+
 
 --------------
 
-*Copyright (c) 2022,2024, Arm Limited. All rights reserved.*
-*Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon company)
+*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors*
+
+*Copyright (c) 2023-2024 Cypress Semiconductor Corporation (an Infineon company)
 or an affiliate of Cypress Semiconductor Corporation. All rights reserved.*
+
+*SPDX-License-Identifier: BSD-3-Clause*

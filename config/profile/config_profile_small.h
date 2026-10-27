@@ -32,7 +32,11 @@
 
 /* Crypto Partition Configs */
 
-/* Heap size for the crypto backend */
+/*
+ * Heap size for the crypto backend. This is statically allocated
+ * inside the Crypto service and used as heap through the default
+ * Mbed TLS allocator
+ */
 #ifndef CRYPTO_ENGINE_BUF_SIZE
 #define CRYPTO_ENGINE_BUF_SIZE                 0x400
 #endif
@@ -122,7 +126,7 @@
 
 /* The stack size of the Crypto Secure Partition */
 #ifndef CRYPTO_STACK_SIZE
-#define CRYPTO_STACK_SIZE                      0x1B00
+#define CRYPTO_STACK_SIZE                      0x1800
 #endif
 
 /* FWU Partition Configs */
@@ -151,7 +155,7 @@
 
 /* The stack size of the Initial Attestation Secure Partition */
 #ifndef ATTEST_STACK_SIZE
-#define ATTEST_STACK_SIZE                      0x700
+#define ATTEST_STACK_SIZE                      0x800
 #endif
 
 /* Set the initial attestation token profile */

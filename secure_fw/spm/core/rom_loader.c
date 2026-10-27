@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -39,6 +39,10 @@ static struct partition_t *tfm_allocate_partition_assuredly(void)
     if (part_pool_sa > part_pool_ea) {
         tfm_core_panic();
     }
+    if ((struct partition_t *)part_pool_sa < p_part_allocated) {
+        /* overflow */
+        tfm_core_panic();
+    }
 
     return p_part_allocated;
 }
@@ -56,14 +60,51 @@ static struct service_t *tfm_allocate_service_assuredly(uint32_t service_count)
     if (serv_pool_sa > serv_pool_ea) {
         tfm_core_panic();
     }
+    if ((struct service_t *)serv_pool_sa < p_serv_allocated) {
+        /* overflow */
+        tfm_core_panic();
+    }
 
     return p_serv_allocated;
 }
 
+/*
+ * Insert a partition into load list.
+ * The load list is sorted according to partitions' loading order values.
+ * In SFN backend, a partition with a smaller loading order value is loaded and
+ * initialized earlier.
+ */
+static void insert_a_partition_load_list(struct partition_head_t *head,
+                                         struct partition_t *partition)
+{
+    struct partition_t *p_part, *p_part_prev;
+
+    assert(head != NULL);
+
+    if (UNI_LIST_IS_EMPTY(head, next)) {
+        UNI_LIST_INSERT_AFTER(head, partition, next);
+        return;
+    }
+
+    p_part_prev = NULL;
+    UNI_LIST_FOREACH(p_part, head, next) {
+        if (p_part->p_ldinf->load_order > partition->p_ldinf->load_order) {
+            if (p_part_prev == NULL) {
+                UNI_LIST_INSERT_AFTER(head, partition, next);
+            } else {
+                UNI_LIST_INSERT_AFTER(p_part_prev, partition, next);
+            }
+            return;
+        }
+        p_part_prev = p_part;
+    }
+    UNI_LIST_INSERT_AFTER(p_part_prev, partition, next);
+}
+
 struct partition_t *load_a_partition_assuredly(struct partition_head_t *head)
 {
-    struct partition_load_info_t *p_ptldinf;
-    struct partition_t           *partition;
+    const struct partition_load_info_t *p_ptldinf;
+    struct partition_t                 *partition;
     int32_t client_id_base;
     int32_t client_id_limit;
 
@@ -71,15 +112,15 @@ struct partition_t *load_a_partition_assuredly(struct partition_head_t *head)
         tfm_core_panic();
     }
 
-    if ((UINTPTR_MAX - ldinf_sa < sizeof(struct partition_load_info_t)) ||
-        (ldinf_sa + sizeof(struct partition_load_info_t) >= ldinf_ea)) {
+    if (((UINTPTR_MAX - ldinf_sa) < sizeof(struct partition_load_info_t)) ||
+        ((ldinf_sa + sizeof(struct partition_load_info_t)) >= ldinf_ea)) {
         return NO_MORE_PARTITION;
     }
 
-    p_ptldinf = (struct partition_load_info_t *)ldinf_sa;
+    p_ptldinf = (const struct partition_load_info_t *)ldinf_sa;
 
-    if ((UINTPTR_MAX - ldinf_sa < LOAD_INFSZ_BYTES(p_ptldinf)) ||
-        (ldinf_sa + LOAD_INFSZ_BYTES(p_ptldinf) > ldinf_ea))   {
+    if (((UINTPTR_MAX - ldinf_sa) < (LOAD_INFSZ_BYTES(p_ptldinf))) ||
+        ((ldinf_sa + (LOAD_INFSZ_BYTES(p_ptldinf))) > ldinf_ea))   {
         tfm_core_panic();
     }
 
@@ -103,8 +144,15 @@ struct partition_t *load_a_partition_assuredly(struct partition_head_t *head)
         tfm_core_panic();
     }
 
-    /* Client ID range overlap check between NS agent partitions. */
+    /* Client ID range checks */
     if (IS_NS_AGENT(p_ptldinf)) {
+        /* Check that the base and limit are valid */
+        if ((p_ptldinf->client_id_base >= 0) ||
+            (p_ptldinf->client_id_limit >= 0) ||
+            (p_ptldinf->client_id_base > p_ptldinf->client_id_limit)) {
+            tfm_core_panic();
+        }
+        /* Check for overlaps between partitions */
         UNI_LIST_FOREACH(partition, head, next) {
             if (!IS_NS_AGENT(partition->p_ldinf)) {
                 continue;
@@ -123,7 +171,7 @@ struct partition_t *load_a_partition_assuredly(struct partition_head_t *head)
 
     ldinf_sa += LOAD_INFSZ_BYTES(p_ptldinf);
 
-    UNI_LIST_INSERT_AFTER(head, partition, next);
+    insert_a_partition_load_list(head, partition);
 
     return partition;
 }
@@ -150,7 +198,7 @@ uint32_t load_services_assuredly(struct partition_t *p_partition,
      * The loop won't go in the NULL case.
      */
     services = tfm_allocate_service_assuredly(p_ptldinf->nservices);
-    for (i = 0; i < p_ptldinf->nservices && services; i++) {
+    for (i = 0; (i < p_ptldinf->nservices) && services; i++) {
         services[i].p_ldinf = &p_servldinf[i];
         services[i].partition = p_partition;
         services[i].next = NULL;
@@ -163,7 +211,7 @@ uint32_t load_services_assuredly(struct partition_t *p_partition,
             if ((stateless_services_ref_tbl == NULL) ||
                 (ref_tbl_size == 0) ||
                 (ref_tbl_size !=
-                 STATIC_HANDLE_NUM_LIMIT * sizeof(struct service_t *))) {
+                 (STATIC_HANDLE_NUM_LIMIT * sizeof(struct service_t *)))) {
                 tfm_core_panic();
             }
 
@@ -184,7 +232,7 @@ uint32_t load_services_assuredly(struct partition_t *p_partition,
 
 void load_irqs_assuredly(struct partition_t *p_partition)
 {
-#if CONFIG_TFM_FLIH_API == 1 || CONFIG_TFM_SLIH_API == 1
+#if (CONFIG_TFM_FLIH_API == 1) || (CONFIG_TFM_SLIH_API == 1)
     const struct irq_load_info_t *p_irq_info;
     const struct partition_load_info_t *p_ldinf;
     uint32_t i;

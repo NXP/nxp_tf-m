@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2023 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -9,10 +9,10 @@
  */
 
 #include <stdint.h>
+#include <assert.h>
 #include "thread.h"
 #include "tfm_arch.h"
 #include "utilities.h"
-#include "private/assert.h"
 #include "critical_section.h"
 
 /* Declaration of current thread pointer. */
@@ -41,6 +41,9 @@ struct thread_t *thrd_next(void)
     struct critical_section_t cs_signal = CRITICAL_SECTION_STATIC_INIT;
 
     CRITICAL_SECTION_ENTER(cs_signal);
+
+    assert(query_state_cb != NULL);
+
     /*
      * First runnable thread has highest priority since threads are
      * sorted by priority.
@@ -67,7 +70,7 @@ struct thread_t *thrd_next(void)
 
 static void insert_by_prior(struct thread_t **head, struct thread_t *node)
 {
-    if (*head == NULL || (node->priority <= (*head)->priority)) {
+    if ((*head == NULL) || (node->priority <= (*head)->priority)) {
         node->next = *head;
         *head = node;
     } else {
@@ -84,7 +87,8 @@ static void insert_by_prior(struct thread_t **head, struct thread_t *node)
 
 void thrd_start(struct thread_t *p_thrd, thrd_fn_t fn, thrd_fn_t exit_fn, void *param)
 {
-    SPM_ASSERT(p_thrd != NULL);
+    assert(p_thrd != NULL);
+    assert(fn != NULL);
 
     /* Insert a new thread with priority */
     insert_by_prior(&LIST_HEAD, p_thrd);
@@ -98,7 +102,7 @@ void thrd_start(struct thread_t *p_thrd, thrd_fn_t fn, thrd_fn_t exit_fn, void *
 
 void thrd_set_state(struct thread_t *p_thrd, uint32_t new_state)
 {
-    SPM_ASSERT(p_thrd != NULL);
+    assert(p_thrd != NULL);
 
     p_thrd->state = new_state;
 
@@ -117,6 +121,8 @@ void thrd_set_state(struct thread_t *p_thrd, uint32_t new_state)
 uint32_t thrd_start_scheduler(struct thread_t **ppth)
 {
     struct thread_t *pth = thrd_next();
+
+    assert(pth != NULL);
 
     arch_attempt_schedule();
 

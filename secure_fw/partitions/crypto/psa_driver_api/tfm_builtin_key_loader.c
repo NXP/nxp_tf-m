@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -10,6 +10,10 @@
 #include "psa_manifest/pid.h"
 #include "tfm_plat_crypto_keys.h"
 #include "crypto_library.h"
+#include "tfm_log.h"
+#if defined(CC3XX_CRYPTO_OPAQUE_KEYS)
+#include "cc3xx_opaque_keys.h"
+#endif
 
 #ifndef TFM_BUILTIN_MAX_KEY_LEN
 #define TFM_BUILTIN_MAX_KEY_LEN (48)
@@ -19,7 +23,7 @@
 #define TFM_BUILTIN_MAX_KEYS (TFM_BUILTIN_KEY_SLOT_MAX)
 #endif /* TFM_BUILTIN_MAX_KEYS */
 
-#define NUMBER_OF_ELEMENTS_OF(x) sizeof(x)/sizeof(*x)
+#define NUMBER_OF_ELEMENTS_OF(x) (sizeof(x)/sizeof(*(x)))
 
 /*!
  * \brief A structure which describes a builtin key slot
@@ -188,16 +192,6 @@ wrap_up:
     return status;
 }
 
-static psa_status_t builtin_key_copy_to_buffer(
-        struct tfm_builtin_key_t *key_slot, uint8_t *key_buffer,
-        size_t key_buffer_size, size_t *key_buffer_length)
-{
-    memcpy(key_buffer, key_slot->key, key_slot->key_len);
-    *key_buffer_length = key_slot->key_len;
-
-    return PSA_SUCCESS;
-}
-
 /*!
  * \defgroup tfm_builtin_key_loader
  *
@@ -217,7 +211,11 @@ psa_status_t tfm_builtin_key_loader_init(void)
     psa_key_type_t type;
 
     for (size_t key = 0; key < number_of_keys; key++) {
-        if (desc_table[key].lifetime != TFM_BUILTIN_KEY_LOADER_LIFETIME) {
+        if ((desc_table[key].lifetime != TFM_BUILTIN_KEY_LOADER_LIFETIME)
+#if defined(CC3XX_CRYPTO_OPAQUE_KEYS)
+            && (desc_table[key].lifetime != CC3XX_OPAQUE_KEY_LIFETIME)
+#endif
+        ) {
             /* If the key is not bound to this driver, just don't load it */
             continue;
         }
@@ -226,10 +224,12 @@ psa_status_t tfm_builtin_key_loader_init(void)
         tfm_crypto_library_key_id_t key_id = tfm_crypto_library_key_id_init(0, desc_table[key].key_id);
         psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
         enum tfm_plat_err_t plat_err = desc_table[key].loader_key_func(
-                                    &buf[0], TFM_BUILTIN_MAX_KEY_LEN, &key_len, &key_bits, &algorithm, &type);
+            desc_table[key].loader_key_ctx, &buf[0], TFM_BUILTIN_MAX_KEY_LEN, &key_len, &key_bits, &algorithm, &type);
+
         if (plat_err != TFM_PLAT_ERR_SUCCESS) {
-            err = PSA_ERROR_HARDWARE_FAILURE;
-            goto wrap_up;
+            WARN("%s: Skipping key_id %08x (owner: %d) due to %08x platform error\r\n", __func__,
+                 CRYPTO_LIBRARY_GET_KEY_ID(key_id), CRYPTO_LIBRARY_GET_OWNER(key_id), plat_err);
+            continue;
         }
 
         /* Build the attributes with the metadata retrieved from the platform and desc table */
@@ -248,7 +248,6 @@ psa_status_t tfm_builtin_key_loader_init(void)
     /* At this point the discovered keys have been loaded successfully into the driver */
     err = PSA_SUCCESS;
 
-wrap_up:
     return err;
 }
 
@@ -335,14 +334,14 @@ psa_status_t tfm_builtin_key_loader_get_builtin_key(
      * they all need access to the raw builtin key.
      */
     int32_t user = CRYPTO_LIBRARY_GET_OWNER(key_id);
-    if (psa_get_key_usage_flags(attributes) & PSA_KEY_USAGE_DERIVE && user != TFM_SP_CRYPTO) {
+    if ((psa_get_key_usage_flags(attributes) & PSA_KEY_USAGE_DERIVE) && (user != TFM_SP_CRYPTO)) {
 
         err = derive_subkey_into_buffer(key_slot, user,
                                         key_buffer, key_buffer_size,
                                         key_buffer_length);
     } else {
-        err = builtin_key_copy_to_buffer(key_slot, key_buffer, key_buffer_size,
-                                         key_buffer_length);
+        memcpy(key_buffer, key_slot->key, key_slot->key_len);
+        *key_buffer_length = key_slot->key_len;
     }
 
 wrap_up:

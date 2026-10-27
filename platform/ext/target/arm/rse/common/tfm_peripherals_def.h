@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2020-2023 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -37,6 +37,7 @@ extern struct platform_data_t tfm_peripheral_dma0_ch0;
 /* AP to RSE MHU receiver interrupt */
 #define MAILBOX_IRQ   CMU_MHU0_Receiver_IRQn    /* AP_MONITOR  */
 #define MAILBOX_IRQ_1 CMU_MHU1_Receiver_IRQn    /* AP_NS */
+#define MAILBOX_IRQ_2 CMU_MHU2_Receiver_IRQn    /* AP_S */
 
 /* Append RSE-specific static MPU regions to the standard ones in
  * tfm_hal_isolation_v8m.c.
@@ -94,7 +95,21 @@ extern struct platform_data_t tfm_peripheral_dma0_ch0;
         ARM_MPU_RLAR_PXN(DTCM_BASE_S + DTCM_SIZE - 1, \
                          ARM_MPU_PRIVILEGE_EXECUTE_NEVER, \
                          0), \
+    }, \
+    /* Mark ATU RSE mapping region as device memory to prevent */ \
+    /* the CPU caching accesses to system memory map */ \
+    { \
+        ARM_MPU_RBAR(HOST_ACCESS_BASE_NS, \
+                     ARM_MPU_SH_NON, \
+                     ARM_MPU_READ_WRITE, \
+                     ARM_MPU_UNPRIVILEGED, \
+                     ARM_MPU_EXECUTE_NEVER), \
+        ARM_MPU_RLAR_PXN(HOST_ACCESS_LIMIT_S, \
+                         ARM_MPU_PRIVILEGE_EXECUTE_NEVER, \
+                         2 /* Device memory attribute */), \
     },
+
+#define ADAC_REQUEST_IRQ SDC_IRQn
 
 #ifdef __cplusplus
 }

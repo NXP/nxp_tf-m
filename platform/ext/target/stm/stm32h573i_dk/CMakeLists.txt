@@ -21,7 +21,7 @@ target_sources(tfm_s
 )
 
 if(NS)
-    target_sources(tfm_ns
+    target_sources(platform_ns
         PRIVATE
             ${STM_COMMON_DIR}/stm32h5xx/Device/Source/startup_stm32h5xx_ns.c
     )
@@ -31,6 +31,9 @@ if(BL2)
     target_sources(bl2
         PRIVATE
             ${STM_COMMON_DIR}/stm32h5xx/Device/Source/startup_stm32h5xx_bl2.c
+            ${STM_COMMON_DIR}/hal/provision/otp_provision.c
+            ${STM_COMMON_DIR}/hal/provision/nvm_init.c
+            ${STM_COMMON_DIR}/hal/provision/nvmcnt_init.c
     )
 endif()
 
@@ -58,15 +61,11 @@ install(DIRECTORY   ${TARGET_PLATFORM_PATH}/ns/
 install(DIRECTORY   ${TARGET_PLATFORM_PATH}/include
         DESTINATION ${INSTALL_PLATFORM_NS_DIR})
 
-install(FILES       ${TARGET_PLATFORM_PATH}/accelerator/crypto_accelerator_config.h
-        DESTINATION ${INSTALL_PLATFORM_NS_DIR}/include)
-
 install(DIRECTORY   ${STM_COMMON_DIR}/hal/accelerator/
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/include
         FILES_MATCHING PATTERN "*.h")
 
 install(DIRECTORY   ${PLATFORM_DIR}/ext/common
-                    ${PLATFORM_DIR}/ext/driver
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/ext)
 
 # Install test configs

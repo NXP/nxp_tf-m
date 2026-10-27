@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2019-2021, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ * Copyright (C) 2025 Analog Devices, Inc.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -8,22 +9,25 @@
 /**
  * \file crypto_spe.h
  *
- * \brief When Mbed Crypto is built with the MBEDTLS_PSA_CRYPTO_SPM option
- *        enabled, this header is included by all .c files in Mbed Crypto that
+ * \brief When TF-PSA-Crypto is built with the MBEDTLS_PSA_CRYPTO_SPM option
+ *        enabled, this header is included by all .c files in TF-PSA-Crypto that
  *        use PSA Crypto function names. This avoids duplication of symbols
- *        between TF-M and Mbed Crypto.
+ *        between TF-M and TF-PSA-Crypto.
  *
  * \note  This file should be included before including any PSA Crypto headers
- *        from Mbed Crypto.
+ *        from TF-PSA-Crypto.
  */
 
 #ifndef CRYPTO_SPE_H
 #define CRYPTO_SPE_H
-
-#define PSA_FUNCTION_NAME(x) mbedcrypto__ ## x
+#define PSA_FUNCTION_NAME(x) tfpsacrypto__ ## x
 
 #define psa_crypto_init \
         PSA_FUNCTION_NAME(psa_crypto_init)
+#define psa_can_do_hash \
+        PSA_FUNCTION_NAME(psa_can_do_hash)
+#define psa_can_do_cipher \
+        PSA_FUNCTION_NAME(psa_can_do_cipher)
 #define psa_key_derivation_get_capacity \
         PSA_FUNCTION_NAME(psa_key_derivation_get_capacity)
 #define psa_key_derivation_set_capacity \
@@ -72,10 +76,6 @@
         PSA_FUNCTION_NAME(psa_aead_verify)
 #define psa_aead_abort \
         PSA_FUNCTION_NAME(psa_aead_abort)
-#define psa_open_key \
-        PSA_FUNCTION_NAME(psa_open_key)
-#define psa_close_key \
-        PSA_FUNCTION_NAME(psa_close_key)
 #define psa_import_key \
         PSA_FUNCTION_NAME(psa_import_key)
 #define psa_destroy_key \
@@ -162,5 +162,8 @@
         PSA_FUNCTION_NAME(psa_asymmetric_decrypt)
 #define psa_generate_key \
         PSA_FUNCTION_NAME(psa_generate_key)
-
+#define psa_key_derivation_verify_key \
+        PSA_FUNCTION_NAME(psa_key_derivation_verify_key)
+#define psa_key_derivation_verify_bytes \
+        PSA_FUNCTION_NAME(psa_key_derivation_verify_bytes)
 #endif /* CRYPTO_SPE_H */

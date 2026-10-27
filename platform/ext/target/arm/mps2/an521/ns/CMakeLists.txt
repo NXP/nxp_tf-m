@@ -6,7 +6,7 @@
 #-------------------------------------------------------------------------------
 
 # This file is exported to NS side during CMake installation phase and renamed
-# to CMakeLists.txt. It instructs how to build a platform on non-secture side.
+# to CMakeLists.txt. It instructs how to build a platform on non-secure side.
 # The structure and sources list are fully platform specific.
 
 add_library(platform_ns)
@@ -19,9 +19,8 @@ target_sources(platform_ns
         cmsis_core/startup_an521.c
         cmsis_core/system_core_init.c
         retarget/platform_retarget_dev.c
-    INTERFACE
-        $<$<BOOL:${TEST_NS_FPU}>:${CMAKE_CURRENT_LIST_DIR}/cmsis_core/an521_ns_init.c>
-        $<$<BOOL:${TEST_NS_FPU}>:${CMAKE_CURRENT_LIST_DIR}/test_interrupt.c>
+        $<$<BOOL:${TEST_NS_FPU}>:cmsis_core/an521_ns_init.c>
+        $<$<BOOL:${TEST_NS_FPU}>:test_interrupt.c>
 )
 
 target_include_directories(platform_ns
@@ -38,8 +37,6 @@ target_include_directories(platform_ns
 target_compile_definitions(platform_ns
     PUBLIC
         $<$<BOOL:${TEST_NS_FPU}>:TEST_NS_FPU>
-    PRIVATE
-        $<$<BOOL:${CONFIG_ENABLE_NS_UART_TX_RX_CONTROL}>:UART_TX_RX_CONTROL_ENABLED>
 )
 
 # Include region_defs.h and flash_layout.h

@@ -1,8 +1,5 @@
 /*
- * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
- * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon
- * company) or an affiliate of Cypress Semiconductor Corporation. All rights
- * reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,6 +9,7 @@
 
 /* This header file collects the architecture related operations. */
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <inttypes.h>
@@ -105,9 +103,27 @@ struct tfm_additional_context_t {
     uint32_t    callee[8];     /* R4-R11. NOT ORDERED!! */
 };
 
+#if (CONFIG_TFM_FLOAT_ABI >= 1)
+#if defined(__ARM_ARCH_8_1M_MAIN__) || defined(__ARM_ARCH_8M_MAIN__)
+struct tfm_fpu_context_t {
+    uint32_t    s16_s31[16];   /* S16-S31 */
+};
+#define TFM_FPU_CONTEXT             struct tfm_fpu_context_t
+#endif /* defined(__ARM_ARCH_8_1M_MAIN__) || defined(__ARM_ARCH_8M_MAIN__) */
+#endif /* CONFIG_TFM_FLOAT_ABI */
+
+#ifdef TFM_FPU_CONTEXT
+#define TFM_FPU_CONTEXT_SIZE        sizeof(TFM_FPU_CONTEXT)
+#else
+#define TFM_FPU_CONTEXT_SIZE        0
+#endif
+
 /* Full thread context */
 struct full_context_t {
     struct tfm_additional_context_t addi_ctx;
+#ifdef TFM_FPU_CONTEXT
+    TFM_FPU_CONTEXT                 fpu_ctx;
+#endif
     struct tfm_state_context_t      stat_ctx;
 };
 
@@ -136,10 +152,13 @@ struct context_ctrl_t {
 struct context_flih_ret_t {
     uint64_t stack_seal;                  /* Two words stack seal                              */
     struct tfm_additional_context_t addi_ctx;
+#ifdef TFM_FPU_CONTEXT
+    TFM_FPU_CONTEXT fpu_ctx;
+#endif
     uint32_t exc_return;                  /* exception return value on SVC_PREPARE_DEPRIV_FLIH */
     uint32_t dummy;                       /* dummy value for 8 bytes aligned                   */
-    uint32_t psp;                         /* PSP when interrupt exception ocurrs               */
-    uint32_t psplim;                      /* PSPLIM when interrupt exception ocurrs when       */
+    uint32_t psp;                         /* PSP when interrupt exception occurs               */
+    uint32_t psplim;                      /* PSPLIM when interrupt exception occurs when       */
     struct tfm_state_context_t state_ctx; /* ctx on SVC_PREPARE_DEPRIV_FLIH                    */
 };
 
@@ -152,8 +171,10 @@ struct context_flih_ret_t {
         } while (0)
 
 /* Allocate 'size' bytes in stack. */
-#define ARCH_CTXCTRL_ALLOCATE_STACK(x, size)                                 \
-            ((x)->sp             -= ((size) + 7) & ~0x7)
+#define ARCH_CTXCTRL_ALLOCATE_STACK(x, size) do { \
+            assert(size <= ((x)->sp - (x)->sp_limit)); \
+            ((x)->sp -= ((size) + 7) & ~0x7); \
+        } while (0)
 
 /* The last allocated pointer. */
 #define ARCH_CTXCTRL_ALLOCATED_PTR(x)         ((x)->sp)
@@ -322,7 +343,7 @@ uint32_t arch_attempt_schedule(void);
  * target PSA API to avoid using up the Secure Partitions' stacks. The NS agent
  * shares the stack with the SPM so it doesn't need to switch.
  *
- * The stack check process destroyes the caller registers so the input args and
+ * The stack check process destroys the caller registers so the input args and
  * the target PSA API address are stored in the caller stack at the beginning.
  * They are loaded again before the PSA API is called. This function is
  * non-preemptive except for the target PSA API execution.

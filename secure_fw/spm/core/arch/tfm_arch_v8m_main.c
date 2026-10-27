@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -10,7 +10,6 @@
 
 #include <inttypes.h>
 
-#include "compiler_ext_defs.h"
 #include "config_spm.h"
 #include "security_defs.h"
 #include "region_defs.h"
@@ -20,8 +19,9 @@
 #include "tfm_hal_device_header.h"
 #include "tfm_svcalls.h"
 #include "utilities.h"
-#include "core_ext.h"
 #include "ffm/backend.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 #if !defined(__ARM_ARCH_8M_MAIN__) && !defined(__ARM_ARCH_8_1M_MAIN__)
 #error "Unsupported ARM Architecture."
@@ -116,6 +116,9 @@ __attribute__((naked)) void PendSV_Handler(void)
         "   cpsid   i                                   \n"
         "   isb                                         \n"
         "   mrs     r2, psp                             \n"
+#if (CONFIG_TFM_FLOAT_ABI >= 1)
+        "   vstmdb  r2!, {s16-s31}                      \n" /* Store s16-s31. */
+#endif
         "   ands    r3, lr, #"M2S(EXC_RETURN_DCRS)"     \n" /* Check DCRS */
         "   itt     ne                                  \n" /* Skip saving callee */
         "   stmdbne r2!, {r4-r11}                       \n" /* Save callee */
@@ -136,6 +139,9 @@ __attribute__((naked)) void PendSV_Handler(void)
                                                              * integrity signature
                                                              */
         "   ldmiane r2!, {r4-r11}                       \n" /* Load callee */
+#if (CONFIG_TFM_FLOAT_ABI >= 1)
+        "   vldmia  r2!, {s16-s31}                      \n" /* Load s16-s31. */
+#endif
         "   ldr     r3, [r1]                            \n" /* Load sp_limit */
         "   msr     psp, r2                             \n"
         "   msr     psplim, r3                          \n"
@@ -171,6 +177,9 @@ __attribute__((naked)) void SVC_Handler(void)
                                                   */
     "BX      lr                              \n"
     "to_flih_func:                           \n"
+#if (CONFIG_TFM_FLOAT_ABI >= 1)
+    "VPUSH   {s16-s31}                       \n" /* Save callee FPU registers */
+#endif
     "ANDS    r3, lr, #"M2S(EXC_RETURN_DCRS)" \n" /* Check DCRS */
     "ITT     ne                              \n" /* Skip saving callee */
     "PUSHNE  {r4-r11}                        \n" /* Save callee */
@@ -201,6 +210,9 @@ __attribute__((naked)) void SVC_Handler(void)
                                                   * integrity signature
                                                   */
     "POPNE   {r4-r11}                        \n" /* Load callee */
+#if (CONFIG_TFM_FLOAT_ABI >= 1)
+    "VPOP    {s16-s31}                       \n" /* Load callee FPU registers */
+#endif
     "ADD     sp, #16                         \n" /*
                                                   * "Unstack" unused orig_exc_return, dummy,
                                                   * PSP, PSPLIM pushed by the previous
@@ -249,24 +261,24 @@ FIH_RET_TYPE(int32_t) tfm_arch_verify_secure_exception_priorities(void)
     if ((scb->AIRCR & SCB_AIRCR_PRIS_Msk) != SCB_AIRCR_PRIS_Msk) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(MemoryManagement_IRQn)),
-                  fih_int_encode(MemoryManagement_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(MemoryManagement_IRQn),
+                  MemoryManagement_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(BusFault_IRQn)),
-                  fih_int_encode(BusFault_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(BusFault_IRQn),
+                  BusFault_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(SecureFault_IRQn)),
-                  fih_int_encode(SecureFault_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(SecureFault_IRQn),
+                  SecureFault_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(SVCall_IRQn)),
-                  fih_int_encode(SVCall_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(SVCall_IRQn),
+                  SVCall_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(PendSV_IRQn)),
-                  fih_int_encode(PENDSV_PRIO_FOR_SCHED))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(PendSV_IRQn),
+                  PENDSV_PRIO_FOR_SCHED)) {
         FIH_RET(FIH_FAILURE);
     }
     FIH_RET(FIH_SUCCESS);
@@ -277,27 +289,39 @@ void tfm_arch_config_extensions(void)
 {
 #if defined(CONFIG_TFM_ENABLE_CP10CP11)
     /*
-     * Enable SPE privileged and unprivileged access to the FP Extension.
-     * Note: On Armv8-M, if Non-secure access to the FPU is needed, Secure
-     * access to the FPU must be enabled first in order to avoid No Coprocessor
-     * (NOCP) usage fault when a Non-secure to Secure service call is
-     * interrupted while CONTROL.FPCA=1 is set by Non-secure. This is needed
-     * even if SPE will not use the FPU directly.
+     * Enable privileged and unprivileged access to the FP Extension for SPE and
+     * NSPE located on the same core. Both SPE and NSPE must enable FPU for proper
+     * handling of FPU registers even if one of them does not use FPU. If some
+     * NSPE is located in other core than SPE core, FPU must be enabled there only
+     * if it is used
      */
-    SCB->CPACR |= (3U << 10U*2U)     /* enable CP10 full access */
-                  | (3U << 11U*2U);  /* enable CP11 full access */
+    SCB->CPACR    |= (3U << 10U*2U)    /* enable CP10 full access for SPE */
+                  | (3U << 11U*2U);    /* enable CP11 full access for SPE */
+    SCB_NS->CPACR |= (3U << 10U*2U)    /* enable CP10 full access for NSPE */
+                  |  (3U << 11U*2U);   /* enable CP11 full access for NSPE */
     __DSB();
     __ISB();
     /*
      * Permit Non-secure access to the Floating-point Extension.
-     * Note: It is still necessary to set CPACR_NS to enable the FP Extension
-     * in the NSPE. This configuration is left to NS privileged software.
      */
     SCB->NSACR |= SCB_NSACR_CP10_Msk | SCB_NSACR_CP11_Msk;
-#endif
+#elif defined(CONFIG_TFM_DISABLE_CP10CP11)
+    /*
+     * Disable privileged and unprivileged access to the FP Extension for SPE and
+     * NSPE located on the same core.
+     */
+    SCB->CPACR    &= ~((3U << 10U*2U)     /* disable CP10 full access for SPE */
+                     | (3U << 11U*2U));   /* disable CP11 full access for SPE */
+    SCB_NS->CPACR &= ~((3U << 10U*2U)     /* disable CP10 full access for NSPE */
+                     | (3U << 11U*2U));   /* disable CP11 full access for NSPE */
+    __DSB();
+    __ISB();
+
+    /* Disable Non-secure access to the Floating-point Extension. */
+    SCB->NSACR &= ~(SCB_NSACR_CP10_Msk | SCB_NSACR_CP11_Msk);
+#endif /* defined(CONFIG_TFM_ENABLE_CP10CP11) */
 
 #if (CONFIG_TFM_FLOAT_ABI >= 1)
-
 #ifdef CONFIG_TFM_LAZY_STACKING
     /* Enable lazy stacking. */
     FPU->FPCCR |= FPU_FPCCR_LSPEN_Msk;
@@ -323,15 +347,28 @@ void tfm_arch_config_extensions(void)
 
     /* Prevent non-secure from modifying FPU’s power setting. */
 #if defined(__ARM_ARCH_8_1M_MAIN__) && (__ARM_ARCH_8_1M_MAIN__ == 1)
-    ICB->CPPWR |=
+    ICB->CPPWR |= ICB_CPPWR_SUS11_Msk | ICB_CPPWR_SUS10_Msk;
 #else
-    SCnSCB->CPPWR |=
+    SCnSCB->CPPWR |= SCnSCB_CPPWR_SUS11_Msk | SCnSCB_CPPWR_SUS10_Msk;
 #endif
-      SCnSCB_CPPWR_SUS11_Msk | SCnSCB_CPPWR_SUS10_Msk;
 #endif /* CONFIG_TFM_FLOAT_ABI >= 1 */
 
-#if defined(__ARM_ARCH_8_1M_MAIN__) && (__ARM_ARCH_8_1M_MAIN__ == 1)
+#if defined(__ARM_ARCH_8_1M_MAIN__) && (__ARM_ARCH_8_1M_MAIN__ == 1) && \
+    (TFM_TZ_REENTRANCY_CHECK == 0)
     SCB->CCR |= SCB_CCR_TRD_Msk;
+#endif
+
+#if defined(__ARM_ARCH_8_1M_MAIN__) && (__ARM_ARCH_8_1M_MAIN__ == 1)
+    /*
+     * \note Set Data Independent Timing (DIT) bit in AIRCR_S. This makes sure
+     *       that instructions which might have variable duration based on the
+     *       value of their operands, are always taking the same amount of
+     *       cycles to complete, for example UMLAL instruction used by the
+     *       P256M ECDSA driver.
+     *       If the implementation is not capable of guaranteeing this, the
+     *       write is ignored
+     */
+    SCB->AIRCR |= SCB_AIRCR_DIT_Msk;
 #endif
 }
 

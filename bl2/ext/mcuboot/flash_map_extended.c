@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2018 Nordic Semiconductor ASA
  * Copyright (c) 2015 Runtime Inc
- * Copyright (c) 2019-2024, Arm Limited.
+ * Copyright (c) 2019-2025, Arm Limited.
  *
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -12,6 +12,7 @@
  * Git SHA of the original version: ac55554059147fff718015be9f4bd3108123f50a
  */
 
+#include <assert.h>
 #include <errno.h>
 #include "target.h"
 #include "tfm_hal_device_header.h"
@@ -28,6 +29,9 @@ __WEAK int flash_device_base(uint8_t fd_id, uintptr_t *ret)
                      fd_id, FLASH_DEVICE_ID);
         return -1;
     }
+
+    assert(ret != NULL);
+
     *ret = FLASH_DEVICE_BASE;
     return 0;
 }
@@ -73,30 +77,19 @@ int flash_area_id_to_image_slot(int area_id)
 
 uint8_t flash_area_erased_val(const struct flash_area *fap)
 {
+    assert(fap != NULL);
+
     return DRV_FLASH_AREA(fap)->GetInfo()->erased_value;
 }
 
-int flash_area_read_is_empty(const struct flash_area *fa, uint32_t off,
-        void *dst, uint32_t len)
+int flash_area_get_sector(const struct flash_area *fa, uint32_t off,
+                          struct flash_sector *sector)
 {
-    uint32_t i;
-    uint8_t *u8dst;
-    int rc;
+    assert ((fa != NULL) && (sector != NULL));
 
-    BOOT_LOG_DBG("read_is_empty area=%d, off=%#x, len=%#x",
-                 fa->fa_id, off, len);
-    rc = flash_area_read(fa, off, dst, len);
-    if (rc) {
-        return -1;
-    }
+    sector->fs_off = (off / DRV_FLASH_AREA(fa)->GetInfo()->sector_size) *
+                     DRV_FLASH_AREA(fa)->GetInfo()->sector_size;
+    sector->fs_size = DRV_FLASH_AREA(fa)->GetInfo()->sector_size;
 
-    u8dst = (uint8_t*)dst;
-
-    for (i = 0; i < len; i++) {
-        if (u8dst[i] != flash_area_erased_val(fa)) {
-            return 0;
-        }
-    }
-
-    return 1;
+    return 0;
 }

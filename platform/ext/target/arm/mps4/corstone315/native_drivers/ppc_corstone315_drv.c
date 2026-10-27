@@ -38,7 +38,7 @@
 #define MAIN_PPCEXP3_INT_POS_MASK    (1UL << 23)
 
 /* Non-secure Access Configuration Register Block */
-struct corstone315_nsacfg_block_t {
+struct mps4_corstone3xx_nsacfg_block_t {
     volatile uint32_t reserved0[36];
     volatile uint32_t mainnspppc0;     /* 0x090 (R/W) Non-secure Unprivileged
                                         *             Access Peripheral
@@ -110,10 +110,10 @@ struct corstone315_nsacfg_block_t {
 
 enum ppc_corstone315_error_t ppc_corstone315_init(struct ppc_corstone315_dev_t* dev)
 {
-    struct corstone315_sacfg_block_t* p_sacfg =
-                         (struct corstone315_sacfg_block_t*)dev->cfg->sacfg_base;
-    struct corstone315_nsacfg_block_t* p_nsacfg =
-                       (struct corstone315_nsacfg_block_t*)dev->cfg->nsacfg_base;
+    struct mps4_corstone3xx_sacfg_block_t* p_sacfg =
+                         (struct mps4_corstone3xx_sacfg_block_t*)dev->cfg->sacfg_base;
+    struct mps4_corstone3xx_nsacfg_block_t* p_nsacfg =
+                       (struct mps4_corstone3xx_nsacfg_block_t*)dev->cfg->nsacfg_base;
 
     switch(dev->cfg->ppc_name) {
         /* Case for MAIN0 */
@@ -292,8 +292,8 @@ bool ppc_corstone315_is_periph_secure(struct ppc_corstone315_dev_t* dev,
 
 enum ppc_corstone315_error_t ppc_corstone315_irq_enable(struct ppc_corstone315_dev_t* dev)
 {
-    struct corstone315_sacfg_block_t* p_sacfg =
-                         (struct corstone315_sacfg_block_t*)dev->cfg->sacfg_base;
+    struct mps4_corstone3xx_sacfg_block_t* p_sacfg =
+                         (struct mps4_corstone3xx_sacfg_block_t*)dev->cfg->sacfg_base;
 
     if(dev->data->is_initialized != true) {
         return PPC_CORSTONE315_ERR_NOT_INIT;
@@ -306,8 +306,8 @@ enum ppc_corstone315_error_t ppc_corstone315_irq_enable(struct ppc_corstone315_d
 
 void ppc_corstone315_irq_disable(struct ppc_corstone315_dev_t* dev)
 {
-    struct corstone315_sacfg_block_t* p_sacfg =
-                         (struct corstone315_sacfg_block_t*)dev->cfg->sacfg_base;
+    struct mps4_corstone3xx_sacfg_block_t* p_sacfg =
+                         (struct mps4_corstone3xx_sacfg_block_t*)dev->cfg->sacfg_base;
 
     if(dev->data->is_initialized == true) {
         p_sacfg->secppcinten &= ~(dev->data->int_bit_mask);
@@ -316,8 +316,8 @@ void ppc_corstone315_irq_disable(struct ppc_corstone315_dev_t* dev)
 
 void ppc_corstone315_clear_irq(struct ppc_corstone315_dev_t* dev)
 {
-    struct corstone315_sacfg_block_t* p_sacfg =
-                         (struct corstone315_sacfg_block_t*)dev->cfg->sacfg_base;
+    struct mps4_corstone3xx_sacfg_block_t* p_sacfg =
+                         (struct mps4_corstone3xx_sacfg_block_t*)dev->cfg->sacfg_base;
 
     if(dev->data->is_initialized == true) {
         p_sacfg->secppcintclr = dev->data->int_bit_mask;
@@ -326,8 +326,8 @@ void ppc_corstone315_clear_irq(struct ppc_corstone315_dev_t* dev)
 
 bool ppc_corstone315_irq_state(struct ppc_corstone315_dev_t* dev)
 {
-    struct corstone315_sacfg_block_t* p_sacfg =
-                         (struct corstone315_sacfg_block_t*)dev->cfg->sacfg_base;
+    struct mps4_corstone3xx_sacfg_block_t* p_sacfg =
+                         (struct mps4_corstone3xx_sacfg_block_t*)dev->cfg->sacfg_base;
 
     if(dev->data->is_initialized != true) {
         return false;

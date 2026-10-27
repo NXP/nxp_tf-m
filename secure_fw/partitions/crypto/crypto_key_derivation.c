@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "config_tfm.h"
-#include "tfm_sp_log.h"
+#include "coverity_check.h"
 
 #include "tfm_mbedcrypto_include.h"
 
@@ -19,6 +19,7 @@
 
 #include "crypto_library.h"
 
+TFM_COVERITY_DEVIATE_BLOCK(MISRA_C_2023_Rule_11_5, "It's PSA API design to use pointer to void")
 /*!
  * \addtogroup tfm_crypto_api_shim_layer
  *
@@ -34,7 +35,7 @@ psa_status_t tfm_crypto_key_derivation_interface(psa_invec in_vec[],
     psa_status_t status = PSA_ERROR_NOT_SUPPORTED;
     psa_key_derivation_operation_t *operation = NULL;
     uint32_t *p_handle = NULL;
-    enum tfm_crypto_func_sid_t sid = iov->function_id;
+    enum tfm_crypto_func_sid_t sid = (enum tfm_crypto_func_sid_t)iov->function_id;
 
     tfm_crypto_library_key_id_t library_key = tfm_crypto_library_key_id_init(
                                                   encoded_key->owner, encoded_key->key_id);
@@ -198,3 +199,4 @@ psa_status_t tfm_crypto_key_derivation_interface(psa_invec in_vec[],
 }
 #endif /* CRYPTO_KEY_DERIVATION_MODULE_ENABLED */
 /*!@}*/
+TFM_COVERITY_BLOCK_END(MISRA_C_2023_Rule_11_5)

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,10 +21,25 @@
 
 #include "integrity_checker_drv.h"
 
-#include "tfm_hal_device_header.h"
 #include "fatal_error.h"
 
 #include <stdbool.h>
+
+#ifdef IC_CONFIG_DMA_CACHE_FLUSH_ENABLE
+#include "cmsis.h"
+#endif
+
+#ifndef __IM
+#define __IM volatile const /*! Defines 'read only' structure member permissions */
+#endif /* __IM */
+
+#ifndef __OM
+#define __OM volatile /*! Defines 'write only' structure member permissions */
+#endif /* __OM */
+
+#ifndef __IOM
+#define __IOM volatile /*! Defines 'read / write' structure member permissions */
+#endif /* __IOM */
 
 struct _integrity_checker_reg_map_t {
     __IM  uint32_t icbc;
@@ -156,9 +171,9 @@ enum integrity_checker_error_t integrity_checker_compute_value(struct integrity_
                                                                uint32_t *value, size_t value_size,
                                                                size_t *value_len)
 {
-    uint32_t __ALIGNED(INTEGRITY_CHECKER_REQUIRED_ALIGNMENT)
+    volatile uint32_t __attribute__((aligned(INTEGRITY_CHECKER_REQUIRED_ALIGNMENT)))
         temp_val[INTEGRITY_CHECKER_OUTPUT_SIZE_SHA256 / sizeof(uint32_t)] = {0};
-    uint32_t *value_ptr = value;
+    volatile uint32_t *value_ptr = value;
     struct _integrity_checker_reg_map_t* p_integrity_checker =
         (struct _integrity_checker_reg_map_t*)dev->cfg->base;
     enum integrity_checker_error_t err;
@@ -170,19 +185,19 @@ enum integrity_checker_error_t integrity_checker_compute_value(struct integrity_
         return err;
     }
 
-    if (value_size != mode_sizes[mode]) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_OUTPUT_BUFFER_TOO_SMALL);
-        return INTEGRITY_CHECKER_ERROR_OUTPUT_BUFFER_TOO_SMALL;
+    if (value_size < mode_sizes[mode]) {
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_BUFFER_TOO_SMALL);
+        return INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_BUFFER_TOO_SMALL;
     }
 
     if (((uintptr_t)data % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_INVALID_ALIGNMENT);
-        return INTEGRITY_CHECKER_ERROR_INVALID_ALIGNMENT;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_INVALID_ALIGNMENT);
+        return INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_INVALID_ALIGNMENT;
     }
 
     if ((size % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_INVALID_LENGTH);
-        return INTEGRITY_CHECKER_ERROR_INVALID_LENGTH;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_INVALID_LENGTH);
+        return INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_INVALID_LENGTH;
     }
 
     if (((uintptr_t)value % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
@@ -197,12 +212,16 @@ enum integrity_checker_error_t integrity_checker_compute_value(struct integrity_
     /* Set to compute mode */
     iccval |= 1 << 4;
 
+#ifdef IC_CONFIG_DMA_CACHE_FLUSH_ENABLE
+    SCB_CleanInvalidateDCache_by_Addr((volatile void *)data, size);
+#endif
+
     /* Configure input data. Size is in words */
-    p_integrity_checker->icda = remap_addr(dev, (uint32_t)data);
+    p_integrity_checker->icda = remap_addr(dev, (uintptr_t)data);
     p_integrity_checker->icdl = size / INTEGRITY_CHECKER_REQUIRED_ALIGNMENT;
 
     /* Set output address */
-    p_integrity_checker->iccva = remap_addr(dev, (uint32_t)value_ptr);
+    p_integrity_checker->iccva = remap_addr(dev, (uintptr_t)value_ptr);
 
     /* Start integrity checker */
     iccval |= 1;
@@ -214,9 +233,13 @@ enum integrity_checker_error_t integrity_checker_compute_value(struct integrity_
 
     /* Check for any unusual error interrupts */
     if (p_integrity_checker->icis & (~0b11)) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_OPERATION_FAILED);
-        return INTEGRITY_CHECKER_ERROR_OPERATION_FAILED;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_OPERATION_FAILED);
+        return INTEGRITY_CHECKER_ERROR_COMPUTE_VALUE_OPERATION_FAILED;
     }
+
+#ifdef IC_CONFIG_DMA_CACHE_FLUSH_ENABLE
+    SCB_CleanInvalidateDCache_by_Addr((volatile void *)value_ptr, mode_sizes[mode]);
+#endif
 
     if (value_ptr != value) {
         for (int idx = 0; idx < mode_sizes[mode] / sizeof(uint32_t); idx++) {
@@ -236,9 +259,9 @@ enum integrity_checker_error_t integrity_checker_check_value(struct integrity_ch
                                                              const uint32_t *data, size_t size,
                                                              const uint32_t *value, size_t value_size)
 {
-    uint32_t __ALIGNED(INTEGRITY_CHECKER_REQUIRED_ALIGNMENT)
+    volatile uint32_t __attribute__((aligned(INTEGRITY_CHECKER_REQUIRED_ALIGNMENT)))
         temp_val[INTEGRITY_CHECKER_OUTPUT_SIZE_SHA256 / sizeof(uint32_t)] = {0};
-    uint32_t *value_ptr = (uint32_t *)value;
+    const volatile uint32_t *value_ptr = value;
     struct _integrity_checker_reg_map_t* p_integrity_checker =
         (struct _integrity_checker_reg_map_t*)dev->cfg->base;
     enum integrity_checker_error_t err;
@@ -249,23 +272,28 @@ enum integrity_checker_error_t integrity_checker_check_value(struct integrity_ch
         return err;
     }
 
-    if (value_size != mode_sizes[mode]) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_VALUE_BUFFER_TOO_SMALL);
-        return INTEGRITY_CHECKER_ERROR_VALUE_BUFFER_TOO_SMALL;
+    if (value_size < mode_sizes[mode]) {
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_BUFFER_TOO_SMALL);
+        return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_BUFFER_TOO_SMALL;
     }
 
     if (((uintptr_t)data % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_INVALID_ALIGNMENT);
-        return INTEGRITY_CHECKER_ERROR_INVALID_ALIGNMENT;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_ALIGNMENT);
+        return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_ALIGNMENT;
     }
 
     if ((size % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_INVALID_LENGTH);
-        return INTEGRITY_CHECKER_ERROR_INVALID_LENGTH;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_LENGTH);
+        return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_LENGTH;
     }
 
     if (((uintptr_t)value % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0
            || (value_size % INTEGRITY_CHECKER_REQUIRED_ALIGNMENT) != 0) {
+        if (value_size > INTEGRITY_CHECKER_OUTPUT_SIZE_SHA256) {
+            FATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_ARGUMENT);
+            return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_INVALID_ARGUMENT;
+        }
+
         for (int idx = 0; idx < value_size / sizeof(uint32_t); idx++) {
             temp_val[idx] = value[idx];
         }
@@ -277,12 +305,20 @@ enum integrity_checker_error_t integrity_checker_check_value(struct integrity_ch
     /* Set algorithm */
     iccval |= (mode & 0b111) << 1;
 
+#ifdef IC_CONFIG_DMA_CACHE_FLUSH_ENABLE
+    SCB_CleanInvalidateDCache_by_Addr((volatile void *)data, size);
+#endif
+
     /* Configure input data. Size is in words */
-    p_integrity_checker->icda = remap_addr(dev, (uint32_t)data);
+    p_integrity_checker->icda = remap_addr(dev, (uintptr_t)data);
     p_integrity_checker->icdl = size / INTEGRITY_CHECKER_REQUIRED_ALIGNMENT;
 
+#ifdef IC_CONFIG_DMA_CACHE_FLUSH_ENABLE
+    SCB_CleanInvalidateDCache_by_Addr((volatile void *)value_ptr, mode_sizes[mode]);
+#endif
+
     /* Set compare address */
-    p_integrity_checker->iceva = remap_addr(dev, (uint32_t)value_ptr);
+    p_integrity_checker->iceva = remap_addr(dev, (uintptr_t)value_ptr);
 
     /* Start integrity checker */
     iccval |= 1;
@@ -294,12 +330,12 @@ enum integrity_checker_error_t integrity_checker_check_value(struct integrity_ch
 
     /* Check for any unusual error interrupts */
     if (p_integrity_checker->icis & (~0b11)) {
-        FATAL_ERR(INTEGRITY_CHECKER_ERROR_OPERATION_FAILED);
-        return INTEGRITY_CHECKER_ERROR_OPERATION_FAILED;
+        FATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_OPERATION_FAILED);
+        return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_OPERATION_FAILED;
     } else if (p_integrity_checker->icis & (0b10)) {
         /* Check for comparison failure */
-        NONFATAL_ERR(INTEGRITY_CHECKER_ERROR_COMPARISON_FAILED);
-        return INTEGRITY_CHECKER_ERROR_COMPARISON_FAILED;
+        NONFATAL_ERR(INTEGRITY_CHECKER_ERROR_CHECK_VALUE_COMPARISON_FAILED);
+        return INTEGRITY_CHECKER_ERROR_CHECK_VALUE_COMPARISON_FAILED;
     }
 
     return INTEGRITY_CHECKER_ERROR_NONE;

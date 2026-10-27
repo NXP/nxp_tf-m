@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2018-2024, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 # Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
 # or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
 #
@@ -14,13 +14,14 @@ import sys
 import argparse
 import logging
 from jinja2 import Environment, BaseLoader, select_autoescape, TemplateNotFound
+from manifest_helpers import manifest_client_id_validate
 
 try:
     import yaml
 except ImportError as e:
     logging.error (str(e) + " To install it, type:")
     logging.error ("pip install PyYAML")
-    exit(1)
+    sys.exit(1)
 
 donotedit_warning = \
                     '  WARNING: This is an auto-generated file. Do not edit!  '
@@ -34,10 +35,25 @@ TFM_PID_BASE = 256
 # variable for checking for duplicated sid
 sid_list = []
 
-# Summary of manifest attributes defined by FFM for use in the Secure Partition manifest file.
-ffm_manifest_attributes = ['psa_framework_version', 'name', 'type', 'priority', 'model', 'entry_point', \
-'stack_size', 'description', 'entry_init', 'heap_size', 'mmio_regions', 'services', 'irqs', 'dependencies',\
-'client_id_base', 'client_id_limit']
+# Manifest attributes defined by FF-M
+ffm_manifest_attributes = \
+    ['psa_framework_version', 'name', 'type', 'priority', 'model', 'entry_point', 'stack_size', \
+     'description', 'entry_init', 'heap_size', 'mmio_regions', 'services', 'irqs', 'dependencies',\
+     # TF-M extension of PSA attributes for mailbox client support.
+     'client_id_base', 'client_id_limit']
+
+# Manifest attributes defined by FF-M within "service" attribute
+ffm_manifest_services_attributes = \
+    ['name', 'sid', 'non_secure_clients', 'description', 'version', 'version_policy', \
+     'connection_based', 'stateless_handle', 'mm_iovec']
+
+# Manifest attributes defined by FF-M within "mmio_regions" attribute
+ffm_manifest_mmio_regions_attributes = ['name', 'base', 'size', 'permission']
+
+# Manifest attributes defined by FF-M within "irqs" attribute
+ffm_manifest_irqs_attributes = ['source', 'signal', 'name', 'handling', 'description',\
+     # TF-M extension of PSA attributes for mailbox client support.
+     'client_id_base', 'client_id_limit']
 
 class TemplateLoader(BaseLoader):
     """
@@ -119,6 +135,9 @@ def manifest_validation(manifest, pid):
 
     if 'ns_agent' not in manifest:
         manifest['ns_agent'] = False
+
+    if 'place_in_dtcm' not in manifest:
+        manifest['place_in_dtcm'] = False
 
     # Every PSA Partition must have at least either a secure service or an IRQ
     if (pid == None or pid >= TFM_PID_BASE) \
@@ -215,26 +234,164 @@ def validate_dependency_chain(partition,
         logging.error(
             'Circular dependency exists in chain: {}'.format(
                 ', '.join(dependency_chain)))
-        exit(1)
+        sys.exit(1)
     for dependency in dependency_table[partition]['dependencies']:
         if dependency_table[dependency]['validated']:
             continue
         validate_dependency_chain(dependency, dependency_table, dependency_chain)
     dependency_table[partition]['validated'] = True
 
+def calc_partition_dependency_score(idx, score_list, partitions):
+
+    """
+    Calculate the dependency score of the current Secure Partition.
+    A Secure Partition dependency score is 1 if it has no dependencies,
+    otherwise is the sum of all the dependency scores of its dependencies.
+
+    Parameters
+    ----------
+    idx:
+        The index of the current Secure Partition in partitions
+    score_list:
+        The list to collect dependency scores
+    partitions:
+        The list of Secure Partitions
+
+    Return
+    ------
+    score:
+        The dependency score of the current Secure Partition
+    """
+
+    load_part = score_list[idx]
+    partition = partitions[idx]
+
+    if load_part['calc_done'] == True:
+        return load_part['score']
+
+    manifest = partition['manifest']
+    dependencies = manifest['dependencies'].copy() \
+                   if 'dependencies' in manifest else []
+    dependencies += manifest['weak_dependencies'].copy() \
+                    if 'weak_dependencies' in manifest else []
+
+    score = 1
+    dep_idx_list = []
+    for dependency in dependencies:
+        # Find out the partition which contains the dependency service
+        dep_idx = next((i for i, partition in enumerate(partitions) \
+                        if 'services' in partition['manifest'] and  \
+                        any(svc['name'] == dependency for svc in partition['manifest']['services'])), \
+                        -1)
+        if dep_idx == -1:
+            continue
+
+        dep_idx_list.append(dep_idx)
+
+    # Remove duplicated indexes of dependencies
+    # Each dependency Secure Partition is only calculated once.
+    dep_idx_list = list(set(dep_idx_list))
+    for dep_idx in dep_idx_list:
+        score += calc_partition_dependency_score(dep_idx, score_list, partitions)
+
+    load_part['score'] = score
+    load_part['calc_done'] = True
+
+    return score
+
+def calc_partitions_load_order(partitions):
+    """
+    Set Secure Partition loading order according to their dependencies and
+    priority set in manifest.
+    Loading order value = (manifest priority << 8) | (dependency score & 0xFF)
+    Secure Partitions with smaller loading order value are loaded earlier in
+    SPM initialization.
+
+    This calculation must be called after circular dependency is checked.
+    Otherwise, the calculation will be stuck in an infinite loop due to circular
+    dependency.
+
+    Parameters
+    ----------
+    partitions:
+        A list of Secure Partition
+    """
+
+    priority_map = {
+        'LOWEST'              : (0xFF << 8),
+        'LOW'                 : (0x7F << 8),
+        'NORMAL'              : (0x1F << 8),
+        'HIGH'                : (0xF << 8),
+        'HIGHEST'             : (0x0 << 8),
+    }
+
+    score_list = [{'score':0, 'calc_done':False} for _ in partitions]
+
+    logging.debug('\r\nCalculating Secure Partition loading order...')
+    logging.debug("------------------- Loading order --------------------")
+
+    for i, partition in enumerate(partitions):
+        partition['load_order'] = (calc_partition_dependency_score(i, score_list, partitions) & 0xFF) + \
+                                  priority_map[partition['manifest']['priority']]
+        logging.debug('  {:40s}  0x{:04x}'.format(partition['attr']['description'],
+                                                  partition['load_order']))
+
+    logging.debug("------------------------------------------------------\r\n")
+
 def manifest_attribute_check(manifest, manifest_item):
     """
-    Check whether Non-FF-M compliant attributes are explicitly registered in manifest lists.
+    Check whether there is any invalid attribute in manifests.
+    Non-FF-M compliant attributes are allowed provided that they are explicitly registered in
+    manifest lists. And they are only allowed in the top-level attributes.
+
+    Note:
+    This method only checks the existence of invalid attributes.
+    It does not validate the values.
+    Those are done in manifest_validation().
+
+    The main purposes of this method are:
+    1. Make sure developers are aware of using Non-FF-M attributes.
+    2. Detect typos on optional attributes.
 
     Inputs:
         - manifest:        next manifest to be checked
         - manifest_item:   the manifest items in manifest lists
     """
+
+    # Top-level attributes check
     allowed_attributes = ffm_manifest_attributes + manifest_item.get('non_ffm_attributes', [])
     for keyword in manifest.keys():
         if keyword not in allowed_attributes:
-            logging.error('The Non-FFM attribute {} is used by {} without registration.'.format(keyword, manifest['name']))
-            exit(1)
+            logging.error('The Non-FFM attribute "{}" is used by "{}" without registration.'
+                          .format(keyword, manifest['name']))
+            sys.exit(1)
+
+    # "services" attribute check
+    services = manifest.get('services', [])
+    for srv in services:
+        for attr in srv.keys():
+            if attr not in ffm_manifest_services_attributes:
+                logging.error('Invalid attribute "{}" used by "{}" in "services".'
+                              .format(attr, manifest['name']))
+                sys.exit(1)
+
+    # "mmio_regions" attribute check
+    mmio_regions = manifest.get('mmio_regions', [])
+    for reg in mmio_regions:
+        for attr in reg.keys():
+            if attr not in ffm_manifest_mmio_regions_attributes:
+                logging.error('Invalid attribute "{}" used by "{}" in "mmio_regions".'
+                              .format(attr, manifest['name']))
+                sys.exit(1)
+
+    # "irqs" attribute check
+    irqs = manifest.get('irqs', [])
+    for irq in irqs:
+        for attr in irq.keys():
+            if attr not in ffm_manifest_irqs_attributes:
+                logging.error('Invalid attribute "{}" used by "{}" in "irqs".'
+                              .format(attr, manifest['name']))
+                sys.exit(1)
 
 def process_partition_manifests(manifest_lists, configs):
     """
@@ -289,7 +446,7 @@ def process_partition_manifests(manifest_lists, configs):
     for i, item in enumerate(manifest_lists):
         if not os.path.isfile(item):
             logging.error('Manifest list item [{}] must be a file'.format(i))
-            exit(1)
+            sys.exit(1)
 
         # The manifest list file generated by configure_file()
         with open(item) as manifest_list_yaml_file:
@@ -310,7 +467,7 @@ def process_partition_manifests(manifest_lists, configs):
                 dict['manifest'] = manifest_path
                 all_manifests.append(dict)
 
-    logging.info("------------ Display partition configuration - start ------------")
+    logging.info("----------- Secure Partitions ------------------------")
 
     # Parse the manifests
     for i, manifest_item in enumerate(all_manifests):
@@ -321,7 +478,7 @@ def process_partition_manifests(manifest_lists, configs):
         if 'conditional' in manifest_item.keys():
             if manifest_item['conditional'] not in configs.keys():
                 logging.error('Configuration "{}" is not defined!'.format(manifest_item['conditional']))
-                exit(1)
+                sys.exit(1)
             is_enabled = configs[manifest_item['conditional']].lower()
         else:
             # Partitions without 'conditional' is always on
@@ -435,9 +592,15 @@ def process_partition_manifests(manifest_lists, configs):
                                'output_dir': output_dir,
                                'numbered_priority': numbered_priority})
 
-    logging.info("------------ Display partition configuration - end ------------")
+    logging.info("------------------------------------------------------")
 
     check_circular_dependency(partition_list, service_partition_map)
+
+    # Calculate the loading order of each partition
+    # This calculation must be called after circular dependency is checked.
+    # Otherwise, the calculation will be stuck in an infinite loop due to
+    # circular dependency.
+    calc_partitions_load_order(partition_list)
 
     # Automatically assign PIDs for partitions without 'pid' attribute
     pid = max(pid_list, default = TFM_PID_BASE - 1)
@@ -451,11 +614,11 @@ def process_partition_manifests(manifest_lists, configs):
         if len(partition_statistics['ipc_partitions']) > 0:
             logging.error('SFN backend does not support IPC Partitions:')
             logging.error(partition_statistics['ipc_partitions'])
-            exit(1)
+            sys.exit(1)
 
         if isolation_level > 1:
             logging.error('SFN backend does not support high isolation levels.')
-            exit(1)
+            sys.exit(1)
 
         config_impl['CONFIG_TFM_SPM_BACKEND_SFN'] = '1'
     elif backend == 'IPC':
@@ -503,6 +666,7 @@ def gen_per_partition_files(context):
         partition_context['attr'] = one_partition['attr']
         partition_context['manifest_out_basename'] = one_partition['manifest_out_basename']
         partition_context['numbered_priority'] = one_partition['numbered_priority']
+        partition_context['load_order'] = one_partition['load_order']
 
         logging.info ('Generating {} in {}'.format(one_partition['attr']['description'],
                                             one_partition['output_dir']))
@@ -664,7 +828,8 @@ def process_stateless_services(partitions):
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Parse secure partition manifest list and generate files listed by the file list',
-                                     epilog='Note that environment variables in template files will be replaced with their values')
+                                     epilog='Note that environment variables in template files will be replaced with their values',
+                                     allow_abbrev=False)
 
     parser.add_argument('-o', '--outdir'
                         , dest='outdir'
@@ -707,6 +872,14 @@ def parse_args():
 
     return args
 
+def register_helpers():
+    """
+    Register helper functions to enable templates to call those helpers.
+    """
+
+    ENV.globals["manifest_ns_agent_client_id_validate"] = manifest_client_id_validate.ns_agent_client_id_validate
+    ENV.globals["manifest_irq_client_id_validate"] = manifest_client_id_validate.irq_client_id_validate
+
 ENV = Environment(
         loader = TemplateLoader(),
         autoescape = select_autoescape(['html', 'xml']),
@@ -730,6 +903,8 @@ def main():
                         , level=logging.WARNING if args.quiet else logging.INFO)
 
     OUT_DIR = os.path.abspath(args.outdir)
+
+    register_helpers()
 
     manifest_lists = [os.path.abspath(x) for x in args.manifest_lists]
     gen_file_lists = [os.path.abspath(x) for x in args.gen_file_args]
@@ -755,4 +930,4 @@ def main():
     gen_summary_files(context, gen_file_lists)
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

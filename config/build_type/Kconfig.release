@@ -1,30 +1,25 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2023, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 #-------------------------------------------------------------------------------
 
-config MBEDCRYPTO_BUILD_TYPE
+config TF_PSA_CRYPTO_BUILD_TYPE
     default "minsizerel"
 
 config BL1_2_BUILD_TYPE
     default "minsizerel"
 
 if BL2
-config MCUBOOT_LOG_LEVEL
-    default "OFF"
-endif
-
-if BL1 && PLATFORM_DEFAULT_BL1
-config TFM_BL1_LOGGING
-    default n
+config BL2_LOG_LEVEL
+    default LOG_LEVEL_NONE
 endif
 
 choice SPM_LOG_LEVEL
-    default SPM_LOG_LEVEL_SILENCE
+    default LOG_LEVEL_NONE
 endchoice
 
 choice PARTITION_LOG_LEVEL
-    default PARTITION_LOG_LEVEL_SILENCE
+    default LOG_LEVEL_NONE
 endchoice

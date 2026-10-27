@@ -1,84 +1,37 @@
 /*
- * Copyright (c) 2022-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
 #include "pq_crypto.h"
-#include "crypto.h"
+#include "bl1_crypto.h"
 #include "mbedtls/lms.h"
 #include "otp.h"
 #include "psa/crypto.h"
 
-psa_status_t psa_hash_setup(
-    psa_hash_operation_t *operation,
-    psa_algorithm_t alg)
-{
-    (void)operation;
-    (void)alg;
-
-    return fih_int_decode(bl1_sha256_init());
-}
-
-psa_status_t psa_hash_update(
-    psa_hash_operation_t *operation,
-    const uint8_t *input,
-    size_t input_length)
-{
-    (void)operation;
-
-    return fih_int_decode(bl1_sha256_update((unsigned char *)input, input_length));
-}
-
-psa_status_t psa_hash_finish(
-    psa_hash_operation_t *operation,
-    uint8_t *hash,
-    size_t hash_size,
-    size_t *hash_length)
-{
-    (void)operation;
-    (void)hash_size;
-
-    *hash_length = 32;
-    return fih_int_decode(bl1_sha256_finish(hash));
-}
-
-psa_status_t psa_hash_abort(
-    psa_hash_operation_t *operation)
-{
-    (void)operation;
-
-    return PSA_SUCCESS;
-}
-
-fih_int pq_crypto_verify(enum tfm_bl1_key_id_t key,
+fih_ret pq_crypto_verify(uint8_t *key, size_t key_size,
                          const uint8_t *data,
                          size_t data_length,
                          const uint8_t *signature,
                          size_t signature_length)
 {
     int rc;
-    fih_int fih_rc;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     mbedtls_lms_public_t ctx;
-    uint8_t key_buf[MBEDTLS_LMS_PUBLIC_KEY_LEN(MBEDTLS_LMS_SHA256_M32_H10)];
-
-    FIH_CALL(bl1_otp_read_key, fih_rc, key, key_buf);
-    if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
-        FIH_RET(FIH_FAILURE);
-    }
 
     mbedtls_lms_public_init(&ctx);
 
-    rc = mbedtls_lms_import_public_key(&ctx, key_buf, MBEDTLS_LMS_PUBLIC_KEY_LEN(MBEDTLS_LMS_SHA256_M32_H10));
-    fih_rc = fih_int_encode_zero_equality(rc);
-    if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
-        fih_rc = FIH_FAILURE;
+    rc = mbedtls_lms_import_public_key(&ctx, key, key_size);
+
+    fih_rc = fih_ret_encode_zero_equality(rc);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
         goto out;
     }
 
     rc = mbedtls_lms_verify(&ctx, data, data_length, signature, signature_length);
-    fih_rc = fih_int_encode_zero_equality(rc);
+    fih_rc = fih_ret_encode_zero_equality(rc);
 
 out:
     mbedtls_lms_public_free(&ctx);
@@ -90,23 +43,26 @@ int pq_crypto_get_pub_key_hash(enum tfm_bl1_key_id_t key,
                                size_t hash_size,
                                size_t *hash_length)
 {
-    fih_int fih_rc;
+    FIH_DECLARE(fih_rc, FIH_FAILURE);
     uint8_t key_buf[MBEDTLS_LMS_PUBLIC_KEY_LEN(MBEDTLS_LMS_SHA256_M32_H10)];
+    size_t key_size;
+    psa_status_t status;
 
     if (hash_size < 32) {
         return -1;
     }
 
-    fih_rc = bl1_otp_read_key(key, key_buf);
-    if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
-        return -1;
+    FIH_CALL(bl1_otp_read_key, fih_rc, key, key_buf, sizeof(key_buf), &key_size);
+    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+        FIH_RET(fih_rc);
     }
 
-    fih_rc = bl1_sha256_compute(key_buf, sizeof(key_buf), hash);
-    if (fih_not_eq(fih_rc, FIH_SUCCESS)) {
-        return -1;
+    status = psa_hash_compute((psa_algorithm_t)TFM_BL1_HASH_ALG_SHA256,
+                              key_buf, sizeof(key_buf),
+                              hash, sizeof(hash), hash_length);
+    if (status != PSA_SUCCESS) {
+        return (int)status;
     }
 
-    *hash_length = 32;
     return 0;
 }

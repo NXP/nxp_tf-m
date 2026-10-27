@@ -5,14 +5,15 @@ First Things First
 ************
 Prerequisite
 ************
-Trusted Firmware M provides a reference implementation of platform security
-architecture  reference implementation aligning with PSA Certified guidelines.
-It is assumed that the reader is familiar with specifications can be found at
-`Platform Security Architecture Resources <https://developer.arm.com/architectures/security-architectures/platform-security-architecture>`__.
+Trusted Firmware M provides a reference implementation of the Platform Security
+Architecture (PSA) specifications, aligning with PSA Certified guidelines.
+It is assumed that the reader is familiar with the specifications that can be
+found
+`here <https://developer.arm.com/architectures/security-architectures/platform-security-architecture>`__.
 
-The current TF-M implementation specifically targets TrustZone for ARMv8-M so a
+The current TF-M implementation on Armv8-M leverages TrustZone for Armv8-M so a
 good understanding of the v8-M architecture is also necessary. A good place to
-get started with ARMv8-M is
+get started with Armv8-M is
 `developer.arm.com <https://developer.arm.com/architectures/cpu-architecture/m-profile>`__.
 
 **************************
@@ -33,7 +34,7 @@ To build & run TF-M:
 To port TF-M to a another system or OS, follow the
 :doc:`OS Integration Guide </integration_guide/index>`
 
-:doc:`Contributing Guidelines </contributing/contributing_process>` contains guidance on how to
+:doc:`Contributing Process </contributing/contributing_process>` contains guidance on how to
 contribute to this project.
 
 #########################
@@ -73,7 +74,7 @@ The following environments are supported:
 
         .. note::
 
-            Please download cmake 3.15 or later version from https://cmake.org/download/.
+            Please download CMake version 3.21 or later from https://cmake.org/download/.
 
         4. add CMake path into environment:
 
@@ -87,19 +88,20 @@ The following environments are supported:
 
            Windows 10 x64
 
-        2. install dependecies:
+        2. install dependencies:
 
         - Git client latest version (https://git-scm.com/download/win)
-        - CMake (`native Windows version <https://cmake.org/download/>`__)
+        - CMake version 3.21 or later (`native Windows version <https://cmake.org/download/>`__)
         - GNU make (http://gnuwin32.sourceforge.net/packages/make.htm)
         - Python3 `(native Windows version) <https://www.python.org/downloads/>`__ and
           the pip package manager (from Python 3.4 it's included)
 
-        3. add CMake path into environment:
+        3. add CMake and Python path into environment:
 
         .. code-block:: bash
 
             set PATH=<CMake_Path>\bin;%PATH%
+            set PATH=<python_launcher_path>;%PATH%
 
 ###########################
 Install python dependencies
@@ -118,14 +120,25 @@ dependencies.
 
             git clone https://git.trustedfirmware.org/TF-M/trusted-firmware-m.git
 
-        2. TF-M's ``tools/requirements.txt`` file declares additional Python
-           dependencies. Install them with ``pip3``:
+        2. TF-M recommends installing dependencies in a venv
 
         .. code-block:: bash
 
-            pip3 install --upgrade pip
-            cd trusted-firmware-m
-            pip3 install -r tools/requirements.txt
+            # Setup python venv for the project
+            python3 -m venv .venv
+
+            # NOTE: If your system python install version is <3.10 you can use `uv <https://docs.astral.sh/uv/getting-started/installation/#standalone-installer>` to setup your .venv
+            uv venv --python 3.12
+
+            source .venv/bin/activate
+            cd </trusted-firmware-m>
+            # `-e` installs modules and scripts in editable/development mode
+            pip install -e .
+
+            # NOTE: If you've used `uv` to setup your `.venv`, prepend the `pip` commands with `uv`
+            # `-e` installs modules and scripts in editable/development mode
+            uv pip install -e .
+
 
     .. group-tab:: Windows
 
@@ -135,13 +148,24 @@ dependencies.
 
             git clone https://git.trustedfirmware.org/TF-M/trusted-firmware-m.git
 
-        2. TF-M's ``tools/requirements.txt`` file declares additional Python
-           dependencies. Install them with ``pip3``:
+        2. TF-M recommends installing dependencies in a venv
 
         .. code-block:: bash
 
-            cd trusted-firmware-m
-            pip3 install -r tools\requirements.txt
+            # Setup python venv for the project
+            python3 -m venv .venv
+
+            # NOTE: If your system python install version is <3.10 you can use `uv <https://docs.astral.sh/uv/getting-started/installation/#standalone-installer>` to setup your .venv
+            uv venv --python 3.12
+
+            .venv\Scripts\activate.bat
+            cd <\trusted-firmware-m>
+            # `-e` installs modules and scripts in editable/development mode
+            pip install -e .
+
+            # NOTE: If you've used `uv` to setup your `.venv`, prepend the `pip` commands with `uv`
+            # `-e` installs modules and scripts in editable/development mode
+            uv pip install -e .
 
 ###################
 Install a toolchain
@@ -151,7 +175,7 @@ To compile TF-M code, at least one of the supported compiler toolchains have to
 be available in the build environment. The currently supported compiler
 versions are:
 
-    - Arm Compiler v6.13 ~ v6.14, v6.18+
+    - Arm Compiler minimum version v6.21
 
       .. tabs::
 
@@ -179,21 +203,26 @@ versions are:
 
               - Configure proper tool variant and license.
 
-      .. note::
+    .. note::
 
-          Arm compiler v6.15 ~ v6.17 may cause MemManage fault.
-          This defect has been fixed since Arm compiler v6.18.
-          See [SDCOMP-59788] in Armclang v6.18 `release note`__ for details.
+        When compiling for a Cortex-M52 target, a Cortex-M85 target, or with an
+        -mcpu=<name> option that includes the **+pacbti** feature modifier,
+        and when configured without *User based* Licensing, the compiler
+        could incorrectly report one of these errors:
 
-          .. __: https://developer.arm.com/documentation/107814/6-18
+        * ``Cortex-M52 is not available with the current toolkit edition and license``
+        * ``Cortex-M85 is not available with the current toolkit edition and license``
 
-    - GNU Arm compiler v7.3.1+
+        The use of -target-feature **+pacbti** is disallowed in this variant of Armclang.
+        Please use Armclang version 6.24+ which does not have this issue.
+
+    - GNU Arm compiler version minimum 12.2.Rel1
 
       .. tabs::
 
           .. group-tab:: Linux
 
-              - Download the GNU Arm compiler from `here <https://developer.arm.com/open-source/gnu-toolchain/gnu-rm/downloads>`__.
+              - Download the GNU Arm compiler from `here <https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads>`__.
               - Add GNU Arm into environment:
 
                 .. code-block:: bash
@@ -202,26 +231,20 @@ versions are:
 
           .. group-tab:: Windows
 
-              - Download the GNU Arm compiler from `here <https://developer.arm.com/open-source/gnu-toolchain/gnu-rm/downloads>`__.
+              - Download the GNU Arm compiler from `here <https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads>`__.
               - Add GNU Arm into environment:
 
                 .. code-block:: bash
 
                     set PATH=<GNU_ARM_PATH>\bin;%PATH%
 
-      .. note::
-
-          GNU Arm compiler version *10-2020-q4-major* has an issue in CMSE
-          support. The bug is reported in `here <https://gcc.gnu.org/bugzilla/show_bug.cgi?id=99157>`__.
-          Select other GNU Arm compiler versions instead.
-
-    - IAR Arm compiler v8.42.x, v8.50.x
+    - IAR Arm compiler v9.30.1
 
       .. tabs::
 
           .. group-tab:: Linux
 
-              - Download IAR build tools from `here <https://www.iar.com/products/architectures/arm/iar-embedded-workbench-for-arm>`__.
+              - Download IAR build tools from `here <https://www.iar.com/embedded-development-tools/iar-build-tools>`__.
               - Add IAR Arm compiler into environment:
 
                 .. code-block:: bash
@@ -230,12 +253,38 @@ versions are:
 
           .. group-tab:: Windows
 
-              - Download IAR build tools from `here <https://www.iar.com/products/architectures/arm/iar-embedded-workbench-for-arm>`__.
+              - Download IAR build tools from `here <https://www.iar.com/embedded-development-tools/iar-build-tools>`__.
               - Add IAR Arm compiler into environment:
 
                 .. code-block:: bash
 
                     set PATH=<IAR_COMPILER_PATH>\bin;%PATH%
+
+    - Arm Toolchain for Embedded (ATfE) v20.1.0+
+
+      .. tabs::
+
+          .. group-tab:: Linux
+
+              - Download the Arm Toolchain for Embedded from `here <https://github.com/arm/arm-toolchain/releases>`__.
+              - Add ATfE into environment:
+
+                .. code-block:: bash
+
+                    export PATH=<ATFE_PATH>/bin:$PATH
+
+          .. group-tab:: Windows
+
+              - Download the Arm Toolchain for Embedded from `here <https://github.com/arm/arm-toolchain/releases>`__.
+              - Add ATfE into environment:
+
+                .. code-block:: bash
+
+                    set PATH=<ATFE_PATH>\bin;%PATH%
+
+      .. note::
+
+          Not all platforms support this toolchain. Please refer to a platform documentation or check with the platform owner.
 
 #############################
 Build AN521 regression sample
@@ -261,7 +310,7 @@ as an example:
             cd </tf-m-tests/tests_reg>
             cmake -S spe -B build_spe -DTFM_PLATFORM=arm/mps2/an521 -DCONFIG_TFM_SOURCE_PATH=<TF-M source dir absolute path> \
                   -DCMAKE_BUILD_TYPE=Debug -DTFM_TOOLCHAIN_FILE=<TF-M source dir absolute path>/toolchain_GNUARM.cmake \
-                  -DTEST_S=ON -DTEST_NS=ON \
+                  -DTEST_S=ON -DTEST_NS=ON
             cmake --build build_spe -- install
 
             cmake -S . -B build_test -DCONFIG_SPE_PATH=<tf-m-tests absolute path>/tests_reg/build_spe/api_ns \
@@ -272,7 +321,7 @@ as an example:
 
         .. important::
             Use "/" instead of "\\" when assigning Windows paths to CMAKE
-            variables, for example, use "c:/build" instead of "c:\\\\build".
+            variables, for example, use "c:/build" instead of "c:\\\build".
 
         Get the TF-M tests source code:
 
@@ -284,10 +333,10 @@ as an example:
 
         .. code-block:: bash
 
-            cd </tf-m-tests/tests_reg>
+            cd <\tf-m-tests\tests_reg>
             cmake -G"Unix Makefiles" -S spe -B build_spe -DTFM_PLATFORM=arm/mps2/an521 -DCONFIG_TFM_SOURCE_PATH=<TF-M source dir absolute path> \
                   -DCMAKE_BUILD_TYPE=Debug -DTFM_TOOLCHAIN_FILE=<TF-M source dir absolute path>/toolchain_GNUARM.cmake \
-                  -DTEST_S=ON -DTEST_NS=ON \
+                  -DTEST_S=ON -DTEST_NS=ON
             cmake --build build_spe -- install
 
             cmake -G"Unix Makefiles" -S . -B build_test -DCONFIG_SPE_PATH=<tf-m-tests absolute path>/tests_reg/build_spe/api_ns \
@@ -318,7 +367,7 @@ Arm Development Studio.
 
         1. install Arm Development Studio to get the fast-model.
 
-           Download Arm Development Studio from `here <https://developer.arm.com/tools-and-software/embedded/arm-development-studio>`__.
+           Download Arm Development Studio from `here <https://developer.arm.com/Tools%20and%20Software/Arm%20Development%20Studio#Downloads>`__.
 
         2. Add ``bl2.axf`` and ``tfm_s_ns_signed.bin`` to symbol files in Debug
            Configuration menu.
@@ -360,7 +409,7 @@ Arm Development Studio.
 
         1. install Arm Development Studio to get the fast-model.
 
-           Download Arm Development Studio from `here <https://developer.arm.com/tools-and-software/embedded/arm-development-studio>`__.
+           Download Arm Development Studio from `here <https://developer.arm.com/Tools%20and%20Software/Arm%20Development%20Studio#Downloads>`__.
 
         2. Add ``bl2.axf`` and ``tfm_s_ns_signed.bin`` to symbol files in Debug
            Configuration menu.
@@ -418,11 +467,11 @@ Tool & Dependency overview
 To build the TF-M firmware the following tools are needed:
 
    - C compiler of supported toolchains
-   - CMake version 3.15 or later
+   - CMake version 3.21 or later
    - Git
    - gmake, aka GNU Make
-   - Python v3.x
-   - a set of python modules listed in ``tools/requirements.txt``
+   - Python >=v3.11
+   - [Optionally] `uv <https://docs.astral.sh/uv/getting-started/installation/#standalone-installer>`
 
 ****************
 Dependency chain
@@ -477,6 +526,6 @@ Here are some next steps for exploring TF-M:
 
 --------------
 
-*Copyright (c) 2017-2024, Arm Limited. All rights reserved.*
-*Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
-or an affiliate of Cypress Semiconductor Corporation. All rights reserved.*
+*SPDX-License-Identifier: BSD-3-Clause*
+
+*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors*

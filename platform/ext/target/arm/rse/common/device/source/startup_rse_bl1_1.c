@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2024 Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -20,13 +20,13 @@
  * This file is derivative of CMSIS V5.9.0 startup_ARMCM55.c
  * Git SHA: 2b7495b8535bdcb306dac29b9ded4cfb679d7e5c
  */
-
+#include "sam_interrupts.h"
 #include "tfm_hal_device_header.h"
-
-#include "device_definition.h"
 #include "region_defs.h"
-#include "rse_kmu_slot_ids.h"
-#include "trng.h"
+#include "startup_bl1_1_helpers.h"
+#include "rse_persistent_data.h"
+
+#include <stdint.h>
 
 /*----------------------------------------------------------------------------
   External References
@@ -76,7 +76,7 @@ extern const VECTOR_TABLE_Type __VECTOR_TABLE[];
        const VECTOR_TABLE_Type __VECTOR_TABLE[] __VECTOR_TABLE_ATTRIBUTE = {
   (VECTOR_TABLE_Type)(&__INITIAL_SP), /*     Initial Stack Pointer */
   Reset_Handler,                     /*      Reset Handler */
-  exception_handler,                 /* -14: NMI Handler */
+  NMI_Handler,                       /* -14: NMI Handler */
   exception_handler,                 /* -13: Hard Fault Handler */
   exception_handler,                 /* -12: MPU Fault Handler */
   exception_handler,                 /* -11: Bus Fault Handler */
@@ -125,12 +125,12 @@ extern const VECTOR_TABLE_Type __VECTOR_TABLE[];
   0,                                 /*  31: Reserved */
 
   /* External interrupts */
-  invalid_irq_handler,               /*  32: SAM Critical Security Fault (Secure) Handler */
-  invalid_irq_handler,               /*  33: SAM Security Fault (Secure) Handler */
+  SAM_Critical_Sev_Fault_S_Handler,  /*  32: SAM Critical Severity Fault (Secure) Handler */
+  SAM_Sev_Fault_S_Handler,           /*  33: SAM Severe Fault (Secure) Handler */
   invalid_irq_handler,               /*  34: GPIO Combined (Secure) Handler */
   invalid_irq_handler,               /*  35: Secure Debug Channel Handler */
   invalid_irq_handler,               /*  36: FPU Exception Handler */
-  invalid_irq_handler,               /*  37: SRAM or TRAM Corrected ECC Error (Secure) Handler */
+  SRAM_TRAM_ECC_Err_S_Handler,       /*  37: SRAM or TRAM Corrected ECC Error (Secure) Handler */
   invalid_irq_handler,               /*  38: Secure I-Cache (Secure) Handler */
   invalid_irq_handler,               /*  39: ATU (Secure) Handler */
   invalid_irq_handler,               /*  40: CMU MHU 0 Sender Handler */
@@ -154,7 +154,7 @@ extern const VECTOR_TABLE_Type __VECTOR_TABLE[];
   invalid_irq_handler,               /*  58: Crypto Engine (Secure) Handler */
   invalid_irq_handler,               /*  59: SoC System Timer 0 AON Handler */
   invalid_irq_handler,               /*  60: SoC System Timer 1 AON Handler */
-  invalid_irq_handler,               /*  61: SRAM ECC Detected Partial Write (Secure) Handler */
+  SRAM_ECC_Partial_Write_S_Handler,  /*  61: SRAM ECC Detected Partial Write (Secure) Handler */
   invalid_irq_handler,               /*  62: Integrity Checker Handler */
   0,                                 /*  63: Reserved */
   0,                                 /*  64: Reserved */
@@ -195,90 +195,66 @@ extern const VECTOR_TABLE_Type __VECTOR_TABLE[];
 #pragma GCC diagnostic pop
 #endif
 
-#ifdef RSE_ENABLE_TRAM
-extern uint32_t stdio_is_initialized;
+static inline void __attribute__ ((always_inline)) setup_tram_encryption(void)
+{
+    startup_fill_cc3xx_rng_ehr_buffers();
 
-/*
- * This can't be inlined, since the stack push to get space for the local
- * variables is done at the start of the function, and the function which calls
- * this includes an explict stack set which removes the space allocated for
- * locals.
- */
-static void __attribute__ ((noinline)) setup_tram_encryption(void) {
-    enum lcm_bool_t sp_enabled;
-    enum lcm_lcs_t lcs;
-    uint32_t random_word;
-    uint32_t idx;
-    uint8_t tram_key[32];
-    uint8_t prbg_seed[KMU_PRBG_SEED_LEN];
+    startup_delay(P_CC3XX->rng.ehr_data[0] & 0x1F);
 
-    const struct kmu_key_export_config_t tram_key_export_config = {
-        TRAM_BASE_S + 0x8, /* TRAM key register */
-        0, /* No delay */
-        0x01, /* Increment by 4 bytes with each write */
-        KMU_DESTINATION_PORT_WIDTH_32_BITS, /* Write 32 bits with each write */
-        KMU_DESTINATION_PORT_WIDTH_8_WRITES, /* Perform 8 writes (total 256 bits) */
-        true,  /* refresh the masking */
-        false, /* Don't disable the masking */
-    };
+    /* Set TRAM keys */
+    TRAM_TRKEY(0) = P_CC3XX->rng.ehr_data[1];
+    TRAM_TRKEY(1) = P_CC3XX->rng.ehr_data[2];
+    TRAM_TRKEY(2) = P_CC3XX->rng.ehr_data[3];
+    TRAM_TRKEY(3) = P_CC3XX->rng.ehr_data[4];
+    TRAM_TRKEY(4) = P_CC3XX->rng.ehr_data[5];
 
-    /* Redefine these, as at this point the constants haven't been loaded */
-    struct kmu_dev_cfg_t kmu_dev_cfg_s = {
-        .base = KMU_BASE_S
-    };
-    struct kmu_dev_t kmu_dev_s = {
-        .cfg = &(kmu_dev_cfg_s)
-    };
-    struct tram_dev_cfg_t tram_dev_cfg_s = {
-    .base = TRAM_BASE_S
-    };
-    struct tram_dev_t tram_dev_s = {&tram_dev_cfg_s};
-    struct lcm_dev_cfg_t lcm_dev_cfg_s = {
-    .base = LCM_BASE_S
-    };
-    struct lcm_dev_t lcm_dev_s = {&lcm_dev_cfg_s};
+    startup_fill_cc3xx_rng_ehr_buffers();
 
-    stdio_is_initialized = 0;
+    TRAM_TRKEY(5) = P_CC3XX->rng.ehr_data[0];
+    TRAM_TRKEY(6) = P_CC3XX->rng.ehr_data[1];
+    TRAM_TRKEY(7) = P_CC3XX->rng.ehr_data[2];
 
-    lcm_get_sp_enabled(&lcm_dev_s, &sp_enabled);
-    lcm_get_lcs(&lcm_dev_s, &lcs);
+    startup_delay(P_CC3XX->rng.ehr_data[3] & 0x1F);
 
-    bl1_trng_generate_random(prbg_seed, sizeof(prbg_seed));
-    kmu_init(&kmu_dev_s, prbg_seed);
+    /* Enable TRAM */
+    TRAM_TRC |= 0x1;
 
-    /* The secure provisioning reset resets the KMU which wipes the keyslots,
-     * but it's still a warm reset so the DMA ICS doesn't run. Because of this,
-     * we need to generate a new TRAM key.
-     */
-    if (sp_enabled == LCM_TRUE && (lcs == LCM_LCS_CM || lcs == LCM_LCS_DM)) {
-        bl1_trng_generate_random(tram_key, sizeof(tram_key));
-
-        kmu_set_key(&kmu_dev_s, RSE_KMU_SLOT_TRAM_KEY, tram_key, sizeof(tram_key));
+    /* Redundant checks for TRAM enablement for FIH*/
+    TRAM_TRC |= 0x1;
+    if((!(TRAM_TRC & 0x1)) || (!(TRAM_TRC & 0x1))) {
+        FIH_PANIC;
     }
 
-    kmu_set_key_export_config(&kmu_dev_s, RSE_KMU_SLOT_TRAM_KEY, &tram_key_export_config);
-    kmu_set_key_export_config_locked(&kmu_dev_s, RSE_KMU_SLOT_TRAM_KEY);
-    kmu_set_key_locked(&kmu_dev_s, RSE_KMU_SLOT_TRAM_KEY);
-    kmu_export_key(&kmu_dev_s, RSE_KMU_SLOT_TRAM_KEY);
+    startup_dma_double_word_memset(DTCM_CPU0_BASE_S, DTCM_SIZE, P_CC3XX->rng.ehr_data[4]);
+    wait_for_dma_operation_complete();
 
-    tram_enable_encryption(&tram_dev_s);
+    startup_dma_double_word_memset(ITCM_CPU0_BASE_S, ITCM_SIZE, 0x0);
+    wait_for_dma_operation_complete();
+}
 
-    if (sp_enabled == LCM_TRUE && (lcs == LCM_LCS_CM || lcs == LCM_LCS_DM)) {
-        bl1_trng_generate_random((uint8_t *)&random_word, sizeof(random_word));
+#if !(defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM))
+static inline void __attribute__ ((always_inline)) erase_vm0_and_vm1(void)
+{
+    register uint32_t vm_erase_size __asm("r0");
 
-        for (idx = 0; idx < DTCM_SIZE / sizeof(uint32_t); idx++) {
-            ((uint32_t *)DTCM_BASE_S)[idx] = random_word;
-        }
+    if (RSE_GET_PERSISTENT_DATA_INITIALIZED_FLAG()) {
+        vm_erase_size = (VM0_SIZE + VM1_SIZE - VM_COLD_RESET_RETAINED_SIZE);
+    } else {
+        vm_erase_size = (VM0_SIZE + VM1_SIZE);
     }
 
-    stdio_is_initialized = 0;
-};
-#endif /* RSE_ENABLE_TRAM */
+    if (vm_erase_size == 0) {
+        return;
+    }
+
+    startup_dma_double_word_memset(VM0_BASE_S, vm_erase_size , 0x0);
+}
+#endif /* !(RSE_BL1_TEST_BINARY && RSE_TEST_BINARY_IN_SRAM) */
 
 /*----------------------------------------------------------------------------
   Reset Handler called on controller reset
  *----------------------------------------------------------------------------*/
-void Reset_Handler(void)
+void __NO_RETURN Reset_Handler(void)
 {
 #ifdef RSE_SUPPORT_ROM_LIB_RELOCATION
     /*
@@ -288,21 +264,16 @@ void Reset_Handler(void)
     __asm volatile("ldr    r9, =__etext \n");
 #endif /* RSE_SUPPORT_ROM_LIB_RELOCATION */
 
-    /* Enable cacheing, particularly to avoid ECC errors in VM0/1 */
-    SCB_EnableICache();
-    SCB_EnableDCache();
-
-#ifdef RSE_ENABLE_TRAM
-    /* Set MSP to be in VM0 to start with */
-    __set_MSP(CM_PROVISIONING_BUNDLE_START);
-    __set_MSPLIM(VM0_BASE_S);
+    /* Disable No-Write Allocate mode for the DCache to avoid DCache being
+     * bypassed when streaming mode is detected, e.g. during memset()
+     */
+    ICB->ACTLR |= ICB_ACTLR_DISNWAMODE_Msk;
 
     setup_tram_encryption();
 
-    /* Now switch back to the right stack (which is in the TRAM) */
-    __set_MSPLIM(0);
-    __set_MSP((uint32_t)(&__INITIAL_SP));
-#endif /* RSE_ENABLE_TRAM */
+#if !(defined(RSE_BL1_TEST_BINARY) && defined(RSE_TEST_BINARY_IN_SRAM))
+    erase_vm0_and_vm1();
+#endif
 
     __set_MSPLIM((uint32_t)(&__STACK_LIMIT));
 

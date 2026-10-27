@@ -1,16 +1,20 @@
 /*
- * Copyright (c) 2018-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
+ * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon
+ * company) or an affiliate of Cypress Semiconductor Corporation. All rights
+ * reserved.
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
-#include "critical_section.h"
+#include <assert.h>
+
 #include "internal_status_code.h"
 #include "spm.h"
+#include "coverity_check.h"
 #include "tfm_pools.h"
 #include "load/service_defs.h"
-#include "private/assert.h"
 
 #if !(defined CONFIG_TFM_CONN_HANDLE_MAX_NUM) || (CONFIG_TFM_CONN_HANDLE_MAX_NUM == 0)
 #error "CONFIG_TFM_CONN_HANDLE_MAX_NUM must be defined and not zero."
@@ -62,6 +66,8 @@ psa_handle_t connection_to_handle(struct connection_t *p_connection)
 {
     psa_handle_t handle;
 
+    assert(is_valid_chunk_data_in_pool(connection_pool, (uint8_t *)p_connection));
+
     loop_index = (loop_index + 1) % CONVERSION_FACTOR_VALUE;
     handle = (psa_handle_t)((((uintptr_t)p_connection -
                   (uintptr_t)connection_pool) << CONVERSION_FACTOR_BITOFFSET) +
@@ -98,6 +104,8 @@ struct connection_t *handle_to_connection(psa_handle_t handle)
                     CLIENT_HANDLE_VALUE_MIN) >> CONVERSION_FACTOR_BITOFFSET) +
                     (uintptr_t)connection_pool);
 
+    assert(is_valid_chunk_data_in_pool(connection_pool, (uint8_t *)p_connection));
+
     return p_connection;
 }
 
@@ -114,7 +122,7 @@ void spm_init_connection_space(void)
 
 struct connection_t *spm_allocate_connection(void)
 {
-    /* Get buffer for handle list structure from handle pool */
+    TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_11_5, "It's API design to use pointer to void")
     return (struct connection_t *)tfm_pool_alloc(connection_pool);
 }
 
@@ -131,12 +139,8 @@ psa_status_t spm_validate_connection(const struct connection_t *p_connection)
 
 void spm_free_connection(struct connection_t *p_connection)
 {
-    struct critical_section_t cs_assert = CRITICAL_SECTION_STATIC_INIT;
+    assert(p_connection != NULL);
 
-    SPM_ASSERT(p_connection != NULL);
-
-    CRITICAL_SECTION_ENTER(cs_assert);
-    /* Back handle buffer to pool */
+    /* Return handle buffer to pool */
     tfm_pool_free(connection_pool, p_connection);
-    CRITICAL_SECTION_LEAVE(cs_assert);
 }

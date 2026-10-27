@@ -1,5 +1,5 @@
 #-------------------------------------------------------------------------------
-# Copyright (c) 2021-2024, Arm Limited. All rights reserved.
+# SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
@@ -7,132 +7,106 @@
 
 add_library(bl1_1_shared_lib STATIC)
 add_library(bl1_1_shared_lib_interface INTERFACE)
+add_library(bl1_1_psa_crypto STATIC)
+add_library(bl1_1_psa_crypto_interface INTERFACE)
 
 target_include_directories(bl1_1_shared_lib_interface
     INTERFACE
         interface
+        ${CMAKE_SOURCE_DIR}/interface/include
+        ${CMAKE_SOURCE_DIR}/platform/include
         $<$<BOOL:${TFM_BL1_DEFAULT_OTP}>:${CMAKE_CURRENT_SOURCE_DIR}/otp>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${MBEDCRYPTO_PATH}/include>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto>
+        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto>
 )
 
 target_link_libraries(bl1_1_shared_lib_interface
     INTERFACE
         psa_interface
         tfm_fih_headers
+        tfm_log_headers
+        bl1_1_psa_crypto_interface
 )
+
 
 target_sources(bl1_1_shared_lib
     PRIVATE
-        $<$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>:crypto/crypto_mbedcrypto.c>
-        $<$<BOOL:${TFM_BL1_DUMMY_TRNG}>:trng/trng_dummy.c>
         ./util.c
         $<$<BOOL:${TFM_BL1_DEFAULT_OTP}>:./otp/otp_default.c>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:./pq_crypto/pq_crypto_psa.c>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${MBEDCRYPTO_PATH}/library/lms.c>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${MBEDCRYPTO_PATH}/library/lmots.c>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${MBEDCRYPTO_PATH}/library/platform_util.c>
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:${MBEDCRYPTO_PATH}/library/psa_util.c>
-)
-
-target_link_libraries(bl1_1_shared_lib
-    PUBLIC
-        bl1_1_shared_lib_interface
-        tfm_fih
-    PRIVATE
-        platform_bl1_1
-        $<$<BOOL:${TFM_BL1_SOFTWARE_CRYPTO}>:bl1_1_crypto_mbedcrypto>
 )
 
 target_compile_options(bl1_1_shared_lib_interface
     INTERFACE
         #Prevents warnings caused by C99 static assert workaround
-        $<$<C_COMPILER_ID:GNU>:-Wno-unused-local-typedefs>
+        $<$<C_COMPILER_ID:GNU,Clang>:-Wno-unused-local-typedefs>
         $<$<C_COMPILER_ID:ARMClang>:-Wno-unused-local-typedefs>
 )
 
 target_compile_definitions(bl1_1_shared_lib_interface
     INTERFACE
         $<$<BOOL:${TEST_BL1_1}>:TEST_BL1_1>
-        MCUBOOT_FIH_PROFILE_HIGH
-        $<$<BOOL:${TFM_BL1_PQ_CRYPTO}>:MBEDTLS_CONFIG_FILE="mbedtls-pq-cfg.h">
+        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_ON>
+        $<$<BOOL:${TFM_BL1_FIH_ENABLE}>:TFM_FIH_PROFILE_CUSTOM_FILE="bl1_fih_config.h">
 )
 
-if(TFM_BL1_SOFTWARE_CRYPTO)
-    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-    set(CMAKE_POLICY_DEFAULT_CMP0048 NEW)
-    set(ENABLE_TESTING OFF)
-    set(ENABLE_PROGRAMS OFF)
-    set(MBEDTLS_FATAL_WARNINGS OFF)
-    set(ENABLE_DOCS OFF)
-    set(INSTALL_MBEDTLS_HEADERS OFF)
-    set(LIB_INSTALL_DIR ${CMAKE_CURRENT_BINARY_DIR}/mbedcrypto/install)
+target_compile_definitions(bl1_1_shared_lib_interface
+    INTERFACE
+        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:TFM_BL1_2_ENABLE_LMS>
+)
 
-    set(lib_target bl1_1_crypto_mbedcrypto_libs)
-    set(mbedcrypto_target bl1_1_crypto_mbedcrypto)
-    set(mbedtls_target bl1_1_crypto_mbedtls)
-    set(mbedx509_target bl1_1_crypto_mbedx509)
-    set(MBEDTLS_TARGET_PREFIX bl1_1_crypto_)
+target_link_libraries(bl1_1_shared_lib
+    PUBLIC
+        bl1_1_shared_lib_interface
+        bl1_1_psa_crypto
+        tfm_log
+        tfm_vprintf
+    PRIVATE
+        platform_bl1_1
+)
 
-    # Mbedcrypto is quite a large lib, and it uses too much memory for it to be
-    # reasonable to build it in debug info. As a compromise, if `debug` build type
-    # is selected mbedcrypto will build under `relwithdebinfo` which preserved debug
-    # symbols whild optimizing space.
-    set(SAVED_BUILD_TYPE ${CMAKE_BUILD_TYPE})
-    set(CMAKE_BUILD_TYPE ${MBEDCRYPTO_BUILD_TYPE})
-    add_subdirectory(${MBEDCRYPTO_PATH} ${CMAKE_CURRENT_BINARY_DIR}/mbedcrypto)
-    set(CMAKE_BUILD_TYPE ${SAVED_BUILD_TYPE} CACHE STRING "Build type: [Debug, Release, RelWithDebInfo, MinSizeRel]" FORCE)
+target_include_directories(bl1_1_psa_crypto_interface
+    INTERFACE
+        ./crypto
+        ${CMAKE_SOURCE_DIR}/interface/include
+        ${CMAKE_SOURCE_DIR}/interface/include/psa
+        ${TF_PSA_CRYPTO_PATH}/core
+        ${TF_PSA_CRYPTO_PATH}/dispatch
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/include
+)
 
-    if(NOT TARGET bl1_1_crypto_mbedcrypto)
-        message(FATAL_ERROR "Target bl1_1_crypto_mbedcrypto does not exist. Have the patches in ${CMAKE_SOURCE_DIR}/lib/ext/mbedcrypto been applied to the mbedcrypto repo at ${MBEDCRYPTO_PATH} ?
-        Hint: The command might be `cd ${MBEDCRYPTO_PATH} && git apply ${CMAKE_SOURCE_DIR}/lib/ext/mbedcrypto/*.patch`")
-    endif()
+target_compile_definitions(bl1_1_psa_crypto_interface
+    INTERFACE
+        # This is the base TF-PSA-Crypto configuration file for all platforms,
+        # platforms may extend or override it by setting TF_PSA_CRYPTO_USER_CONFIG_FILE
+        # to the platform-specific configuration file.
+        TF_PSA_CRYPTO_CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/crypto/tf_psa_crypto_base_config.h"
 
-    target_include_directories(bl1_1_crypto_mbedcrypto
-        PUBLIC
-            ./crypto
-    )
+        # Workaround for https://github.com/ARMmbed/mbedtls/issues/1077
+        $<$<OR:$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv8-m.base>,$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv6-m>>:MULADDC_CANNOT_USE_R7>
+)
 
-    target_compile_definitions(bl1_1_crypto_mbedcrypto
-        PUBLIC
-            MBEDTLS_CONFIG_FILE="mbedcrypto_config.h"
-            # Workaround for https://github.com/ARMmbed/mbedtls/issues/1077
-            $<$<OR:$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv8-m.base>,$<STREQUAL:${CMAKE_SYSTEM_ARCHITECTURE},armv6-m>>:MULADDC_CANNOT_USE_R7>
-    )
+target_sources(bl1_1_psa_crypto
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/ext/thin-psa-crypto-core/thin_psa_crypto_core.c
+        ${TF_PSA_CRYPTO_PATH}/platform/platform_util.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_util_internal.c
 
-    target_compile_options(bl1_1_crypto_mbedcrypto
-        PRIVATE
-            $<$<C_COMPILER_ID:GNU>:-Wno-unused-parameter>
-            $<$<C_COMPILER_ID:ARMClang>:-Wno-unused-parameter>
-    )
+        # CryptoCell does not support sha384 and sha512
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/psa_crypto_hash.c
+        ${TF_PSA_CRYPTO_PATH}/drivers/builtin/src/sha512.c
 
-    target_compile_options(bl1_1_crypto_mbedcrypto
-        PRIVATE
-            ${BL1_COMPILER_CP_FLAG}
-    )
+        # LMS-specific
+        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${CMAKE_CURRENT_SOURCE_DIR}/pq_crypto/pq_crypto_psa.c>
+        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/extras/lmots.c>
+        $<$<BOOL:${TFM_BL1_2_ENABLE_LMS}>:${TF_PSA_CRYPTO_PATH}/extras/lms.c>
+)
 
-    target_link_options(bl1_1_crypto_mbedcrypto
-        PUBLIC
-            ${BL1_LINKER_CP_OPTION}
-    )
+target_link_libraries(bl1_1_psa_crypto
+    PUBLIC
+        bl1_1_shared_lib_interface
+)
 
-    target_compile_options(bl1_1_crypto_mbedtls
-        PRIVATE
-            ${BL1_COMPILER_CP_FLAG}
-    )
-
-    target_link_options(bl1_1_crypto_mbedtls
-        PUBLIC
-            ${BL1_LINKER_CP_OPTION}
-    )
-
-    target_compile_options(bl1_1_crypto_mbedx509
-        PRIVATE
-            ${BL1_COMPILER_CP_FLAG}
-    )
-
-    target_link_options(bl1_1_crypto_mbedx509
-        PUBLIC
-            ${BL1_LINKER_CP_OPTION}
-    )
-endif()
+target_compile_options(bl1_1_psa_crypto
+    PUBLIC
+        ${BL1_COMPILER_CP_FLAG}
+)

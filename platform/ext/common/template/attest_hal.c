@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,21 +12,21 @@
 #include "tfm_plat_boot_seed.h"
 #include "tfm_plat_device_id.h"
 #include "tfm_plat_otp.h"
-#include "tfm_strnlen.h"
+#include "tfm_string.h"
 
 static enum tfm_security_lifecycle_t map_otp_lcs_to_tfm_slc(enum plat_otp_lcs_t lcs) {
     switch (lcs) {
-        case PLAT_OTP_LCS_ASSEMBLY_AND_TEST:
-            return TFM_SLC_ASSEMBLY_AND_TEST;
-        case PLAT_OTP_LCS_PSA_ROT_PROVISIONING:
-            return TFM_SLC_PSA_ROT_PROVISIONING;
-        case PLAT_OTP_LCS_SECURED:
-            return TFM_SLC_SECURED;
-        case PLAT_OTP_LCS_DECOMMISSIONED:
-            return TFM_SLC_DECOMMISSIONED;
-        case PLAT_OTP_LCS_UNKNOWN:
-        default:
-            return TFM_SLC_UNKNOWN;
+    case PLAT_OTP_LCS_ASSEMBLY_AND_TEST:
+        return TFM_SLC_ASSEMBLY_AND_TEST;
+    case PLAT_OTP_LCS_PSA_ROT_PROVISIONING:
+        return TFM_SLC_PSA_ROT_PROVISIONING;
+    case PLAT_OTP_LCS_SECURED:
+        return TFM_SLC_SECURED;
+    case PLAT_OTP_LCS_DECOMMISSIONED:
+        return TFM_SLC_DECOMMISSIONED;
+    case PLAT_OTP_LCS_UNKNOWN:
+    default:
+        return TFM_SLC_UNKNOWN;
     }
 }
 
@@ -61,34 +61,25 @@ tfm_attest_hal_get_verification_service(uint32_t *size, uint8_t *buf)
     }
 
     /* Actually copied data is always the smaller */
-    copy_size = *size < otp_size ? *size : otp_size;
+    copy_size = (*size < otp_size) ? *size : otp_size;
     /* String content */
-    *size = tfm_strnlen((char*)buf, copy_size);
+    *size = strnlen((char*)buf, copy_size);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
 
-enum tfm_plat_err_t
-tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf)
+// cppcheck-suppress constParameter
+enum tfm_plat_err_t tfm_attest_hal_get_profile_definition(uint32_t *size, uint8_t *buf)
 {
-    enum tfm_plat_err_t err;
-    size_t otp_size;
-    size_t copy_size;
-
-    err = tfm_plat_otp_read(PLAT_OTP_ID_PROFILE_DEFINITION, *size, buf);
-    if(err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
+    /* The templated implementation does not return the profile_definition
+     * from the OTP but it leaves to the Attestation service to determine
+     * it using build options directly in this case
+     */
+    if (size == NULL || buf == NULL) {
+        return TFM_PLAT_ERR_SYSTEM_ERR;
     }
 
-    err =  tfm_plat_otp_get_size(PLAT_OTP_ID_PROFILE_DEFINITION, &otp_size);
-    if(err != TFM_PLAT_ERR_SUCCESS) {
-        return err;
-    }
-
-    /* Actually copied data is always the smaller */
-    copy_size = *size < otp_size ? *size : otp_size;
-    /* String content */
-    *size = tfm_strnlen((char*)buf, copy_size);
+    *size = 0;
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -123,7 +114,7 @@ enum tfm_plat_err_t tfm_plat_get_implementation_id(uint32_t *size,
     }
 
     /* Actually copied data is always the smaller */
-    copy_size = *size < otp_size ? *size : otp_size;
+    copy_size = (*size < otp_size) ? *size : otp_size;
     /* Binary data */
     *size = copy_size;
 
@@ -147,9 +138,9 @@ enum tfm_plat_err_t tfm_plat_get_cert_ref(uint32_t *size, uint8_t *buf)
     }
 
     /* Actually copied data is always the smaller */
-    copy_size = *size < otp_size ? *size : otp_size;
+    copy_size = (*size < otp_size) ? *size : otp_size;
     /* String content */
-    *size = tfm_strnlen((char*)buf, copy_size);
+    *size = strnlen((char*)buf, copy_size);
 
     return TFM_PLAT_ERR_SUCCESS;
 }
@@ -170,21 +161,17 @@ enum tfm_plat_err_t tfm_attest_hal_get_platform_config(uint32_t *size,
 }
 
 enum tfm_plat_err_t tfm_attest_hal_get_platform_hash_algo(uint32_t *size,
-                                                          uint8_t *buf)
+                                                          const char **buf)
 {
 #ifdef MEASUREMENT_HASH_ALGO_NAME
-    const char hash_algo[] = MEASUREMENT_HASH_ALGO_NAME;
+    static const char hash_algo[] = MEASUREMENT_HASH_ALGO_NAME;
 #else
-    const char hash_algo[] = "not-hash-extended";
+    static const char hash_algo[] = "not-hash-extended";
 #endif
 
-    if (*size < sizeof(hash_algo) - 1) {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
-    }
-
     /* Not including the null-terminator. */
-     memcpy(buf, hash_algo, sizeof(hash_algo) - 1);
-    *size = sizeof(hash_algo) - 1;
+    *size = (uint32_t)sizeof(hash_algo) - 1;
+    *buf = hash_algo;
 
     return TFM_PLAT_ERR_SUCCESS;
 }

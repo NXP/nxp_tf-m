@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2001-2022, Arm Limited and Contributors. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -25,13 +25,15 @@
 #include "dx_id_registers.h"
 #include "cc_util_pm.h"
 #include "dx_nvm.h"
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/entropy.h"
+#include "mbedtls/private/ctr_drbg.h"
+#include "mbedtls/private/entropy.h"
 #include "mbedtls/threading.h"
 #include "mbedtls_cc_mng_int.h"
 #include "mbedtls_cc_mng.h"
 #include "cc_rnd_common.h"
 #include "cc_int_general_defs.h"
+
+#define CC_COMPILER_BARRIER() __asm volatile("" ::: "memory")
 
 CC_PalMutex CCSymCryptoMutex;
 CC_PalMutex CCAsymCryptoMutex;
@@ -210,6 +212,7 @@ CClibRetCode_t CC_LibInit(CCRndContext_t *rndContext_ptr, CCRndWorkBuff_t  *rndW
     /* turn off the DFA since Cerberus doen't support it */
     reg = CC_HAL_READ_REGISTER(CC_REG_OFFSET(HOST_RGF, HOST_AO_LOCK_BITS));
     CC_REG_FLD_SET(0, HOST_AO_LOCK_BITS, HOST_FORCE_DFA_ENABLE, reg, 0x0);
+    CC_COMPILER_BARRIER();
     CC_HAL_WRITE_REGISTER(CC_REG_OFFSET(HOST_RGF, HOST_AO_LOCK_BITS)  ,reg );
     tempVal = CC_HAL_READ_REGISTER(CC_REG_OFFSET(HOST_RGF,HOST_AO_LOCK_BITS));
     if(tempVal != reg) {
@@ -325,4 +328,3 @@ void __cyg_profile_func_exit (void *this_fn, void *call_site) {
     CC_PAL_LOG_ERR("Exiting: %p <- %p (stack: %p)\n",
                      call_site, this_fn, &i );
 }
-

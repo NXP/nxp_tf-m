@@ -1,12 +1,11 @@
 /*
- * Copyright (c) 2019-2024, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
  */
 
 #include <inttypes.h>
-#include "compiler_ext_defs.h"
 #include "security_defs.h"
 #include "utilities.h"
 #include "spm.h"
@@ -14,6 +13,8 @@
 #include "tfm_hal_device_header.h"
 #include "tfm_svcalls.h"
 #include "svc_num.h"
+
+#include "compiler_ext_defs.h" /* Keep last. */
 
 #if !defined(__ARM_ARCH_6M__) && !defined(__ARM_ARCH_7M__) && \
     !defined(__ARM_ARCH_7EM__)
@@ -221,22 +222,22 @@ FIH_RET_TYPE(int32_t) tfm_arch_verify_secure_exception_priorities(void)
 {
     /* Set fault priority to the highest */
 #if defined(__ARM_ARCH_7M__) || defined(__ARM_ARCH_7EM__)
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(MemoryManagement_IRQn)),
-                  fih_int_encode(MemoryManagement_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(MemoryManagement_IRQn),
+                  MemoryManagement_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(BusFault_IRQn)),
-                  fih_int_encode(BusFault_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(BusFault_IRQn),
+                  BusFault_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
 #endif
 
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(SVCall_IRQn)),
-                  fih_int_encode(SVCall_IRQnLVL))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(SVCall_IRQn),
+                  SVCall_IRQnLVL)) {
         FIH_RET(FIH_FAILURE);
     }
-    if (fih_not_eq(fih_int_encode(NVIC_GetPriority(PendSV_IRQn)),
-                  fih_int_encode(PENDSV_PRIO_FOR_SCHED))) {
+    if (FIH_NOT_EQ(NVIC_GetPriority(PendSV_IRQn),
+                  PENDSV_PRIO_FOR_SCHED)) {
         FIH_RET(FIH_FAILURE);
     }
     FIH_RET(FIH_SUCCESS);
@@ -248,13 +249,20 @@ void tfm_arch_config_extensions(void)
     /* There are no coprocessors in Armv6-M implementations */
 #ifndef __ARM_ARCH_6M__
 #if defined(CONFIG_TFM_ENABLE_CP10CP11)
-    /* Enable privileged and unprivilged access to the floating-point
+    /* Enable privileged and unprivileged access to the floating-point
      * coprocessor.
      */
     SCB->CPACR |= (3U << 10U*2U)     /* enable CP10 full access */
                   | (3U << 11U*2U);  /* enable CP11 full access */
+#elif defined(CONFIG_TFM_DISABLE_CP10CP11)
+    /* Disable privileged and unprivileged access to the floating-point
+     * coprocessor.
+     */
+    SCB->CPACR &= ~((3U << 10U*2U)   /* disable CP10 full access */
+                  | (3U << 11U*2U)); /* disable CP11 full access */
+#endif /* defined(CONFIG_TFM_ENABLE_CP10CP11) */
+#endif
+
     __DSB();
     __ISB();
-#endif
-#endif
 }

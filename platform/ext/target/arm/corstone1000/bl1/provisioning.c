@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -10,9 +10,9 @@
 #include "cmsis_compiler.h"
 #include "tfm_plat_otp.h"
 #include "tfm_attest_hal.h"
-#include "crypto.h"
+#include "bl1_crypto.h"
 #include "region_defs.h"
-#include "log.h"
+#include "tfm_log.h"
 #include "fwu_agent.h"
 
 #include <string.h>
@@ -24,7 +24,6 @@ __PACKED_STRUCT bl1_assembly_and_test_provisioning_data_t {
     uint8_t bl2_encryption_key[32];
     uint8_t guk[32];
     uint8_t bl1_2_image_hash[32];
-    uint8_t bl2_image_hash[32];
     uint8_t bl1_2_image[BL1_2_CODE_SIZE];
     uint8_t bl1_2_image_len[4];
     uint8_t bl1_rotpk_0[56];
@@ -38,18 +37,24 @@ void tfm_plat_provisioning_check_for_dummy_keys(void)
 {
 }
 
-int tfm_plat_provisioning_is_required(void)
+enum tfm_plat_err_t tfm_plat_provisioning_is_required(bool *provisioning_required)
 {
     enum tfm_plat_err_t err;
     enum plat_otp_lcs_t lcs;
+
+    if (provisioning_required == NULL) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
 
     err = tfm_plat_otp_read(PLAT_OTP_ID_LCS, sizeof(lcs), (uint8_t*)&lcs);
     if (err != TFM_PLAT_ERR_SUCCESS) {
         return err;
     }
 
-    return lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST
-        || lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING;
+    *provisioning_required = (lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST)
+                          || (lcs == PLAT_OTP_LCS_PSA_ROT_PROVISIONING);
+
+    return TFM_PLAT_ERR_SUCCESS;
 }
 
 enum tfm_plat_err_t provision_assembly_and_test(void)
@@ -92,15 +97,8 @@ enum tfm_plat_err_t provision_assembly_and_test(void)
         return err;
     }
 
-    err = tfm_plat_otp_write(PLAT_OTP_ID_BL2_IMAGE_HASH,
-                             sizeof(bl1_assembly_and_test_prov_data->bl2_image_hash),
-                             bl1_assembly_and_test_prov_data->bl2_image_hash);
-    if (err != TFM_PLAT_ERR_SUCCESS && err != TFM_PLAT_ERR_UNSUPPORTED) {
-        return err;
-    }
-
     err = fwu_metadata_provision();
-    if (err != FWU_AGENT_SUCCESS) {
+    if (err != PSA_SUCCESS) {
         return 1;
     }
 
@@ -117,18 +115,18 @@ enum tfm_plat_err_t tfm_plat_provisioning_perform(void)
         return err;
     }
 
-    BL1_LOG("[INF] Beginning BL1 provisioning\r\n");
+    INFO("Beginning BL1 provisioning\n");
 
 #ifdef TFM_DUMMY_PROVISIONING
-    BL1_LOG("\033[1;31m[WRN]");
-    BL1_LOG("TFM_DUMMY_PROVISIONING is not suitable for production! ");
-    BL1_LOG("This device is \033[1;1mNOT SECURE");
-    BL1_LOG("\033[0m\r\n");
+    WARN("\033[1;31m"
+        "TFM_DUMMY_PROVISIONING is not suitable for production! "
+        "This device is \033[1;1mNOT SECURE"
+        "\033[0m\n");
 #endif /* TFM_DUMMY_PROVISIONING */
 
     if (lcs == PLAT_OTP_LCS_ASSEMBLY_AND_TEST) {
         if (bl1_assembly_and_test_prov_data->magic != ASSEMBLY_AND_TEST_PROV_DATA_MAGIC) {
-            BL1_LOG("[ERR] No valid ASSEMBLY_AND_TEST provisioning data found\r\n");
+            ERROR("No valid ASSEMBLY_AND_TEST provisioning data found\n");
             return TFM_PLAT_ERR_INVALID_INPUT;
         }
 

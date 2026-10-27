@@ -19,9 +19,16 @@ target_include_directories(platform_s
         .
 )
 
+if(NOT NRF_DIR)
+target_include_directories(platform_s
+    PUBLIC
+        memory_service_ranges
+)
+endif()
+
 target_sources(platform_s
     PRIVATE
-        ${HAL_NORDIC_PATH}/nrfx/mdk/system_nrf5340_application.c
+        ${HAL_NORDIC_PATH}/nrfx/bsp/stable/mdk/system_nrf5340_application.c
 )
 
 target_compile_definitions(platform_s
@@ -37,7 +44,7 @@ if(BL2)
 
     target_sources(platform_bl2
         PRIVATE
-            ${HAL_NORDIC_PATH}/nrfx/mdk/system_nrf5340_application.c
+            ${HAL_NORDIC_PATH}/nrfx/bsp/stable/mdk/system_nrf5340_application.c
     )
 
     target_compile_definitions(platform_bl2
@@ -55,13 +62,13 @@ target_sources(tfm_spm
 
 #========================= Files for building NS side platform ================#
 
-install(FILES       nrfx_config_nrf5340_application.h
-                    ns/CMakeLists.txt
+install(FILES       ns/CMakeLists.txt
                     config.cmake
                     cpuarch.cmake
         DESTINATION ${INSTALL_PLATFORM_NS_DIR}/common/nrf5340
 )
 
 install(DIRECTORY    tests
+                     partition
         DESTINATION  ${INSTALL_PLATFORM_NS_DIR}/common/nrf5340
 )

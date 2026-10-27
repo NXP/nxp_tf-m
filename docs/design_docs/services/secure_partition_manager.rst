@@ -193,7 +193,7 @@ on sequence, then `SPM` takes over the execution to perform these operations:
 
 .. note::
   These procedures and their sub-routines are recommended to be applied with
-  execution measurement mechansim to mitigate the `Hardware Fault Injection`
+  execution measurement mechanism to mitigate the `Hardware Fault Injection`
   attack.
 
 Preparation initialization
@@ -626,7 +626,7 @@ implementation can be straight like:
 - The SVC handler calls SPM internal routines, and eventually back to the
   handler before an exit.
 
-Under the IPC model implementation, to re-use `ABI 2` in `No-cross-boundary`,
+Under the IPC model implementation, to reuse `ABI 2` in `No-cross-boundary`,
 a software ABI needs to be provided.
 
 While under the SFN model plus isolation level 1, both `ABI 1` and `ABI 2` can
@@ -729,6 +729,9 @@ The common load information:
       uint32_t        nservices;      /* Service number                   */
       uint32_t        nassets;        /* Asset numbers                    */
       uint32_t        nirqs;          /* Number of IRQ owned by Partition */
+      int32_t         client_id_base; /* The min translated client ID     */
+      int32_t         client_id_limit;/* The max translated client ID     */
+      uint16_t        load_order;     /* loading order of this partition  */
   };
 
   And the example for a specific partition load info:

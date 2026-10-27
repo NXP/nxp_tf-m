@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2018-2023, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -8,12 +8,13 @@
 
 #include "config_tfm.h"
 #include "config_crypto_check.h"
+#include "coverity_check.h"
 #include "tfm_mbedcrypto_include.h"
 
 #include "tfm_crypto_api.h"
 #include "tfm_crypto_key.h"
 #include "tfm_crypto_defs.h"
-#include "tfm_sp_log.h"
+#include "tfm_log.h"
 #include "crypto_check_config.h"
 #include "tfm_plat_crypto_keys.h"
 
@@ -192,155 +193,13 @@ static psa_status_t tfm_crypto_init_iovecs(const psa_msg_t *msg,
 }
 #endif /* PSA_FRAMEWORK_HAS_MM_IOVEC == 1 */
 
-static psa_status_t tfm_crypto_call_srv(const psa_msg_t *msg)
-{
-    psa_status_t status = PSA_SUCCESS;
-    size_t in_len = PSA_MAX_IOVEC, out_len = PSA_MAX_IOVEC, i;
-    psa_invec in_vec[PSA_MAX_IOVEC] = { {NULL, 0} };
-    psa_outvec out_vec[PSA_MAX_IOVEC] = { {NULL, 0} };
-    struct tfm_crypto_pack_iovec iov = {0};
-
-    /* Check the number of in_vec filled */
-    while ((in_len > 0) && (msg->in_size[in_len - 1] == 0)) {
-        in_len--;
-    }
-
-    /* Check the number of out_vec filled */
-    while ((out_len > 0) && (msg->out_size[out_len - 1] == 0)) {
-        out_len--;
-    }
-
-    /* There will always be a tfm_crypto_pack_iovec in the first iovec */
-    if (in_len < 1) {
-        return PSA_ERROR_GENERIC_ERROR;
-    }
-
-    if (psa_read(msg->handle, 0, &iov, sizeof(iov)) != sizeof(iov)) {
-        return PSA_ERROR_GENERIC_ERROR;
-    }
-
-    /* Initialise the first iovec with the IOV read when parsing */
-    in_vec[0].base = &iov;
-    in_vec[0].len = sizeof(struct tfm_crypto_pack_iovec);
-
-    status = tfm_crypto_init_iovecs(msg, in_vec, in_len, out_vec, out_len);
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
-    tfm_crypto_set_caller_id(msg->client_id);
-
-    /* Call the dispatcher to the functions that implement the PSA Crypto API */
-    status = tfm_crypto_api_dispatcher(in_vec, in_len, out_vec, out_len);
-
-#if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
-    for (i = 0; i < out_len; i++) {
-        if (out_vec[i].base != NULL) {
-            psa_unmap_outvec(msg->handle, i, out_vec[i].len);
-        }
-    }
-#else
-    /* Write into the IPC framework outputs from the scratch */
-    for (i = 0; i < out_len; i++) {
-        psa_write(msg->handle, i, out_vec[i].base, out_vec[i].len);
-    }
-
-    /* Clear the allocated internal scratch before returning */
-    tfm_crypto_clear_scratch();
-#endif
-
-    return status;
-}
-
-static psa_status_t tfm_crypto_engine_init(void)
-{
-    psa_status_t status = PSA_ERROR_GENERIC_ERROR;
-    char *library_info = NULL;
-
-#if CRYPTO_NV_SEED
-    LOG_INFFMT("[INF][Crypto] Provision entropy seed...\r\n");
-    if (tfm_plat_crypto_provision_entropy_seed() != TFM_CRYPTO_NV_SEED_SUCCESS) {
-        return PSA_ERROR_GENERIC_ERROR;
-    }
-    LOG_INFFMT("[INF][Crypto] Provision entropy seed... \033[0;32mcomplete\033[0m.\r\n");
-#endif /* CRYPTO_NV_SEED */
-
-    /* Initialise the underlying Cryptographic library that provides the
-     * PSA Crypto core layer
-     */
-    library_info = tfm_crypto_library_get_info();
-    LOG_DBGFMT("[DBG][Crypto] Init \033[0;32m%s\033[0m...\r\n", library_info);
-    status = tfm_crypto_core_library_init();
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-    LOG_DBGFMT("[DBG][Crypto] Init \033[0;32m%s\033[0m... \033[0;32mcomplete\033[0m.\r\n", library_info);
-
-    /* Initialise the crypto accelerator if one is enabled. If the driver API is
-     * the one defined by the PSA Unified Driver interface, the initialisation is
-     * performed directly through psa_crypto_init() while the PSA subsystem is
-     * initialised
-     */
-#if defined(CRYPTO_HW_ACCELERATOR) && defined(LEGACY_DRIVER_API_ENABLED)
-    LOG_INFFMT("[INF][Crypto] Init HW accelerator...\r\n");
-    if (crypto_hw_accelerator_init() != 0) {
-        return PSA_ERROR_HARDWARE_FAILURE;
-    }
-    LOG_INFFMT("[INF][Crypto] Init HW accelerator... \033[0;32mcomplete\033[0m.\r\n");
-#endif /* CRYPTO_HW_ACCELERATOR */
-
-    /* Perform the initialisation of the PSA subsystem available through the chosen
-     * Cryptographic library. If a driver is built using the PSA Driver interface,
-     * the function below will perform also the same operations done by the HAL init
-     * crypto_hw_accelerator_init()
-     */
-    return psa_crypto_init();
-}
-
-static psa_status_t tfm_crypto_module_init(void)
-{
-    /* Init the Alloc module */
-    return tfm_crypto_init_alloc();
-}
-
-psa_status_t tfm_crypto_init(void)
-{
-    psa_status_t status;
-
-    /* Initialise other modules of the service */
-    status = tfm_crypto_module_init();
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
-    /* Initialise the engine layer */
-    status =  tfm_crypto_engine_init();
-    if (status != PSA_SUCCESS) {
-        return status;
-    }
-
-    return PSA_SUCCESS;
-}
-
-psa_status_t tfm_crypto_sfn(const psa_msg_t *msg)
-{
-    /* Process the message type */
-    switch (msg->type) {
-    case PSA_IPC_CALL:
-        return tfm_crypto_call_srv(msg);
-    default:
-        return PSA_ERROR_NOT_SUPPORTED;
-    }
-
-    return PSA_ERROR_GENERIC_ERROR;
-}
-
-psa_status_t tfm_crypto_api_dispatcher(psa_invec in_vec[],
-                                       size_t in_len,
-                                       psa_outvec out_vec[],
-                                       size_t out_len)
+static psa_status_t tfm_crypto_api_dispatcher(psa_invec in_vec[],
+                                              size_t in_len,
+                                              psa_outvec out_vec[],
+                                              size_t out_len)
 {
     psa_status_t status = PSA_ERROR_CORRUPTION_DETECTED;
+    TFM_COVERITY_DEVIATE_LINE(MISRA_C_2023_Rule_11_5, "It's PSA API design to use pointer to void")
     const struct tfm_crypto_pack_iovec *iov = in_vec[0].base;
     int32_t caller_id = 0;
     struct tfm_crypto_key_id_s encoded_key = TFM_CRYPTO_KEY_ID_S_INIT;
@@ -393,9 +252,159 @@ psa_status_t tfm_crypto_api_dispatcher(psa_invec in_vec[],
     case TFM_CRYPTO_GROUP_ID_RANDOM:
         return tfm_crypto_random_interface(in_vec, out_vec);
     default:
-        LOG_ERRFMT("[ERR][Crypto] Unsupported request!\r\n");
+        ERROR("[Crypto] Unsupported request!\n");
         return PSA_ERROR_NOT_SUPPORTED;
     }
-
-    return PSA_ERROR_NOT_SUPPORTED;
 }
+
+static psa_status_t tfm_crypto_call_srv(const psa_msg_t *msg)
+{
+    psa_status_t status = PSA_SUCCESS;
+    size_t in_len = PSA_MAX_IOVEC, out_len = PSA_MAX_IOVEC, i;
+    psa_invec in_vec[PSA_MAX_IOVEC] = { {NULL, 0} };
+    psa_outvec out_vec[PSA_MAX_IOVEC] = { {NULL, 0} };
+    struct tfm_crypto_pack_iovec iov = {0};
+
+    /* Check the number of in_vec filled */
+    while ((in_len > 0) && (msg->in_size[in_len - 1] == 0)) {
+        in_len--;
+    }
+
+    /* Check the number of out_vec filled */
+    while ((out_len > 0) && (msg->out_size[out_len - 1] == 0)) {
+        out_len--;
+    }
+
+    /* There will always be a tfm_crypto_pack_iovec in the first iovec */
+    if (in_len < 1) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    if (psa_read(msg->handle, 0, &iov, sizeof(iov)) != sizeof(iov)) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+
+    /* Initialise the first iovec with the IOV read when parsing */
+    in_vec[0].base = &iov;
+    in_vec[0].len = sizeof(struct tfm_crypto_pack_iovec);
+
+    status = tfm_crypto_init_iovecs(msg, in_vec, in_len, out_vec, out_len);
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    tfm_crypto_set_caller_id(msg->client_id);
+
+    /* Call the dispatcher to the functions that implement the PSA Crypto API */
+    status = tfm_crypto_api_dispatcher(in_vec, in_len, out_vec, out_len);
+
+#if PSA_FRAMEWORK_HAS_MM_IOVEC == 1
+    for (i = 0; i < out_len; i++) {
+        if (out_vec[i].base != NULL) {
+            psa_unmap_outvec(msg->handle, i, out_vec[i].len);
+        }
+    }
+
+    /*
+     * Unmap from the second element because the first element is read when
+     * parsing the message, hence it is never mapped.
+     */
+    for (i = 1; i < in_len; i++) {
+        if (in_vec[i].base != NULL) {
+            psa_unmap_invec(msg->handle, i);
+        }
+    }
+#else
+    /* Write into the IPC framework outputs from the scratch */
+    for (i = 0; i < out_len; i++) {
+        psa_write(msg->handle, i, out_vec[i].base, out_vec[i].len);
+    }
+
+    /* Clear the allocated internal scratch before returning */
+    tfm_crypto_clear_scratch();
+#endif
+
+    return status;
+}
+
+static psa_status_t tfm_crypto_engine_init(void)
+{
+    psa_status_t status = PSA_ERROR_GENERIC_ERROR;
+    char *library_info = NULL;
+
+#if CRYPTO_NV_SEED
+    INFO("[Crypto] Provision entropy seed...\n");
+    if (tfm_plat_crypto_provision_entropy_seed() != TFM_CRYPTO_NV_SEED_SUCCESS) {
+        return PSA_ERROR_GENERIC_ERROR;
+    }
+    INFO("[Crypto] Provision entropy seed... \033[0;32mcomplete\033[0m.\n");
+#endif /* CRYPTO_NV_SEED */
+
+    /* Initialise the underlying Cryptographic library that provides the
+     * PSA Crypto core layer
+     */
+    library_info = tfm_crypto_library_get_info();
+    VERBOSE("[Crypto] Init \033[0;32m%s\033[0m...\n", library_info);
+    status = tfm_crypto_core_library_init();
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+    VERBOSE("[Crypto] Init \033[0;32m%s\033[0m... \033[0;32mcomplete\033[0m.\n", library_info);
+    (void)library_info;
+
+    /* Perform the initialisation of the PSA subsystem available through the chosen
+     * Cryptographic library. If a driver is built using the PSA Driver interface
+     * (such as a crypto accelerator driver), the function below will perform also
+     * the same operations done by the HAL init crypto_hw_accelerator_init().
+     */
+    return psa_crypto_init();
+}
+
+static psa_status_t tfm_crypto_module_init(void)
+{
+    /* Init the Alloc module */
+    return tfm_crypto_init_alloc();
+}
+
+/*!
+ * \defgroup init This group implements the partition initialisation
+ *                function to be called during TF-M boot, and the SFN
+ *                servicing call to be called when a SFN request needs
+ *                to be handled by the SPM. When built in IPC mode, the
+ *                SPM directly provides a scheduling handler that deals
+ *                with messages and calls the SFN entry point below just
+ *                when needed, i.e. no need for a dedicated message handler
+ *                needs to be implemented here
+ */
+
+/*!@{*/
+psa_status_t tfm_crypto_init(void)
+{
+    psa_status_t status;
+
+    /* Initialise other modules of the service */
+    status = tfm_crypto_module_init();
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    /* Initialise the engine layer */
+    status =  tfm_crypto_engine_init();
+    if (status != PSA_SUCCESS) {
+        return status;
+    }
+
+    return PSA_SUCCESS;
+}
+
+psa_status_t tfm_crypto_sfn(const psa_msg_t *msg)
+{
+    /* Process the message type */
+    switch (msg->type) {
+    case PSA_IPC_CALL:
+        return tfm_crypto_call_srv(msg);
+    default:
+        return PSA_ERROR_NOT_SUPPORTED;
+    }
+}
+/*!@}*/

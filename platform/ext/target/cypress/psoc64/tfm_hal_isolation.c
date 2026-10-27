@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2022, Arm Limited. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  * Copyright (c) 2022-2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -8,13 +8,13 @@
  *
  */
 
-#include "array.h"
+#include "tfm_utils.h"
 #include "cy_device.h"
 #include "mmio_defs.h"
 #include "internal_status_code.h"
+#include "mem_check_v6m_v7m.h"
 #include "target_cfg.h"
 #include "tfm_hal_defs.h"
-#include "tfm_multi_core.h"
 #include "tfm_plat_defs.h"
 #include "tfm_peripherals_def.h"
 #include "load/asset_defs.h"

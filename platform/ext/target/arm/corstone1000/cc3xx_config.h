@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2024, The TrustedFirmware-M Contributors. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -12,6 +12,12 @@
 #include "platform_base_address.h"
 #define CC3XX_CONFIG_BASE_ADDRESS (CC3XX_BASE_S)
 #endif /* CC3XX_CONFIG_BASE_ADDRESS */
+
+/* Whether the DCU apply permission function enforces ICV restriction mask */
+/* #define CC3XX_CONFIG_DCU_ICV_RESTRICTION_MASK_CHECK */
+
+/* Whether uint32_t accesses must be strictly 4-byte aligned */
+/* CC3XX_CONFIG_STRICT_UINT32_T_ALIGNMENT */
 
 /* Whether the SHA256 hash support is enabled */
 #define CC3XX_CONFIG_HASH_SHA256_ENABLE
@@ -52,6 +58,10 @@
 /* Whether CHACHA_POLY1305 is enabled */
 /* #define CC3XX_CONFIG_CHACHA_POLY1305_ENABLE */
 
+/* Whether platform DMA prologue/epilogue hooks are enabled */
+/* #define CC3XX_CONFIG_DMA_HOOKS_ENABLE */
+
+
 /* Whether DMA remapping is enabled */
 #define CC3XX_CONFIG_DMA_REMAP_ENABLE
 
@@ -71,14 +81,44 @@
 /* Whether RNG is enabled */
 #define CC3XX_CONFIG_RNG_ENABLE
 
+/* Collect TRNG error statistics */
+/* #define CC3XX_CONFIG_TRNG_COLLECT_STATISTCS */
+
+/* Generate entropy to RNG SRAM, and copy it to destination via DMA */
+/* #define CC3XX_CONFIG_TRNG_DMA */
+
+/* Whether RNG uses HMAC_DRBG when RNG_DRBG is selected */
+#define CC3XX_CONFIG_RNG_DRBG_HMAC
+/* Whether RNG uses CTR_DRBG when RNG_DRBG is selected */
+/* #define CC3XX_CONFIG_RNG_DRBG_CTR */
+/* Whether RNG uses HASH_DRBG when RNG_DRBG is selected */
+/* #define CC3XX_CONFIG_RNG_DRBG_HASH */
+
+#if ((defined(CC3XX_CONFIG_RNG_DRBG_HMAC) + \
+     defined(CC3XX_CONFIG_RNG_DRBG_CTR)  + \
+     defined(CC3XX_CONFIG_RNG_DRBG_HASH)) != 1)
+#error "cc3xx_config: RNG config must select a single DRBG"
+#endif /* CC3XX_CONFIG_RNG_DRBG_HMAC + CC3XX_CONFIG_RNG_DRBG_CTR + CC3XX_CONFIG_RNG_DRBG_HASH */
+
 /* Whether an external TRNG should be used in place of the standard CC3XX TRNG */
 /* #define CC3XX_CONFIG_RNG_EXTERNAL_TRNG */
 
-/* The number of times the TRNG will be re-read when it fails a statical test
- * before an error is returned.
+/**
+ * @brief The number of times the TRNG will be re-read after failing a statistical test
+ *        before an error is returned.
+ *
+ *        The value is chosen to cover all combinations of ROSC IDs and subsampling rates.
+ *        The driver doubles the subsampling rate for each ROSC ID, so the number of
+ *        attempts is calculated as:
+ *
+ *            attempts = ceil(log2(ceil(UINT32_MAX / CC3XX_CONFIG_RNG_SUBSAMPLING_RATE))) * 4
+ *
+ *        Here:
+ *        - "4" is the number of available ring oscillators (ROSCs).
+ *        - Both the division and the log2 operation are ceiled to ensure full coverage.
  */
 #ifndef CC3XX_CONFIG_RNG_MAX_ATTEMPTS
-#define CC3XX_CONFIG_RNG_MAX_ATTEMPTS 16
+#define CC3XX_CONFIG_RNG_MAX_ATTEMPTS 100
 #endif /* CC3XX_CONFIG_RNG_MAX_ATTEMPTS */
 
 /* This is the number of cycles between consecutive samples of the oscillator
@@ -96,6 +136,19 @@
 #ifndef CC3XX_CONFIG_RNG_RING_OSCILLATOR_ID
 #define CC3XX_CONFIG_RNG_RING_OSCILLATOR_ID 0
 #endif /* !CC_RNG_RING_OSCILLATOR_ID */
+
+/* Build time configuration for the SP800-90B continuous health tests */
+#ifndef CC3XX_CONFIG_ENTROPY_HIGH_THRESHOLD
+#define CC3XX_CONFIG_ENTROPY_HIGH_THRESHOLD (821UL)
+#endif /* CC3XX_CONFIG_ENTROPY_HIGH_THRESHOLD */
+
+#ifndef CC3XX_CONFIG_ENTROPY_REPETITION_COUNT
+#define CC3XX_CONFIG_ENTROPY_REPETITION_COUNT (81UL)
+#endif /* CC3XX_CONFIG_ENTROPY_REPETITION_COUNT */
+
+#ifndef CC3XX_CONFIG_ENTROPY_WINDOW_SIZE
+#define CC3XX_CONFIG_ENTROPY_WINDOW_SIZE (1024UL)
+#endif /* CC3XX_CONFIG_ENTROPY_WINDOW_SIZE */
 
 /* How many virtual registers can be allocated in the PKA engine */
 #ifndef CC3XX_CONFIG_PKA_MAX_VIRT_REG_AMOUNT
@@ -175,5 +228,14 @@
 #ifndef CC3XX_CONFIG_STDLIB_LFSR_MAX_ATTEMPTS
 #define CC3XX_CONFIG_STDLIB_LFSR_MAX_ATTEMPTS 128
 #endif /* CC3XX_CONFIG_STDLIB_LFSR_MAX_ATTEMPTS */
+
+/* Whether LCS logging is enabled */
+#define CC3XX_CONFIG_LCS_LOG_ENABLE
+
+/* Whether secure debug reset register logging is enabled */
+#define CC3XX_CONFIG_SECURE_DEBUG_RESET_LOG_ENABLE
+
+/* Whether General Purpose Persistent Configuration (GPPC) logging is enabled */
+#define CC3XX_CONFIG_GPPC_LOG_ENABLE
 
 #endif /* CC3XX_CONFIG_H */

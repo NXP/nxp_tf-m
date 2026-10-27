@@ -75,7 +75,7 @@
  */
 
 /* Sanity check that we can map the partition sizes given. The SIC tables are
- * always smaller than the partitons, so no need to check those. */
+ * always smaller than the partitions, so no need to check those. */
 #if FLASH_BL2_PARTITION_SIZE > HOST_IMAGE_MAX_SIZE \
  || FLASH_S_PARTITION_SIZE   > HOST_IMAGE_MAX_SIZE \
  || FLASH_NS_PARTITION_SIZE  > HOST_IMAGE_MAX_SIZE \
@@ -83,10 +83,6 @@
  || FLASH_SCP_PARTITION_SIZE > HOST_IMAGE_MAX_SIZE
 #error A partition is larger than HOST_IMAGE_MAX_SIZE, and so cannot be mapped
 #endif
-
-#ifndef RSE_XIP
-#define FLASH_SIC_TABLE_SIZE 0
-#endif /* !RSE_XIP */
 
 #define FLASH_MAX_PARTITION_SIZE SECURE_IMAGE_MAX_SIZE
 
@@ -248,5 +244,7 @@
 /* Smallest flash programmable unit in bytes */
 #define TFM_HAL_PS_PROGRAM_UNIT         (1)
 #endif /* TFM_PARTITION_PROTECTED_STORAGE */
+
+#include "flash_layout_common.h"
 
 #endif /* __FLASH_LAYOUT_H__ */

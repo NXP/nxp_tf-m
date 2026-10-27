@@ -8,10 +8,6 @@
 cmake_minimum_required(VERSION 3.21)
 
 add_library(tfm_partitions INTERFACE)
-target_link_libraries(tfm_partitions
-    INTERFACE
-        tfm_spm_defs
-)
 
 add_subdirectory(lib/runtime)
 add_subdirectory(crypto)
@@ -27,14 +23,14 @@ if (CONFIG_TFM_SPM_BACKEND_IPC)
 endif()
 
 if (TFM_EXTRAS_REPO_EXTRA_PARTITIONS)
-    set(TMP_EXRAS_REPO_PARTITION ${TFM_EXTRAS_REPO_EXTRA_PARTITIONS})
-    list(TRANSFORM TMP_EXRAS_REPO_PARTITION PREPEND ${TFM_EXTRAS_REPO_PATH}/partitions/)
-    list(APPEND TEMP_TFM_EXTRA_PARTITION_PATHS ${TMP_EXRAS_REPO_PARTITION})
+    set(TMP_EXTRAS_REPO_PARTITION ${TFM_EXTRAS_REPO_EXTRA_PARTITIONS})
+    list(TRANSFORM TMP_EXTRAS_REPO_PARTITION PREPEND ${TFM_EXTRAS_REPO_PATH}/partitions/)
+    list(APPEND TEMP_TFM_EXTRA_PARTITION_PATHS ${TMP_EXTRAS_REPO_PARTITION})
 endif()
 
 list(APPEND TEMP_TFM_EXTRA_PARTITION_PATHS ${TFM_EXTRA_PARTITION_PATHS})
 
-# Remove any duplicate entries to prevent same path appended twice in case of mulitiple runs
+# Remove any duplicate entries to prevent same path appended twice in case of multiple runs
 list(REMOVE_DUPLICATES TEMP_TFM_EXTRA_PARTITION_PATHS)
 
 if (TEMP_TFM_EXTRA_PARTITION_PATHS)

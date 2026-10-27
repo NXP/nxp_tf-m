@@ -1,7 +1,5 @@
 /*
- * Copyright (c) 2019-2023, Arm Limited. All rights reserved.
- * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon company)
- * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors
  *
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -25,6 +23,16 @@ extern "C" {
 #pragma message("Note: NUM_MAILBOX_QUEUE_SLOT is set to more than 1 in NS bare metal environment")
 #endif
 
+/* If there's no dcache at all, the SCB cache functions won't exist */
+/* If the mailbox is uncached on the NS side, no need to flush and invalidate */
+#if !defined(__DCACHE_PRESENT) || (__DCACHE_PRESENT == 0U) || (MAILBOX_IS_UNCACHED_NS == 1)
+#define MAILBOX_CLEAN_CACHE(addr, size) __DSB()
+#define MAILBOX_INVALIDATE_CACHE(addr, size) do {} while (0)
+#else
+#define MAILBOX_CLEAN_CACHE(addr, size) SCB_CleanDCache_by_Addr((addr), (size))
+#define MAILBOX_INVALIDATE_CACHE(addr, size) SCB_InvalidateDCache_by_Addr((addr), (size))
+#endif
+
 /*
  * A single slot structure in NSPE mailbox queue for NS side only.
  * This information is needed to handle mailbox requests/responses on NS side.
@@ -32,7 +40,7 @@ extern "C" {
  */
 struct ns_mailbox_slot_t {
     const void *owner;                      /* Handle of owner task. */
-    int32_t    *reply;                      /* Address of reply value belonging
+    struct mailbox_reply_t *reply;          /* Address of reply value belonging
                                              * to owner task.
                                              */
 #ifdef TFM_MULTI_CORE_NS_OS_MAILBOX_THREAD
@@ -50,11 +58,11 @@ struct ns_mailbox_slot_t {
 
 /* NSPE mailbox queue */
 struct ns_mailbox_queue_t {
-    struct mailbox_status_t status;
+    struct mailbox_status_t status MAILBOX_ALIGN;
     struct mailbox_slot_t slots[NUM_MAILBOX_QUEUE_SLOT];
 
     /* Following data are not shared with secure */
-    struct ns_mailbox_slot_t slots_ns[NUM_MAILBOX_QUEUE_SLOT];
+    struct ns_mailbox_slot_t slots_ns[NUM_MAILBOX_QUEUE_SLOT] MAILBOX_ALIGN;
 
     mailbox_queue_status_t   empty_slots;       /* Bitmask of empty slots */
 
@@ -102,7 +110,7 @@ int32_t tfm_ns_mailbox_init(struct ns_mailbox_queue_t *queue);
 int32_t tfm_ns_mailbox_client_call(uint32_t call_type,
                                    const struct psa_client_params_t *params,
                                    int32_t client_id,
-                                   int32_t *reply);
+                                   struct mailbox_reply_t *reply);
 
 #ifdef TFM_MULTI_CORE_NS_OS_MAILBOX_THREAD
 /**
@@ -143,30 +151,48 @@ int32_t tfm_ns_mailbox_hal_notify_peer(void);
 /**
  * \brief Enter critical section of NSPE mailbox.
  *
+ * Is used to lock data shared between cores running secure and non-secure side.
+ * Should not be used to lock non-secure data that are not shared with secure core.
+ *
  * \note The implementation depends on platform specific hardware and use case.
+ *
+ * \return Platform specific critical section state. Use it to exit from critical section
+ * by passing result to \ref tfm_ns_mailbox_hal_exit_critical.
  */
-void tfm_ns_mailbox_hal_enter_critical(void);
+uint32_t tfm_ns_mailbox_hal_enter_critical(void);
 
 /**
  * \brief Exit critical section of NSPE mailbox.
  *
  * \note The implementation depends on platform specific hardware and use case.
+ *
+ * \param[in] state             Critical section state returned by
+ *                              \ref tfm_ns_mailbox_hal_enter_critical.
  */
-void tfm_ns_mailbox_hal_exit_critical(void);
+void tfm_ns_mailbox_hal_exit_critical(uint32_t state);
 
 /**
  * \brief Enter critical section of NSPE mailbox in IRQ handler.
  *
+ * Is used to lock data shared between cores running secure and non-secure side.
+ * Should not be used to lock non-secure data that are not shared with secure core.
+ *
  * \note The implementation depends on platform specific hardware and use case.
+ *
+ * \return Platform specific critical section state. Use it to exit from critical section
+ * by passing result to \ref tfm_ns_mailbox_hal_exit_critical_isr.
  */
-void tfm_ns_mailbox_hal_enter_critical_isr(void);
+uint32_t tfm_ns_mailbox_hal_enter_critical_isr(void);
 
 /**
  * \brief Enter critical section of NSPE mailbox in IRQ handler
  *
  * \note The implementation depends on platform specific hardware and use case.
+ *
+ * \param[in] state             Critical section state returned by
+ *                              \ref tfm_ns_mailbox_hal_enter_critical_isr.
  */
-void tfm_ns_mailbox_hal_exit_critical_isr(void);
+void tfm_ns_mailbox_hal_exit_critical_isr(uint32_t state);
 
 #ifdef TFM_MULTI_CORE_NS_OS
 /**
@@ -350,18 +376,32 @@ static inline void set_queue_slot_pend(struct ns_mailbox_queue_t *queue_ptr,
                                        uint8_t idx)
 {
     if (idx < NUM_MAILBOX_QUEUE_SLOT) {
+        MAILBOX_INVALIDATE_CACHE(&queue_ptr->status,
+                                 sizeof(queue_ptr->status));
         queue_ptr->status.pend_slots |= (1UL << idx);
+        MAILBOX_CLEAN_CACHE(&queue_ptr->status,
+                            sizeof(queue_ptr->status));
     }
 }
 
 static inline mailbox_queue_status_t clear_queue_slot_all_replied(
                                            struct ns_mailbox_queue_t *queue_ptr)
 {
-    mailbox_queue_status_t status = queue_ptr->status.replied_slots;
+    mailbox_queue_status_t status;
 
+    MAILBOX_INVALIDATE_CACHE(&queue_ptr->status,
+                             sizeof(queue_ptr->status));
+    status = queue_ptr->status.replied_slots;
     queue_ptr->status.replied_slots = 0;
+    MAILBOX_CLEAN_CACHE(&queue_ptr->status,
+                        sizeof(queue_ptr->status));
     return status;
 }
+
+/**
+ * \brief Set the NS mailbox queue in the respective mailbox implementation.
+ */
+void mailbox_set_queue_ptr(struct ns_mailbox_queue_t *queue);
 
 #ifdef __cplusplus
 }

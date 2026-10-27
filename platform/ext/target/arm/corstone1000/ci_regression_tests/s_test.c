@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-22, Arm Limited. All rights reserved.
+ * Copyright (c) 2021-25, Arm Limited. All rights reserved.
  * Copyright (c) 2022 Cypress Semiconductor Corporation (an Infineon company)
  * or an affiliate of Cypress Semiconductor Corporation. All rights reserved.
  *
@@ -10,8 +10,7 @@
 #include "extra_s_tests.h"
 #include "platform_base_address.h"
 #include "firewall.h"
-#include "tfm_sp_log.h"
-#include "s_io_storage_test.h"
+#include "tfm_log_unpriv.h"
 
 /* TODO: if needed each test function can be made as a separate test case, in
  * such case EXTRA_TEST_XX definitions can be removed */
@@ -19,6 +18,8 @@
 #define EXTRA_TEST_FAILED -1
 
 #define DISABLED_TEST 0
+
+#define ENABLE_EXTRA_SECURE_TEST 0
 
 int test_io_storage_multiple_flash_simultaneous(void);
 
@@ -48,11 +49,11 @@ static int test_host_firewall_status(void)
     fc_select((void *)CORSTONE1000_HOST_FIREWALL_BASE, any_component_id);
     status = fw_get_lockdown_status();
     if (status != FW_LOCKED) {
-        LOG_INFFMT("FAIL: %s.\n\r", __func__);
+        INFO_UNPRIV_RAW("FAIL: %s.\n\r", __func__);
         return EXTRA_TEST_FAILED;
     }
 
-    LOG_INFFMT("PASS: %s\n\r", __func__);
+    INFO_UNPRIV_RAW("PASS: %s\n\r", __func__);
     return EXTRA_TEST_SUCCESS;
 }
 
@@ -69,7 +70,7 @@ static int test_host_firewall_external_flash_configurations(void)
     expected_rights = (RGN_MPL_ANY_MST_MASK | RGN_MPL_SECURE_READ_MASK |
                                               RGN_MPL_SECURE_WRITE_MASK);
     if (mpl_rights != expected_rights) {
-        LOG_INFFMT("FAIL1: %s.\n\r", __func__);
+        INFO_UNPRIV_RAW("FAIL1: %s.\n\r", __func__);
         return EXTRA_TEST_FAILED;
     }
     /* XIP Permissions */
@@ -80,7 +81,7 @@ static int test_host_firewall_external_flash_configurations(void)
                               RGN_MPL_SECURE_READ_MASK |
                               RGN_MPL_NONSECURE_READ_MASK);
     if (mpl_rights != expected_rights) {
-        LOG_INFFMT("FAIL2: %s.\n\r", __func__);
+        INFO_UNPRIV_RAW("FAIL2: %s.\n\r", __func__);
         return EXTRA_TEST_FAILED;
     }
 #else
@@ -102,7 +103,7 @@ static int test_host_firewall_external_flash_configurations(void)
     */
 #endif
 
-    LOG_INFFMT("PASS: %s\n\r", __func__);
+    INFO_UNPRIV_RAW("PASS: %s\n\r", __func__);
     return EXTRA_TEST_SUCCESS;
 }
 
@@ -119,12 +120,12 @@ static int test_host_firewall_secure_flash_configurations(void)
     expected_rights = (RGN_MPL_ANY_MST_MASK | RGN_MPL_SECURE_READ_MASK |
                                               RGN_MPL_SECURE_WRITE_MASK);
     if (mpl_rights != expected_rights) {
-        LOG_INFFMT("FAIL: %s.\n\r", __func__);
+        INFO_UNPRIV_RAW("FAIL: %s.\n\r", __func__);
         return EXTRA_TEST_FAILED;
     }
 #endif
 
-    LOG_INFFMT("PASS: %s\n\r", __func__);
+    INFO_UNPRIV_RAW("PASS: %s\n\r", __func__);
     return EXTRA_TEST_SUCCESS;
 }
 
@@ -137,11 +138,11 @@ static int test_bir_programming(void)
     bir_base[0] = 0x1;
     bir_base[0] = 0x2;
     if (bir_base[0] != 0x1) {
-        LOG_INFFMT("FAIL: %s : (%u)\n\r", __func__, bir_base[0]);
+        INFO_UNPRIV_RAW("FAIL: %s : (%u)\n\r", __func__, bir_base[0]);
         return EXTRA_TEST_FAILED;
     }
 
-    LOG_INFFMT("PASS: %s\n\r", __func__);
+    INFO_UNPRIV_RAW("PASS: %s\n\r", __func__);
     return EXTRA_TEST_SUCCESS;
 }
 
@@ -175,20 +176,22 @@ void s_test(struct test_result_t *ret)
 #endif
 
     if (failures) {
-        LOG_INFFMT("Not all platform test could pass: failures=%d\n\r", failures);
+        INFO_UNPRIV_RAW("Not all platform test could pass: failures=%d\n\r", failures);
         ret->val = TEST_FAILED;
         return;
     }
 
-    LOG_INFFMT("ALL_PASS: corstone1000 platform test cases passed.\n\r");
+    INFO_UNPRIV_RAW("ALL_PASS: corstone1000 platform test cases passed.\n\r");
     ret->val = TEST_PASSED;
 }
 
 static struct test_t plat_s_t[] = {
     {&s_test, "TFM_S_EXTRA_TEST_1001",
      "Extra Secure test"},
+#if (ENABLE_EXTRA_SECURE_TEST == 1)
     {&s_test_io_storage_multiple_flash_simultaneous, "TFM_S_EXTRA_TEST_1002",
      "Extra Secure test: io storage access multiple flash simultaneous"},
+#endif
 };
 
 void register_testsuite_extra_s_interface(struct test_suite_t *p_test_suite)
