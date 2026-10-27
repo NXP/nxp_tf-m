@@ -13,6 +13,7 @@
 #include "tfm_arch.h"
 
 #ifndef __ARMCC_VERSION
+__attribute__((weak)) // NXP
 void __assert_func(const char *file, int line, const char *func, const char *reason)
 {
     if (!tfm_arch_is_priv()) {
