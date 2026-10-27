@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2020-2024, Arm Limited. All rights reserved.
- * Copyright 2020-2026 NXP
+ * Copyright 2020-2022 NXP. All rights reserved.
  * Copyright (c) 2024 Cypress Semiconductor Corporation (an Infineon
  * company) or an affiliate of Cypress Semiconductor Corporation. All rights
  * reserved.
@@ -27,17 +27,8 @@
 #include "load/asset_defs.h"
 #include "load/spm_load_api.h"
 #include "fih.h"
-#include "target_cfg.h"
 
 extern const struct memory_region_limits memory_regions;
-
-/*  Due to limited SAU regions, a compile error shall be risen, if 
-    `TFM_EL2GO_DATA_IMPORT_REGION` & `NXP_NS_STORAGE ` are enabled,
-    since they share the same RNR! */
-#if defined(TFM_EL2GO_DATA_IMPORT_REGION) && defined(NXP_NS_STORAGE)
-#error "TFM_EL2GO_DATA_IMPORT_REGION and NXP_NS_STORAGE cannot be enabled simultaneously due to shared SAU region"
-#endif
-
 
 /* Define Peripherals NS address range for the platform */
 #define PERIPHERALS_BASE_NS_START (0x40000000)
@@ -600,96 +591,53 @@ FIH_RET_TYPE(bool) tfm_hal_boundary_need_switch(uintptr_t boundary_from,
 
 /*------------------- SAU/IDAU configuration functions -----------------------*/
 
-__attribute__((weak)) void sau_and_idau_cfg(void)
+void sau_and_idau_cfg(void)
 {
     /* Ensure all memory accesses are completed */
     __DMB();
-    
-    /* Enables SAU */
-    //TZ_SAU_Enable();
 
-    /* Enables SAU Control register: Enable SAU and All Secure (applied only if disabled) */
-    SECURE_WRITE_REGISTER(&(SAU->CTRL), ((1U << SAU_CTRL_ENABLE_Pos) & SAU_CTRL_ENABLE_Msk));
-    
+    /* Enables SAU */
+    TZ_SAU_Enable();
+
     /* Configures SAU regions to be non-secure */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 0U);
+    SAU->RNR  = 0U;
     SAU->RBAR = (memory_regions.non_secure_partition_base
                 & SAU_RBAR_BADDR_Msk);
     SAU->RLAR = (memory_regions.non_secure_partition_limit
                 & SAU_RLAR_LADDR_Msk)
                 | SAU_RLAR_ENABLE_Msk;
 
-    /* Configures Non secure data start region */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 1U);
-    SECURE_WRITE_REGISTER(&(SAU->RBAR), (NS_DATA_START & SAU_RBAR_BADDR_Msk));
-    SECURE_WRITE_REGISTER(&(SAU->RLAR), ((NS_DATA_LIMIT & SAU_RLAR_LADDR_Msk) | SAU_RLAR_ENABLE_Msk));
-    
+    SAU->RNR  = 1U;
+    SAU->RBAR = (NS_DATA_START & SAU_RBAR_BADDR_Msk);
+    SAU->RLAR = (NS_DATA_LIMIT & SAU_RLAR_LADDR_Msk) | SAU_RLAR_ENABLE_Msk;
+
     /* Configures veneers region to be non-secure callable */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 2U);
+    SAU->RNR  = 2U;
     SAU->RBAR = (memory_regions.veneer_base  & SAU_RBAR_BADDR_Msk);
     SAU->RLAR = (memory_regions.veneer_limit & SAU_RLAR_LADDR_Msk)
                 | SAU_RLAR_ENABLE_Msk
                 | SAU_RLAR_NSC_Msk;
 
     /* Configure the peripherals space */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 3U);
-    SECURE_WRITE_REGISTER(&(SAU->RBAR), (PERIPHERALS_BASE_NS_START & SAU_RBAR_BADDR_Msk));
-    SECURE_WRITE_REGISTER(&(SAU->RLAR), ((PERIPHERALS_BASE_NS_END & SAU_RLAR_LADDR_Msk) 
-                                         | SAU_RLAR_ENABLE_Msk));
+    SAU->RNR  = 3U;
+    SAU->RBAR = (PERIPHERALS_BASE_NS_START & SAU_RBAR_BADDR_Msk);
+    SAU->RLAR = (PERIPHERALS_BASE_NS_END & SAU_RLAR_LADDR_Msk)
+                | SAU_RLAR_ENABLE_Msk;
+
 #ifdef BL2
     /* Secondary image partition */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 4U);
+    SAU->RNR  = 4U;
     SAU->RBAR = (memory_regions.secondary_partition_base  & SAU_RBAR_BADDR_Msk);
     SAU->RLAR = (memory_regions.secondary_partition_limit & SAU_RLAR_LADDR_Msk)
                 | SAU_RLAR_ENABLE_Msk;
 #endif /* BL2 */
-
-#ifdef TFM_WIFI_FLASH_REGION
-    /* Wifi Flash region */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 5U);
-    SAU->RBAR = (memory_regions.wifi_flash_region_base & SAU_RBAR_BADDR_Msk);
-    SAU->RLAR = (memory_regions.wifi_flash_region_limit & SAU_RLAR_LADDR_Msk)
-	            | SAU_RLAR_ENABLE_Msk;
-#endif /* TFM_WIFI_FLASH_REGION */
-
-#ifdef TFM_EL2GO_DATA_IMPORT_REGION
-    /* EL2GO data import region */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 6U);
-    SAU->RBAR = (memory_regions.el2go_data_import_region_base & SAU_RBAR_BADDR_Msk);
-    SAU->RLAR = (memory_regions.el2go_data_import_region_limit & SAU_RLAR_LADDR_Msk)
-	           | SAU_RLAR_ENABLE_Msk;
-#endif /* TFM_EL2GO_DATA_IMPORT_REGION */
-
-#ifdef NXP_NS_STORAGE
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 6U);
-    SAU->RBAR = ((NXP_FLASH_NS_STORAGE_OFFSET) & SAU_RBAR_BADDR_Msk);
-    SAU->RLAR = ((NXP_FLASH_NS_STORAGE_OFFSET + NXP_FLASH_NS_STORAGE_SIZE - 1U)
-                  & SAU_RLAR_LADDR_Msk)
-                | SAU_RLAR_ENABLE_Msk;
-#endif /* NXP_NS_STORAGE */
-
-#ifdef TFM_EL2GO_CMPA_REGION
-    /* EL2GO data import region */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 7U);
-    SAU->RBAR = (memory_regions.el2go_cmpa_region_base & SAU_RBAR_BADDR_Msk);
-    SAU->RLAR = (memory_regions.el2go_cmpa_region_limit & SAU_RLAR_LADDR_Msk)
-	           | SAU_RLAR_ENABLE_Msk;
-#else
-/* SAU region ID can be re-used here*/
-#ifdef NS_PSRAM_START
-    /* Configures Non secure psram start region */
-    SECURE_WRITE_REGISTER(&(SAU->RNR), 7U);
-    SECURE_WRITE_REGISTER(&(SAU->RBAR), (NS_PSRAM_START & SAU_RBAR_BADDR_Msk));
-    SECURE_WRITE_REGISTER(&(SAU->RLAR), ((NS_PSRAM_LIMIT & SAU_RLAR_LADDR_Msk) | SAU_RLAR_ENABLE_Msk));
-#endif
-#endif /* TFM_EL2GO_CMPA_REGION */
 
     /* Ensure the write is completed and flush pipeline */
     __DSB();
     __ISB();
 }
 
-__attribute__((weak)) void ppc_configure_to_secure(struct platform_data_t *platform_data, bool privileged)
+void ppc_configure_to_secure(struct platform_data_t *platform_data, bool privileged)
 {
 #ifdef AHB_SECURE_CTRL
     /* Clear NS flag for peripheral to prevent NS access */
@@ -702,6 +650,29 @@ __attribute__((weak)) void ppc_configure_to_secure(struct platform_data_t *platf
          */
         /* Set to secure and privileged user access 0x3. */
         *platform_data->periph_ppc_bank = (*platform_data->periph_ppc_bank) | (((privileged == true)?0x3:0x2) << (platform_data->periph_ppc_loc));
+    }
+#endif
+#ifdef TRDC
+    /* If the peripheral is not shared with non-secure world, give it SEC access */
+    if (platform_data && platform_data->nseEnable == false)
+    {
+        trdc_mbc_memory_block_config_t mbcBlockConfig;
+
+        (void)memset(&mbcBlockConfig, 0, sizeof(mbcBlockConfig));
+
+        mbcBlockConfig.nseEnable  = false;
+
+        mbcBlockConfig.domainIdx = 0;       /* Core domain */
+        mbcBlockConfig.mbcIdx = platform_data->mbcIdx;
+        mbcBlockConfig.slaveMemoryIdx = platform_data->slaveMemoryIdx;
+        mbcBlockConfig.memoryBlockIdx = platform_data->memoryBlockIdx;
+
+        if (privileged == true)
+            mbcBlockConfig.memoryAccessControlSelect = TRDC_ACCESS_CONTROL_POLICY_SEC_PRIV_INDEX;
+        else
+            mbcBlockConfig.memoryAccessControlSelect = TRDC_ACCESS_CONTROL_POLICY_SEC_INDEX;
+
+        TRDC_MbcSetMemoryBlockConfig(TRDC, &mbcBlockConfig);
     }
 #endif
 }
@@ -731,15 +702,3 @@ fih_int tfm_hal_verify_static_boundaries(void)
     FIH_RET(fih_int_encode(result));
 }
 #endif /* TFM_FIH_PROFILE_ON */
-
-/* HARDENING_MACROS_ENABLED is defined*/
-#ifdef HARDENING_MACROS_ENABLED
-
-/* fault_detect handling function
- */
-__attribute__((used)) static void fault_detect_handling(void)
-{
-    SPMLOG_ERRMSG("fault detected during secure REG write!!\n");
-    tfm_core_panic();  
-}
-#endif

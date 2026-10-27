@@ -38,10 +38,6 @@
 #include <libtestdriver1/include/psa/crypto.h>
 #endif
 
-#if defined(PSA_CRYPTO_DRIVER_ELS_PKC)
-#include "els_pkc_crypto_composites.h"
-#endif
-
 #if defined(PSA_CRYPTO_DRIVER_TEST)
 #if defined(MBEDTLS_TEST_LIBTESTDRIVER1) && \
     defined(LIBTESTDRIVER1_MBEDTLS_PSA_BUILTIN_MAC)
@@ -129,17 +125,6 @@ typedef union {
 #if defined(PSA_CRYPTO_DRIVER_CC3XX)
     cc3xx_mac_operation_t cc3xx_driver_ctx;
 #endif
-#if defined(PSA_CRYPTO_DRIVER_ELS_PKC)
-    els_pkc_transparent_mac_operation_t transparent_els_pkc_driver_ctx;
-    els_pkc_opaque_mac_operation_t opaque_els_pkc_driver_ctx;
-#endif
-#if defined(PSA_CRYPTO_DRIVER_ELE_S2XX)
-    ele_s2xx_transparent_mac_operation_t transparent_ele_s2xx_driver_ctx;
-    ele_s2xx_opaque_mac_operation_t opaque_ele_s2xx_driver_ctx;
-#endif
-#if defined(PSA_CRYPTO_DRIVER_SGI)
-    sgi_mac_operation_t sgi_driver_ctx;
-#endif
 } psa_driver_mac_context_t;
 
 typedef union {
@@ -151,13 +136,6 @@ typedef union {
 #if defined(PSA_CRYPTO_DRIVER_CC3XX)
     cc3xx_aead_operation_t cc3xx_driver_ctx;
 #endif /* PSA_CRYPTO_DRIVER_CC3XX */
-#if defined(PSA_CRYPTO_DRIVER_ELS_PKC)
-    els_pkc_transparent_aead_operation_t transparent_els_pkc_driver_ctx;
-    els_pkc_opaque_aead_operation_t opaque_els_pkc_driver_ctx;
-#endif
-#if defined(PSA_CRYPTO_DRIVER_SGI)
-    sgi_aead_operation_t sgi_driver_ctx;
-#endif
 } psa_driver_aead_context_t;
 
 typedef union {

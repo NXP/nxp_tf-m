@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2017-2019 Arm Limited. All rights reserved.
- * Copyright 2019-2021, 2025 NXP
+ * Copyright 2019-2021 NXP. All rights reserved.
  *
  * Licensed under the Apache License Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,9 +34,7 @@
 extern "C" {
 #endif
 
-#if (defined(FSL_FEATURE_SOC_CTIMER_COUNT) && (FSL_FEATURE_SOC_CTIMER_COUNT > 0U))
 #include "fsl_ctimer.h"
-#endif
 
 #ifdef __cplusplus
 }

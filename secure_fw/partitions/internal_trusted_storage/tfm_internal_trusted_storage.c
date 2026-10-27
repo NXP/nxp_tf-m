@@ -312,10 +312,7 @@ psa_status_t tfm_its_init(void)
      * when it is the first time in the device life that the ITS service is
      * executed.
      */
-#ifndef ITS_WIPE_ALL     //NXP Wipe Flash FS. Used only for PSA and Regression tests.
-    if (status != PSA_SUCCESS) 
-#endif        
-    {
+     if (status != PSA_SUCCESS) {
         /* Remove all data in the ITS memory area and create a valid ITS flash
          * layout in that area.
          */
@@ -362,10 +359,7 @@ psa_status_t tfm_its_init(void)
      * when it is the first time in the device life that the PS service is
      * executed.
      */
-#ifndef PS_WIPE_ALL     //NXP Wipe Flash FS. Used only for PSA and Regression tests.
-     if (status != PSA_SUCCESS)
-#endif         
-     {
+     if (status != PSA_SUCCESS) {
         /* Remove all data in the PS memory area and create a valid PS flash
          * layout in that area.
          */
@@ -520,8 +514,6 @@ psa_status_t tfm_its_set(int32_t client_id,
     return status;
 }
 
-#if (!defined(ITS_ENCRYPTION) || !defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE)) || \
-    (defined(ITS_ENCRYPTION) && defined(TFM_PARTITION_INTERNAL_TRUSTED_STORAGE) && defined(TFM_PARTITION_PROTECTED_STORAGE))
 static psa_status_t tfm_its_get_plain(int32_t client_id,
                          size_t data_offset,
                          size_t data_size,
@@ -578,8 +570,6 @@ static psa_status_t tfm_its_get_plain(int32_t client_id,
 
     return PSA_SUCCESS;
 }
-#endif /* !ITS_ENCRYPTION || !TFM_PARTITION_INTERNAL_TRUSTED_STORAGE ||
-    (ITS_ENCRYPTION && TFM_PARTITION_INTERNAL_TRUSTED_STORAGE && TFM_PARTITION_PROTECTED_STORAGE) */
 
 psa_status_t tfm_its_get(int32_t client_id,
                          psa_storage_uid_t uid,

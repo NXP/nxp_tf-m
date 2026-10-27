@@ -21,15 +21,11 @@ Chris Brand
     :email: `Chris.Brand@cypress.com <chris.brand@cypress.com>`__
     :github: `UEWBot <https://github.com/UEWBot>`__
 
-David Hu
-    :email: `David.Hu2@arm.com <David.Hu2@arm.com>`__
-    :github: `davidhuziji <https://github.com/davidhuziji>`__
-
 Code owners
 ===========
 
-Bootloader
-~~~~~~~~~~
+Bootloader and FWU
+~~~~~~~~~~~~~~~~~~
 
 Tamas Ban
     :email: `Tamas.Ban@arm.com <Tamas.Ban@arm.com>`__
@@ -38,13 +34,6 @@ Tamas Ban
 David Vincze
     :email: `David.Vincze@arm.com <David.Vincze@arm.com>`__
     :github: `davidvincze <https://github.com/davidvincze>`__
-
-Firmware Update (FWU)
-~~~~~~~~~~~~~~~~~~~~~
-
-Maulik Patel
-    :email: `Maulik.Patel@arm.com <Maulik.Patel@arm.com>`__
-    :github: `maulik-arm <https://github.com/maulik-arm>`__
 
 BL1 immutable bootloader
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -56,9 +45,9 @@ Raef Coles
 Secure Storage
 ~~~~~~~~~~~~~~
 
-Matthew Dalzell
-    :email: `Matthew.Dalzell@arm.com <Matthew.Dalzell@arm.com>`__
-    :github: `mdalzellarm <https://github.com/mdalzellarm>`__
+Jamie Fox
+    :email: `jamie.fox@arm.com <jamie.fox@arm.com>`__
+    :github: `jf549 <https://github.com/jf549>`__
 
 Crypto
 ~~~~~~
@@ -66,10 +55,6 @@ Crypto
 Antonio de Angelis
     :email: `Antonio.deAngelis@arm.com <Antonio.deAngelis@arm.com>`__
     :github: `adeaarm <https://github.com/adeaarm>`__
-
-David Vincze
-    :email: `David.Vincze@arm.com <David.Vincze@arm.com>`__
-    :github: `davidvincze <https://github.com/davidvincze>`__
 
 Framework (SPM, etc.)
 ~~~~~~~~~~~~~~~~~~~~~
@@ -84,13 +69,6 @@ Attestation
 Maulik Patel
     :email: `Maulik.Patel@arm.com <Maulik.Patel@arm.com>`__
     :github: `maulik-arm <https://github.com/maulik-arm>`__
-
-Platform Partition
-~~~~~~~~~~~~~~~~~~
-
-Nicola Mazzucato
-    :email: `Nicola.Mazzucato@arm.com <Nicola.Mazzucato@arm.com>`__
-    :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
 
 Build System
 ~~~~~~~~~~~~
@@ -110,13 +88,6 @@ Matthew Dalzell
     :email: `Matthew.Dalzell@arm.com <Matthew.Dalzell@arm.com>`__
     :github: `mdalzellarm <https://github.com/mdalzellarm>`__
 
-SCMI Partition (TF-M-Extras)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Nicola Mazzucato
-    :email: `Nicola.Mazzucato@arm.com <Nicola.Mazzucato@arm.com>`__
-    :github: `nicola-mazzucato-arm <https://github.com/nicola-mazzucato-arm>`__
-
 Arm Platforms
 ~~~~~~~~~~~~~
 
@@ -130,9 +101,9 @@ David Hazi
 Corstone1000
 ^^^^^^^^^^^^
 
-Hugues Kamba Mpiana
-    :email: `Hugues.KambaMpiana@arm.com <hugues.kambampiana@arm.com>`__
-    :github: `hugueskamba <https://github.com/hugueskamba>`__
+Xueliang Zhong
+    :email: `Xueliang.Zhong@arm.com <xueliang.zhong@arm.com>`__
+    :github: `xueliang-zhong <https://github.com/xueliang-zhong-arm>`__
 
 Emekcan Aras
     :email: `Emekcan.Aras@arm.com <emekcan.aras@arm.com>`__
@@ -141,42 +112,24 @@ Emekcan Aras
 RSE
 ^^^
 
-Raef Coles
-    :email: `Raef.Coles@arm.com <Raef.Coles@arm.com>`__
-    :github: `RcColes <https://github.com/RcColes>`__
-
-Antonio de Angelis
-    :email: `Antonio.deAngelis@arm.com <Antonio.deAngelis@arm.com>`__
-    :github: `adeaarm <https://github.com/adeaarm>`__
-
-Arm Automotive RD
-"""""""""""""""""
-
-Diego Sueiro
-    :email: `diego.sueiro@arm.com <diego.sueiro@arm.com>`__
-    :github: `diego-sueiro <https://github.com/diego-sueiro>`__
-
-Peter Hoyes
-    :email: `peter.hoyes@arm.com <peter.hoyes@arm.com>`__
-    :github: `hoyes <https://github.com/hoyes>`__
-
-Ziad Elhanafy
-   :email: `ziad.elhanafy@arm.com <ziad.elhanafy@arm.com>`__
-   :github: `ZiadElhanafy <https://github.com/ZiadElhanafy>`__
+Jamie Fox
+    :email: `jamie.fox@arm.com <jamie.fox@arm.com>`__
+    :github: `jf549 <https://github.com/jf549>`__
 
 NXP Platforms
 ~~~~~~~~~~~~~
 
-Ruchika Gupta
-    :email: `ruchika.gupta_1@nxp.com <ruchika.gupta_1@nxp.com>`__
-    :github: `ruchi393 <https://github.com/ruchi393>`__
+Andrej Butok
+    :email: `Andrey.Butok@nxp.com <andrey.butok@nxp.com>`__
+    :github: `butok <https://github.com/butok>`__
 
-STM Platforms
-~~~~~~~~~~~~~
+STM Platforms: DISCO_L562QE, NUCLEO_L552ZE_Q
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Ahmad EL JOUAID
-    :email: `ahmad.eljouaid@st.com <ahmad.eljouaid@st.com>`__
-    :github: `ahmadstm <https://github.com/ahmadstm>`__
+Michel JAOUEN
+    :email: `Michel.Jaouen@st.com <michel.jaouen@st.com>`__
+    :github: `jamike <https://github.com/jamike>`__
+
 
 Infineon/Cypress Platforms
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -185,8 +138,8 @@ Chris Brand
     :email: `Chris Brand@cypress.com <chris.brand@cypress.com>`__
     :github: `UEWBot <https://github.com/UEWBot>`__
 
-Laird Connectivity Platforms
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Laird Connectivity Platforms:
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Greg Leach
     :email: `Greg.Leach@lairdconnect.com <greg.leach@lairdconnect.com>`__
@@ -199,38 +152,31 @@ Georgios Vasilakis
     :email: `georgios.vasilakis@nordicsemi.no <georgios.vasilakis@nordicsemi.no>`__
     :github: `Vge0rge <https://github.com/Vge0rge>`__
 
-Nuvoton Platform
-~~~~~~~~~~~~~~~~
+
+Nuvoton Platform:
+~~~~~~~~~~~~~~~~~
 
 WS Chang
     :email: `MS20 WSChang0@nuvoton.com <wschang0@nuvoton.com>`__
     :github: `wschang0 <https://github.com/wschang0>`__
 
-ArmChina Platform
-~~~~~~~~~~~~~~~~~
+
+ArmChina Platform:
+~~~~~~~~~~~~~~~~~~
 
 Jidong Mei
     :email: `Jidong.Mei@armchina.com <Jidong.Mei@armchina.com>`__
     :github: `JidongMei <https://github.com/JidongMei>`__
 
-Raspberry Pi Platform
-~~~~~~~~~~~~~~~~~~~~~
+Raspberry Pi Platform:
+~~~~~~~~~~~~~~~~~~~~~~
 
 William Vinnicombe
     :email: `William.Vinnicombe@raspberrypi.com <william.vinnicombe@raspberrypi.com>`__
     :github: `Raspberry Pi <https://github.com/raspberrypi>`__
 
-Analog Devices Platform
-~~~~~~~~~~~~~~~~~~~~~~~
-
-Sadik Ozer
-    :email: `Sadik.Ozer@analog.com <Sadik.Ozer@analog.com>`__
-    :github: `ozersa <https://github.com/ozersa>`__
-
 =============
 
 .. _Project Maintenance Process: https://trusted-firmware-docs.readthedocs.io/en/latest/generic_processes/project_maintenance_process.html
 
-*SPDX-License-Identifier: BSD-3-Clause*
-
-*SPDX-FileCopyrightText: Copyright The TrustedFirmware-M Contributors*
+*Copyright (c) 2017-2024, Arm Limited. All rights reserved.*
