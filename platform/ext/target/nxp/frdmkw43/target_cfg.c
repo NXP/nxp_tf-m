@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+#include <assert.h>
 #include "target_cfg.h"
 #include "Driver_Common.h"
 #include "platform_description.h"
@@ -22,6 +23,8 @@
 #include "region_defs.h"
 #include "tfm_plat_defs.h"
 #include "utilities.h"
+#include "target_cfg_common.h"
+#include "tfm_log.h"
 #include "fsl_trdc.h"
 
 /********************************************************************************
@@ -500,7 +503,7 @@ is not able to extern the function via MACRO defined in target_cfg_common.h*/
  */
 __attribute__((used)) static void fault_detect_handling(void)
 {
-    SPMLOG_ERRMSG("fault detected during secure REG write!!\n");
+    VERBOSE_RAW("fault detected during secure REG write!!\n");
     tfm_core_panic();
 }
 #endif

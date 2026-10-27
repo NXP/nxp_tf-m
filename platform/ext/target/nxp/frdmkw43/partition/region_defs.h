@@ -28,10 +28,10 @@
 #define S_PSP_STACK_SIZE        (0x0000600)
 
 #ifndef NS_HEAP_SIZE
-#define NS_HEAP_SIZE            (0x0001000)
+#define NS_HEAP_SIZE            (0x0000400)
 #endif 
 #ifndef NS_STACK_SIZE
-#define NS_STACK_SIZE           (0x0001000)
+#define NS_STACK_SIZE           (0x0000800)
 #endif 
 
 /* eFlash MPC granularity is 4 KB on Musca_B1. Alignment
@@ -129,7 +129,7 @@
 /* Flash is divided into 32 kB sub-regions. Each sub-region can be assigned individual
 security tier by programming corresponding registers in secure AHB controller.*/
 #define FLASH_SUBREGION_SIZE             (0x8000)      /* 32 kB */
-#define FLASH_NBU_FW_SIZE                (0x58000)     /* 352 KB*/
+#define FLASH_NBU_FW_SIZE                (0x48000)     /* 288 KB*/
 
 /* NS partition information is used for MPC and SAU configuration */
 #define NS_PARTITION_START \
