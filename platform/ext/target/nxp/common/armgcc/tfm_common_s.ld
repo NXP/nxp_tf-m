@@ -86,10 +86,10 @@ __veneer_flash_lma = .; \
     . = ALIGN(TFM_LINKER_VENEERS_ALIGNMENT); \
     *(.gnu.sgstubs*) \
     . = ALIGN(4); \
-    KEEP(*psa_api_veneers_v80m.o(.text*)) \
-    KEEP(*psa_api_veneers_v80m.o(.rodata*)) \
-    KEEP(*psa_api_veneers_v80m.*(.text*)) \
-    KEEP(*psa_api_veneers_v80m.*(.rodata*)) \
+    KEEP(*psa_api_veneers_v80m.*(.text*))\
+    KEEP(*psa_api_veneers_v80m.*(.rodata*))\
+    KEEP(*psa_api_veneers_common.*(.text*))\
+    KEEP(*psa_api_veneers_common.*(.rodata*))\
     . = ALIGN(TFM_LINKER_VENEERS_ALIGNMENT); \
 } > CODE_RAM_NSC \
 /* Marker used by TF-M SAU/MPU configuration. */ \
