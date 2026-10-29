@@ -318,8 +318,12 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s)
         
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
+    # --datacompressor=off: armlink (Arm Compiler 6.23) may assign
+    # __scatterload_copy instead of __decompress to the compressed RW init
+    # block of ER_TFM_DATA, so compressed bytes are copied verbatim to RAM
+    # and boot hangs (e.g. frdmrw612 tfm_demo MDK release, IOTDL-3244).
     mcux_add_mdk_configuration(
-        LD "--library_type=standardlib"
+        LD "--library_type=standardlib --datacompressor=off"
     )
 endif()
 
