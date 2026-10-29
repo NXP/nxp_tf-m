@@ -76,7 +76,7 @@ static void enable_mem_rule_for_partition(uint32_t memory_region_base, uint32_t 
     uint32_t ns_region_end_id   = 0;
 
     ns_region_start_id = (memory_region_base - NS_ROM_ALIAS_BASE) / FLASH_SUBREGION_SIZE;
-    ns_region_end_id = (memory_region_limit - NS_ROM_ALIAS_BASE / FLASH_SUBREGION_SIZE) + 1;
+    ns_region_end_id = ((memory_region_limit - NS_ROM_ALIAS_BASE) / FLASH_SUBREGION_SIZE) + 1;
 
     /* Set to non-secure and non-privileged user access allowed */
     for(ns_region_id = ns_region_start_id; ns_region_id < ns_region_end_id; ns_region_id++) /* == Region 0 == */
