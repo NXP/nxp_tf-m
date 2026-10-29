@@ -40,8 +40,10 @@
  */
 #if defined(MCU_SDK_REGRESSION)
 /* Size of a Secure and of a Non-secure image */
-#define FLASH_S_PARTITION_SIZE              (224 * 1024)       /* S partition: 224 KB : (0x38000)  */
-#define FLASH_NS_PARTITION_SIZE             (160 * 1024)       /* NS partition: 160 KB : (0x28000)  */
+/* NS base must be aligned to FLASH_SUBREGION_SIZE (64 KB) for the AHB secure
+ * controller flash rules, see target_cfg.c mpc_init_cfg(). */
+#define FLASH_S_PARTITION_SIZE              (256 * 1024)       /* S partition: 256 KB : (0x40000)  */
+#define FLASH_NS_PARTITION_SIZE             (128 * 1024)       /* NS partition: 128 KB : (0x20000)  */
 #else
 /* Size of a Secure and of a Non-secure image */
 #define FLASH_S_PARTITION_SIZE              (192 * 1024)       /* S partition: 192 KB : (0x30000)  */

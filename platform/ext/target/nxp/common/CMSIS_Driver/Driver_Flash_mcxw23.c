@@ -198,12 +198,13 @@ static int32_t ARM_Flash_ProgramData(uint32_t addr, const void *data, uint32_t c
     uint32_t regPrimask = DisableGlobalIRQ();
     
     status = FLASH_Program(&FLASH0_DEV->flashInstance, addr, (uint8_t *)data, cnt);
+
+    /* Enable interrupts (also on error, otherwise IRQs stay masked) */
+    EnableGlobalIRQ(regPrimask);
+
     if (status != kStatus_Success) {
         return ARM_DRIVER_ERROR;
     }
-    
-    /* Enable interrupts*/
-    EnableGlobalIRQ(regPrimask);
     
     status = FLASH_VerifyProgram(&FLASH0_DEV->flashInstance, addr, cnt, (const uint8_t *)data,
 				 &failedAddress, &failedData);
@@ -229,13 +230,14 @@ static int32_t ARM_Flash_EraseSector(uint32_t addr)
     uint32_t regPrimask = DisableGlobalIRQ();
 
     status = FLASH_Erase(&FLASH0_DEV->flashInstance, addr, FLASH0_DEV->data->sector_size, kFLASH_ApiEraseKey);
+
+    /* Enable interrupts (also on error, otherwise IRQs stay masked) */
+    EnableGlobalIRQ(regPrimask);
+
     if (status != kStatus_Success) {
         return ARM_DRIVER_ERROR;
     }
 
-    /* Enable interrupts*/
-    EnableGlobalIRQ(regPrimask);
-    
     return ARM_DRIVER_OK;
 }
 
