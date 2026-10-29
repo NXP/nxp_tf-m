@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include "tfm_plat_crypto_keys.h"
 #include "tfm_builtin_key_ids.h"
@@ -31,7 +32,8 @@
 #include <mcuxClCore_FunctionIdentifiers.h>
 #include <mcuxClBuffer.h>
 #include <mcuxClExample_Session_Helper.h>
-#include <mcuxClExample_RNG_Helper.h>
+#include <mcuxClRandom.h>
+#include <mcuxClResource.h>
 #endif /* USE_SGI_HUK */
 
 #define NUMBER_OF_ELEMENTS_OF(x) sizeof(x)/sizeof(*x)
@@ -46,125 +48,171 @@ static const uint8_t label[] = "NXP|TFM|HUK|CRYPTO|STORAGE";
 static const uint8_t context[] = "HUK|AES-GCM-128";
 
 /* -------------------------------------------------------------------------- */
-/* Provision HUK into SGI slots 6/7                                            */
+/* Derive HUK from the DUK held in SGI key slot 6                              */
 /* -------------------------------------------------------------------------- */
+
+/* Wipe that the compiler cannot elide (plain memset on a dying buffer can be
+ * removed as a dead store). */
+static void huk_secure_zeroize(void *p, size_t n)
+{
+    volatile uint8_t *v = (volatile uint8_t *)p;
+    while (n-- > 0u) {
+        *v++ = 0u;
+    }
+}
+
+/*
+ * NOTE: the MCUXCLEXAMPLE_* session/PRNG helper macros must NOT be used here.
+ * On failure they execute `return MCUXCLEXAMPLE_STATUS_ERROR;` which is
+ * `false` == 0 == TFM_PLAT_ERR_SUCCESS, i.e. a failed session/PRNG init would
+ * be reported to tfm_builtin_key_loader as a successfully loaded HUK with an
+ * uninitialised buffer and key length.
+ *
+ * NOTE: the DUK in SGI slot 6 is write-only and cannot be validated by SW.
+ * mcuxClKey_loadCopro(..ALREADYLOADED) only fills the RAM descriptor and
+ * always returns OK. If the part is not provisioned with a device-unique DUK,
+ * every device derives the SAME HUK. Device provisioning / lifecycle is the
+ * only control for this.
+ */
 static enum tfm_plat_err_t tfm_plat_get_huk_via_sgi(uint8_t *buf, size_t buf_len, size_t *key_len)
 {
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_SYSTEM_ERR;
+    bool session_initialized = false;
 
-    /**************************************************************************/
-    /* Preparation  of key handle linked with SGI_KEY_SLOT 6                  */
-    /**************************************************************************/
     mcuxClSession_Descriptor_t sessionDesc;
     mcuxClSession_Handle_t session = &sessionDesc;
-
-    /* Allocate and initialize session */
-    MCUXCLEXAMPLE_ALLOCATE_AND_INITIALIZE_SESSION(session, MCUXCLKEY_DERIVATION_CPU_WA_SIZE, 0U);
-
-    /* Initialize the PRNG */
-    MCUXCLEXAMPLE_INITIALIZE_PRNG(session);
+    uint32_t cpuWaBuffer[MCUXCLEXAMPLE_ALLOCATE_CPUWA(MCUXCLKEY_DERIVATION_CPU_WA_SIZE)];
+    uint32_t resCtx[MCUXCLRESOURCE_CONTEXT_SIZE / sizeof(uint32_t)];
 
     uint32_t keyHandleDesc[MCUXCLKEY_DESCRIPTOR_SIZE_IN_WORDS] = {0u};
+    uint32_t derivedKeyDesc[MCUXCLKEY_DESCRIPTOR_SIZE_IN_WORDS] = {0u};
+    uint8_t derivedKeyBuf[MCUXCLAES_AES256_KEY_SIZE];
+
     MCUX_CSSL_ANALYSIS_START_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
-    mcuxClKey_Handle_t keyHandle = (mcuxClKey_Handle_t) &keyHandleDesc;
+    mcuxClKey_Handle_t keyHandle  = (mcuxClKey_Handle_t) &keyHandleDesc;
+    mcuxClKey_Handle_t derivedKey = (mcuxClKey_Handle_t) &derivedKeyDesc;
     MCUX_CSSL_ANALYSIS_STOP_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
 
+    if ((buf == NULL) || (key_len == NULL) || (buf_len < sizeof(derivedKeyBuf))) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    /**************************************************************************/
+    /* Session + PRNG                                                         */
+    /**************************************************************************/
+    MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(si_status, si_token, mcuxClSession_init(
+      /* mcuxClSession_Handle_t session: */ session,
+      /* uint32_t * const cpuWaBuffer:  */ cpuWaBuffer,
+      /* uint32_t cpuWaSize:            */ MCUXCLKEY_DERIVATION_CPU_WA_SIZE,
+      MCUX_CSSL_ANALYSIS_START_SUPPRESS_DISCARD_CONST_QUALIFIER()
+      /* uint32_t * const pkcWaBuffer:  */ (uint32_t *) PKC_RAM_ADDR,
+      MCUX_CSSL_ANALYSIS_STOP_SUPPRESS_DISCARD_CONST_QUALIFIER()
+      /* uint32_t pkcWaSize:            */ 0u));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClSession_init) != si_token) ||
+        (MCUXCLSESSION_STATUS_OK != si_status)) {
+        goto exit;
+    }
+    MCUX_CSSL_FP_FUNCTION_CALL_END();
+    session_initialized = true;
+
+    if (!mcuxClExample_Session_InitAndSetResourceCtx(session, (mcuxClResource_Context_t *)resCtx)) {
+        goto exit;
+    }
+
+    MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(prng_status, prng_token, mcuxClRandom_ncInit(session));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClRandom_ncInit) != prng_token) ||
+        (MCUXCLRANDOM_STATUS_OK != prng_status)) {
+        goto exit;
+    }
+    MCUX_CSSL_FP_FUNCTION_CALL_END();
+
+    /**************************************************************************/
+    /* Key handle linked with SGI_KEY_SLOT 6 (DUK, already loaded by ROM)     */
+    /**************************************************************************/
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(kiKwk_status, kiKwk_token, mcuxClKey_init(
-      /* mcuxClSession_Handle_t session:        */ session,
-      /* mcuxClKey_Handle_t key:                */ keyHandle,
-      /* mcuxClKey_Type_t type:                 */ mcuxClKey_Type_Aes256,
-      /* uint8_t * pKeyData:                   */ (uint8_t *) NULL, /* not needed, key is already loaded */
-      /* uint32_t keyDataLength:               */ 0u /* not needed, key is already loaded */)
-    );
-
-    if((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != kiKwk_token) || (MCUXCLKEY_STATUS_OK != kiKwk_status))
-    {
-      return TFM_PLAT_ERR_SYSTEM_ERR;
+      /* mcuxClSession_Handle_t session: */ session,
+      /* mcuxClKey_Handle_t key:         */ keyHandle,
+      /* mcuxClKey_Type_t type:          */ mcuxClKey_Type_Aes256,
+      /* uint8_t * pKeyData:            */ (uint8_t *) NULL, /* key is already loaded */
+      /* uint32_t keyDataLength:        */ 0u));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != kiKwk_token) ||
+        (MCUXCLKEY_STATUS_OK != kiKwk_status)) {
+        goto exit;
     }
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
-    /**
-     * Although the KWK data is already loaded into an SGI key slot,
-     * call mcuxClKey_loadCopro to finish initialization of the key handle.
-     * Use option MCUXCLKEY_LOADOPTION_ALREADYLOADED.
-     *
-     * For this example, the wrapping key is 256-bit and assumed in
-     * MCUXCLKEY_LOADOPTION_SLOT_SGI_KEY_6.
-     */
-
+    /* Only finishes the RAM descriptor; does not touch HW (cannot fail). */
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(klKwk_status, klKwk_token, mcuxClKey_loadCopro(
-      /* mcuxClSession_Handle_t session:      */ session,
-      /* mcuxClKey_Handle_t key:              */ keyHandle,
-      /* uint32_t loadOptions:               */ MCUXCLKEY_LOADOPTION_SLOT_SGI_KEY_6
-                                                | MCUXCLKEY_LOADOPTION_ALREADYLOADED)
-    );
-    
-    if((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_loadCopro) != klKwk_token) || (MCUXCLKEY_STATUS_OK != klKwk_status))
-    {
-      return TFM_PLAT_ERR_SYSTEM_ERR;
+      /* mcuxClSession_Handle_t session: */ session,
+      /* mcuxClKey_Handle_t key:         */ keyHandle,
+      /* uint32_t loadOptions:          */ MCUXCLKEY_LOADOPTION_SLOT_SGI_KEY_6
+                                           | MCUXCLKEY_LOADOPTION_ALREADYLOADED));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_loadCopro) != klKwk_token) ||
+        (MCUXCLKEY_STATUS_OK != klKwk_status)) {
+        goto exit;
     }
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
     /**************************************************************************/
-    /* Key Derivation                                                         */
+    /* Key Derivation: SP800-108 counter mode, CMAC                           */
     /**************************************************************************/
-
-    /* Set up input parameter structures. */
     MCUXCLBUFFER_INIT_RO(labelBuf, session, label, sizeof(label));
     MCUXCLBUFFER_INIT_RO(contextBuf, session, context, sizeof(context));
     /* exclude '\0', subtract 1 from total size */
-    struct mcuxClKey_DerivationInput inputLabel = {.input=labelBuf, .size=sizeof(label) - 1u}; 
-    /* exclude '\0', subtract 1 from total size */
-    struct mcuxClKey_DerivationInput inputContext = {.input=contextBuf, .size=sizeof(context) - 1u}; 
-
+    struct mcuxClKey_DerivationInput inputLabel   = {.input = labelBuf,   .size = sizeof(label) - 1u};
+    struct mcuxClKey_DerivationInput inputContext = {.input = contextBuf, .size = sizeof(context) - 1u};
     mcuxClKey_DerivationInput_t inputs[] = {inputLabel, inputContext};
 
-    /* Set up output structure. */
-    uint8_t derivedKeyBuf[MCUXCLAES_AES256_KEY_SIZE];
-
-    /* Create and initialize derivedKey descriptor structure. */
-    uint32_t derivedKeyDesc[MCUXCLKEY_DESCRIPTOR_SIZE_IN_WORDS] = {0u};
-    MCUX_CSSL_ANALYSIS_START_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
-    mcuxClKey_Handle_t derivedKey = (mcuxClKey_Handle_t) &derivedKeyDesc;    
-    MCUX_CSSL_ANALYSIS_STOP_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
-
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(resultKeyInit2, tokenKeyInit2, mcuxClKey_init(
-      /* mcuxClSession_Handle_t session         */ session,
-      /* mcuxClKey_Handle_t key                 */ derivedKey,
-      /* mcuxClKey_Type_t type                  */ mcuxClKey_Type_Aes256,
-      /* uint8_t * pKeyData                    */ derivedKeyBuf,
-      /* uint32_t keyDataLength                */ sizeof(derivedKeyBuf)
-    ));
-
-    if((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != tokenKeyInit2) || (MCUXCLKEY_STATUS_OK != resultKeyInit2))
-    {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
+      /* mcuxClSession_Handle_t session */ session,
+      /* mcuxClKey_Handle_t key         */ derivedKey,
+      /* mcuxClKey_Type_t type          */ mcuxClKey_Type_Aes256,
+      /* uint8_t * pKeyData            */ derivedKeyBuf,
+      /* uint32_t keyDataLength        */ sizeof(derivedKeyBuf)));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != tokenKeyInit2) ||
+        (MCUXCLKEY_STATUS_OK != resultKeyInit2)) {
+        goto exit;
     }
     MCUX_CSSL_FP_FUNCTION_CALL_END();
-    
-    /* Call key derivation function. */
+
     MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(resultDeriv, tokenDeriv, mcuxClKey_derivation(
-      /* mcuxClSession_Handle_t pSession         */ session,
-      /* mcuxClKey_Derivation_t derivationMode   */ mcuxClKdfModes_SP800_108_CM_CMAC, 
-      /* mcuxClKey_Handle_t derivationKey        */ keyHandle,
-      /* mcuxClKey_DerivationInput_t inputs[]    */ inputs,
-      /* uint32_t numberOfInputs                */ 2u,
-      /* mcuxClKey_Handle_t derivedKey           */ derivedKey
-    ));
-
-    if((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_derivation) != tokenDeriv) || (MCUXCLKEY_STATUS_OK != resultDeriv))
-    {
-        return TFM_PLAT_ERR_SYSTEM_ERR;
+      /* mcuxClSession_Handle_t pSession       */ session,
+      /* mcuxClKey_Derivation_t derivationMode */ mcuxClKdfModes_SP800_108_CM_CMAC,
+      /* mcuxClKey_Handle_t derivationKey      */ keyHandle,
+      /* mcuxClKey_DerivationInput_t inputs[]  */ inputs,
+      /* uint32_t numberOfInputs              */ 2u,
+      /* mcuxClKey_Handle_t derivedKey         */ derivedKey));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_derivation) != tokenDeriv) ||
+        (MCUXCLKEY_STATUS_OK != resultDeriv)) {
+        goto exit;
     }
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
-    /* Copy key_size bytes to the key buffer. */
-    memcpy(buf, derivedKeyBuf, sizeof(derivedKeyBuf));
+    (void)memcpy(buf, derivedKeyBuf, sizeof(derivedKeyBuf));
     *key_len = sizeof(derivedKeyBuf);
+    err = TFM_PLAT_ERR_SUCCESS;
 
-    /* clearing local key buffer */
-    memset(derivedKeyBuf, 0u, sizeof(derivedKeyBuf));
+exit:
+    /* Wipe key material on ALL paths (success and error). Slot 6 is NOT
+     * flushed on purpose: it holds the device DUK. */
+    huk_secure_zeroize(derivedKeyBuf, sizeof(derivedKeyBuf));
+    huk_secure_zeroize(derivedKeyDesc, sizeof(derivedKeyDesc));
+    huk_secure_zeroize(cpuWaBuffer, sizeof(cpuWaBuffer));
 
-    return TFM_PLAT_ERR_SUCCESS;
+    if (session_initialized) {
+        MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(sd_status, sd_token, mcuxClSession_destroy(session));
+        if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClSession_destroy) != sd_token) ||
+            (MCUXCLSESSION_STATUS_OK != sd_status)) {
+            err = TFM_PLAT_ERR_SYSTEM_ERR;
+        }
+        MCUX_CSSL_FP_FUNCTION_CALL_END();
+    }
+
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        huk_secure_zeroize(buf, buf_len);
+    }
+
+    return err;
 }
 #endif /* USE_SGI_HUK */
 
