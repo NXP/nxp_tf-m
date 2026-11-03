@@ -24,6 +24,10 @@
 #include "tfm_builtin_key_loader.h"
 
 #if USE_SGI_HUK
+#include "tfm_log.h"
+#endif /* USE_SGI_HUK */
+
+#if USE_SGI_HUK
 #include <mcuxClSession.h>
 #include <mcuxClKey.h>
 #include <mcuxClKdfModes.h>
@@ -48,6 +52,57 @@ static const uint8_t label[] = "NXP|TFM|HUK|CRYPTO|STORAGE";
 static const uint8_t context[] = "HUK|AES-GCM-128";
 
 /* -------------------------------------------------------------------------- */
+/* Unprovisioned-DUK detection (optional)                                      */
+/*                                                                             */
+/* The HUK is derived from the DUK that the ROM leaves in SGI key slot 6.      */
+/* That slot is write-only on this SoC family (SGI_KEY_WRITEONLY_START == 16,  */
+/* so slot 6 maps to key index 24), it cannot be read back, and               */
+/* mcuxClKey_loadCopro(..ALREADYLOADED) performs no HW access and therefore    */
+/* always returns MCUXCLKEY_STATUS_OK. SGI also has no "key slot active" flag  */
+/* (unlike ELS, where the els_based variant of this file can test              */
+/* mcuxClEls_KeyProp_t.bits.kactv). So DUK presence cannot be proven in SW.    */
+/*                                                                             */
+/* What IS detectable is the dominant failure mode: a slot that was never      */
+/* written still reads as all zeroes, in which case every such device derives  */
+/* the SAME HUK - and therefore the same ITS/PS encryption keys.               */
+/*                                                                             */
+/* Build-time configuration:                                                   */
+/*                                                                             */
+/*   SGI_HUK_CHECK_UNPROVISIONED_DUK                                           */
+/*       0 - compile the check out entirely (no code, no extra derivation).    */
+/*       1 - run the check (default).                                          */
+/*                                                                             */
+/*   SGI_HUK_ENFORCE_PROVISIONED_DUK                                           */
+/*       0 - report the problem and still return the HUK, so an unprovisioned  */
+/*           bring-up board keeps working (default).                           */
+/*       1 - fail closed: refuse to hand out a non-device-unique HUK.          */
+/*                                                                             */
+/* NOTE: with enforcement off, an unprovisioned device still receives a HUK    */
+/* that is NOT device-unique. This is intended for bring-up/debug only; it     */
+/* must be turned on for production, where secure objects would otherwise be   */
+/* clonable between devices.                                                   */
+/*                                                                             */
+/* Reporting: the result is logged from here, directly after derivation. This  */
+/* is safe because TFM_SP_CRYPTO is a PSA-ROT partition, which                 */
+/* tfm_hal_isolation.c maps to privileged at both isolation levels, and        */
+/* because tfm_hal_platform_init() - which runs stdio_init() - completes well  */
+/* before the partitions are started, so the console is up by the time the HUK */
+/* is derived. Verified on frdmkw43: the "[HUK] ..." line appears after        */
+/* "Booting TF-M".                                                            */
+/* -------------------------------------------------------------------------- */
+#ifndef SGI_HUK_CHECK_UNPROVISIONED_DUK
+#define SGI_HUK_CHECK_UNPROVISIONED_DUK 1
+#endif
+
+#ifndef SGI_HUK_ENFORCE_PROVISIONED_DUK
+#define SGI_HUK_ENFORCE_PROVISIONED_DUK 0
+#endif
+
+#if (SGI_HUK_ENFORCE_PROVISIONED_DUK != 0) && (SGI_HUK_CHECK_UNPROVISIONED_DUK == 0)
+#error "SGI_HUK_ENFORCE_PROVISIONED_DUK requires SGI_HUK_CHECK_UNPROVISIONED_DUK"
+#endif
+
+/* -------------------------------------------------------------------------- */
 /* Derive HUK from the DUK held in SGI key slot 6                              */
 /* -------------------------------------------------------------------------- */
 
@@ -61,6 +116,180 @@ static void huk_secure_zeroize(void *p, size_t n)
     }
 }
 
+#if (SGI_HUK_CHECK_UNPROVISIONED_DUK != 0)
+/* Constant-time all-zero test. Returns true if every byte is 0. */
+static bool huk_buffer_is_all_zero(const uint8_t *p, size_t n)
+{
+    uint8_t acc = 0u;
+
+    for (size_t i = 0u; i < n; i++) {
+        acc |= p[i];
+    }
+
+    return (acc == 0u);
+}
+
+/*
+ * Constant-time comparison. Returns true when the two buffers are equal.
+ * Used on derived key material, so it must not leak via early exit.
+ */
+static bool huk_buffer_equal(const uint8_t *a, const uint8_t *b, size_t n)
+{
+    uint8_t diff = 0u;
+
+    for (size_t i = 0u; i < n; i++) {
+        diff |= (uint8_t)(a[i] ^ b[i]);
+    }
+
+    return (diff == 0u);
+}
+
+/*
+ * Re-run the identical derivation (same mode, same label and context) over an
+ * all-zero AES-256 key - i.e. what a never-written key slot would yield - and
+ * compare it against the HUK we just derived.
+ *
+ * Sets *is_zero_duk to true when the two match, meaning the derivation was not
+ * device-unique. Returns an error only if the check itself could not run.
+ *
+ * This is best-effort: a slot programmed with a non-zero but non-unique value
+ * cannot be detected in software. Provisioning and lifecycle management remain
+ * the authoritative control.
+ */
+static enum tfm_plat_err_t huk_is_derived_from_zero_duk(mcuxClSession_Handle_t session,
+                                                        const uint8_t *derived_huk,
+                                                        size_t derived_huk_len,
+                                                        bool *is_zero_duk)
+{
+    enum tfm_plat_err_t err = TFM_PLAT_ERR_SYSTEM_ERR;
+
+    /* An all-zero AES-256 key, representing an unwritten key slot. */
+    const uint8_t zero_duk[MCUXCLAES_AES256_KEY_SIZE] = {0u};
+
+    uint32_t zeroKeyDesc[MCUXCLKEY_DESCRIPTOR_SIZE_IN_WORDS] = {0u};
+    uint32_t refKeyDesc[MCUXCLKEY_DESCRIPTOR_SIZE_IN_WORDS] = {0u};
+    uint8_t refKeyBuf[MCUXCLAES_AES256_KEY_SIZE];
+
+    MCUX_CSSL_ANALYSIS_START_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
+    mcuxClKey_Handle_t zeroKey = (mcuxClKey_Handle_t) &zeroKeyDesc;
+    mcuxClKey_Handle_t refKey  = (mcuxClKey_Handle_t) &refKeyDesc;
+    MCUX_CSSL_ANALYSIS_STOP_PATTERN_REINTERPRET_MEMORY_OF_OPAQUE_TYPES()
+
+    *is_zero_duk = false;
+
+    if (derived_huk_len != sizeof(refKeyBuf)) {
+        return TFM_PLAT_ERR_INVALID_INPUT;
+    }
+
+    /* Derivation key = all-zero AES-256 key, held in CPU memory (not a slot). */
+    MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(zk_status, zk_token, mcuxClKey_init(
+      /* mcuxClSession_Handle_t session: */ session,
+      /* mcuxClKey_Handle_t key:         */ zeroKey,
+      /* mcuxClKey_Type_t type:          */ mcuxClKey_Type_Aes256,
+      /* uint8_t * pKeyData:            */ (uint8_t *) zero_duk,
+      /* uint32_t keyDataLength:        */ sizeof(zero_duk)));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != zk_token) ||
+        (MCUXCLKEY_STATUS_OK != zk_status)) {
+        goto exit;
+    }
+    MCUX_CSSL_FP_FUNCTION_CALL_END();
+
+    MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(rk_status, rk_token, mcuxClKey_init(
+      /* mcuxClSession_Handle_t session: */ session,
+      /* mcuxClKey_Handle_t key:         */ refKey,
+      /* mcuxClKey_Type_t type:          */ mcuxClKey_Type_Aes256,
+      /* uint8_t * pKeyData:            */ refKeyBuf,
+      /* uint32_t keyDataLength:        */ sizeof(refKeyBuf)));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_init) != rk_token) ||
+        (MCUXCLKEY_STATUS_OK != rk_status)) {
+        goto exit;
+    }
+    MCUX_CSSL_FP_FUNCTION_CALL_END();
+
+    /* Same label/context/mode as the real derivation. */
+    MCUXCLBUFFER_INIT_RO(refLabelBuf, session, label, sizeof(label));
+    MCUXCLBUFFER_INIT_RO(refContextBuf, session, context, sizeof(context));
+    struct mcuxClKey_DerivationInput refInputLabel   = {.input = refLabelBuf,
+                                                        .size = sizeof(label) - 1u};
+    struct mcuxClKey_DerivationInput refInputContext = {.input = refContextBuf,
+                                                        .size = sizeof(context) - 1u};
+    mcuxClKey_DerivationInput_t refInputs[] = {refInputLabel, refInputContext};
+
+    MCUX_CSSL_FP_FUNCTION_CALL_BEGIN(rd_status, rd_token, mcuxClKey_derivation(
+      /* mcuxClSession_Handle_t pSession       */ session,
+      /* mcuxClKey_Derivation_t derivationMode */ mcuxClKdfModes_SP800_108_CM_CMAC,
+      /* mcuxClKey_Handle_t derivationKey      */ zeroKey,
+      /* mcuxClKey_DerivationInput_t inputs[]  */ refInputs,
+      /* uint32_t numberOfInputs              */ 2u,
+      /* mcuxClKey_Handle_t derivedKey         */ refKey));
+    if ((MCUX_CSSL_FP_FUNCTION_CALLED(mcuxClKey_derivation) != rd_token) ||
+        (MCUXCLKEY_STATUS_OK != rd_status)) {
+        goto exit;
+    }
+    MCUX_CSSL_FP_FUNCTION_CALL_END();
+
+    *is_zero_duk = huk_buffer_equal(derived_huk, refKeyBuf, sizeof(refKeyBuf));
+    err = TFM_PLAT_ERR_SUCCESS;
+
+exit:
+    huk_secure_zeroize(refKeyBuf, sizeof(refKeyBuf));
+    huk_secure_zeroize(refKeyDesc, sizeof(refKeyDesc));
+    huk_secure_zeroize(zeroKeyDesc, sizeof(zeroKeyDesc));
+
+    return err;
+}
+
+/*
+ * Run the unprovisioned-DUK checks on a freshly derived HUK and report the
+ * outcome on the console.
+ *
+ * Returns TFM_PLAT_ERR_SUCCESS when the HUK may be used; whether a detected
+ * problem becomes a failure depends on SGI_HUK_ENFORCE_PROVISIONED_DUK.
+ */
+static enum tfm_plat_err_t huk_validate_provisioning(mcuxClSession_Handle_t session,
+                                                     const uint8_t *derived_huk,
+                                                     size_t derived_huk_len)
+{
+    bool is_zero_duk = false;
+    enum tfm_plat_err_t chk_err;
+
+    /* A sane KDF never returns all zeroes; if it does, the HW did not run.
+     * This is a derivation failure, not a provisioning state, so it is always
+     * fatal regardless of the enforcement setting. */
+    if (huk_buffer_is_all_zero(derived_huk, derived_huk_len)) {
+        ERROR("[HUK] SGI derivation produced an all-zero key\n");
+        return TFM_PLAT_ERR_SYSTEM_ERR;
+    }
+
+    chk_err = huk_is_derived_from_zero_duk(session, derived_huk,
+                                           derived_huk_len, &is_zero_duk);
+    if (chk_err != TFM_PLAT_ERR_SUCCESS) {
+        ERROR("[HUK] unprovisioned-DUK check could not be executed\n");
+#if (SGI_HUK_ENFORCE_PROVISIONED_DUK != 0)
+        return chk_err;
+#else
+        return TFM_PLAT_ERR_SUCCESS;
+#endif
+    }
+
+    if (is_zero_duk) {
+        ERROR("[HUK] SGI key slot 6 is empty - device is NOT provisioned, "
+              "the derived HUK is NOT device-unique and secure objects are "
+              "clonable between devices\n");
+#if (SGI_HUK_ENFORCE_PROVISIONED_DUK != 0)
+        return TFM_PLAT_ERR_NOT_PERMITTED;
+#else
+        ERROR("[HUK] continuing anyway (SGI_HUK_ENFORCE_PROVISIONED_DUK=0) - "
+              "not suitable for production\n");
+#endif
+    } else {
+        INFO("[HUK] DUK present in SGI key slot 6, HUK is device-unique\n");
+    }
+
+    return TFM_PLAT_ERR_SUCCESS;
+}
+#endif /* SGI_HUK_CHECK_UNPROVISIONED_DUK */
+
 /*
  * NOTE: the MCUXCLEXAMPLE_* session/PRNG helper macros must NOT be used here.
  * On failure they execute `return MCUXCLEXAMPLE_STATUS_ERROR;` which is
@@ -68,11 +297,12 @@ static void huk_secure_zeroize(void *p, size_t n)
  * be reported to tfm_builtin_key_loader as a successfully loaded HUK with an
  * uninitialised buffer and key length.
  *
- * NOTE: the DUK in SGI slot 6 is write-only and cannot be validated by SW.
- * mcuxClKey_loadCopro(..ALREADYLOADED) only fills the RAM descriptor and
- * always returns OK. If the part is not provisioned with a device-unique DUK,
- * every device derives the SAME HUK. Device provisioning / lifecycle is the
- * only control for this.
+ * NOTE: the DUK in SGI slot 6 is write-only and cannot be read back or
+ * validated directly, and mcuxClKey_loadCopro(..ALREADYLOADED) only fills the
+ * RAM descriptor and always returns OK. Device provisioning / lifecycle
+ * remains the authoritative control for DUK presence and uniqueness. The
+ * detectable subset (an all-zero, i.e. never written, key slot) is checked by
+ * huk_validate_provisioning() when SGI_HUK_CHECK_UNPROVISIONED_DUK is enabled.
  */
 static enum tfm_plat_err_t tfm_plat_get_huk_via_sgi(uint8_t *buf, size_t buf_len, size_t *key_len)
 {
@@ -96,6 +326,9 @@ static enum tfm_plat_err_t tfm_plat_get_huk_via_sgi(uint8_t *buf, size_t buf_len
     if ((buf == NULL) || (key_len == NULL) || (buf_len < sizeof(derivedKeyBuf))) {
         return TFM_PLAT_ERR_INVALID_INPUT;
     }
+
+    /* Never leave a stale length behind on an error path. */
+    *key_len = 0u;
 
     /**************************************************************************/
     /* Session + PRNG                                                         */
@@ -188,6 +421,13 @@ static enum tfm_plat_err_t tfm_plat_get_huk_via_sgi(uint8_t *buf, size_t buf_len
     }
     MCUX_CSSL_FP_FUNCTION_CALL_END();
 
+#if (SGI_HUK_CHECK_UNPROVISIONED_DUK != 0)
+    err = huk_validate_provisioning(session, derivedKeyBuf, sizeof(derivedKeyBuf));
+    if (err != TFM_PLAT_ERR_SUCCESS) {
+        goto exit;
+    }
+#endif /* SGI_HUK_CHECK_UNPROVISIONED_DUK */
+
     (void)memcpy(buf, derivedKeyBuf, sizeof(derivedKeyBuf));
     *key_len = sizeof(derivedKeyBuf);
     err = TFM_PLAT_ERR_SUCCESS;
@@ -210,6 +450,7 @@ exit:
 
     if (err != TFM_PLAT_ERR_SUCCESS) {
         huk_secure_zeroize(buf, buf_len);
+        ERROR("[HUK] derivation failed, err=0x%x\n", (unsigned int)err);
     }
 
     return err;
