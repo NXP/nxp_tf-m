@@ -84,9 +84,16 @@ FIH_RET_TYPE(enum tfm_hal_status_t) tfm_hal_platform_init(void)
 {
     enum tfm_plat_err_t plat_err = TFM_PLAT_ERR_SYSTEM_ERR;
 
-    /* For KW platform's TRDC, board config will be done before setting static boundaries */
-#if !defined(CPU_KW45B41Z83AFTA) && !defined(CPU_K32W1480VFTA) && !defined(CPU_KW45B41Z83AFPA) && \
-    !defined(CPU_MCXW716CMFTA) && !defined(CPU_MCXW716CMFPA)
+    /* Some platforms (e.g. the KW/MCXW TRDC based ones) must initialise the board
+     * before the static isolation boundaries are set up and therefore already call
+     * BOARD_InitHardware() from mpc_init_cfg() in their target_cfg.c, which runs
+     * earlier, from tfm_hal_set_up_static_boundaries(). Such platforms announce this
+     * by defining PLATFORM_INIT_HARDWARE_IN_MPC_CFG in their target_cfg.h so that the
+     * board is not initialised a second time here. Initialising it again would
+     * reconfigure the clocks and the debug console right before the first log output
+     * and corrupt it.
+     */
+#ifndef PLATFORM_INIT_HARDWARE_IN_MPC_CFG
     BOARD_InitHardware();
 #endif
     

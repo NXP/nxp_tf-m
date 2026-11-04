@@ -24,6 +24,12 @@
 extern "C" {
 #endif
 
+/* BOARD_InitHardware() is called from mpc_init_cfg() in target_cfg.c, before the
+ * static isolation boundaries are set up, as required by the TRDC configuration.
+ * Tell the common platform code not to initialise the board a second time.
+ */
+#define PLATFORM_INIT_HARDWARE_IN_MPC_CFG   1
+
 #define TFM_DRIVER_STDIO    Driver_LPUART
 #define NS_DRIVER_STDIO     Driver_LPUART
 
