@@ -180,11 +180,35 @@
 #define S_RAM_ALIAS_BASE        (0x30000000)
 #define NS_RAM_ALIAS_BASE       (0x20000000)
 
-#define RESERVED_RAM_SIZE       0x2000 /* Shared SRAM (6.6 KB) end part of SRAM2*/
+/* Offset, from the start of RAM0, of the secure data area. Kept at 0 so that
+ * S_DATA_START/BL2_DATA_START/BOOT_TFM_SHARED_DATA_BASE all sit at the very
+ * beginning of RAM0. This is NOT the inter-core shared region: that one is the
+ * 8 KB at the end of RAM2 (0x2002E000 - 0x2002FFFF), which is owned by the NBU
+ * core and is already excluded from TOTAL_RAM_SIZE (see the layout below).
+ */
+#define RESERVED_RAM_SIZE       0x0
 
 #define TOTAL_ROM_SIZE      FLASH_TOTAL_SIZE
 
-/*Totla ram is 128 KB (SRAM 1 and SRAM2 available to core0)*/
-#define TOTAL_RAM_SIZE      (0x00020000 - RESERVED_RAM_SIZE )  /* RAM (128) KB RAM - 8KB reserved ram*/
+/*
+ * RAM layout (256 KB total, 4 banks of 64 KB each).
+ *
+ * +----------------------------------------------------+
+ * | RAM0  0x20000000 - 0x2000FFFF  App core    (64 KB) |
+ * +----------------------------------------------------+
+ * | RAM1  0x20010000 - 0x2001FFFF  App core    (64 KB) |
+ * +----------------------------------------------------+
+ * | RAM2  0x20020000 - 0x20028DFF  App core  (0x8E00)  |
+ * |       0x20028E00 - 0x2002DFFF  NBU core  (0x5200)  |
+ * |       0x2002E000 - 0x2002FFFF  Shared      (8 KB)  |
+ * +----------------------------------------------------+
+ * | RAM3  0x20030000 - 0x2003FFFF  NBU core    (64 KB) |
+ * +----------------------------------------------------+
+ *
+ * The application core (TF-M secure + non-secure) owns RAM0, RAM1 and the
+ * first 0x8E00 of RAM2. The remainder of RAM2 and all of RAM3 belong to the
+ * NBU core and are left out of TOTAL_RAM_SIZE.
+ */
+#define TOTAL_RAM_SIZE      (0x00028E00)  /* RAM0 (64 KB) + RAM1 (64 KB) + RAM2 app part (35.5 KB) */
 
 #endif /* __FLASH_LAYOUT_H__ */

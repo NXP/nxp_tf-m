@@ -205,6 +205,13 @@ static int get_mbc1_ram_trdc_configs(uint32_t phys_addr, uint8_t *slvIdx, uint32
         *blk_sz = TRDC_MBC1_SLV1_SUBREGION_SIZE;
         return 0;
     }
+    if ((phys_addr >= RAM_SLV2_BASE) && (phys_addr <= RAM_SLV2_END))
+    {
+        *slvIdx = 2u;
+        *slvOffset = phys_addr - RAM_SLV2_BASE;
+        *blk_sz = TRDC_MBC1_SLV2_SUBREGION_SIZE;
+        return 0;
+    }
     /* out of supported RAM windows */
     return -1;
 }
@@ -318,46 +325,103 @@ static void open_ns_flash_partition(void)
 /* ====================================================
  * Open NS RAM region for core 0 domain:
  *  NS region starts at NS_RAM_ALIAS_BASE + S_DATA_SIZE
+ *
+ * The TRDC RAM block granularity is TRDC_MBC1_SLVx_SUBREGION_SIZE (4 KB), so
+ * the non-secure window can only be opened in 4 KB steps. NS_DATA_LIMIT
+ * (0x20028DFF) is not 4 KB aligned, which means the last opened block rounds
+ * up to 0x20028FFF and therefore covers the first 0x200 bytes of the NBU
+ * private area. That area belongs to the other core and holds no TF-M secure
+ * asset, so the secure/non-secure boundary of this core is not affected. The
+ * checks below make sure the rounding can never reach the inter-core shared
+ * region or the secure data area.
  * ==================================================== */
+#define KW43_RAM_NBU_SHARED_BASE    (0x2002E000u)  /* 8 KB shared with NBU core */
+
+/* Rounded-up end of the NS window, as actually programmed into the TRDC. */
+#define KW43_NS_RAM_PROGRAMMED_END                                            \
+    (((NS_DATA_START + NS_DATA_SIZE - 1u) | (TRDC_MBC1_SLV2_SUBREGION_SIZE - 1u)) + 1u)
+
+/* The NS window must start on a TRDC block boundary, otherwise the first
+ * opened block would also cover the tail of the secure data area.
+ */
+#if ((NS_DATA_START % TRDC_MBC1_SLV2_SUBREGION_SIZE) != 0)
+#error "NS_DATA_START must be aligned to the TRDC RAM block size"
+#endif
+
+/* The rounding at the top must not reach the inter-core shared region. */
+#if (KW43_NS_RAM_PROGRAMMED_END > KW43_RAM_NBU_SHARED_BASE)
+#error "NS RAM window rounds up into the NBU/shared RAM region"
+#endif
+
 static void open_ns_ram_region(void)
 {
-    const uint32_t ns_start =  NS_DATA_START ;
-    const uint32_t ns_end   = ns_start + NS_DATA_SIZE;
+    /* Half-open range [ns_start, ns_end_excl) to avoid off-by-one block math. */
+    const uint32_t ns_start    = NS_DATA_START;
+    const uint32_t ns_end_excl = ns_start + NS_DATA_SIZE;
     uint32_t addr = ns_start;
 
-    while (addr < ns_end)
+    while (addr < ns_end_excl)
     {
         uint32_t phys = kw43_phys_addr(addr);
 
         uint8_t slv;
         uint32_t off;
-        uint8_t xx = 0;
         uint32_t blk_sz;
 
         if (get_mbc1_ram_trdc_configs(phys, &slv, &off, &blk_sz) != 0)
         {
-            /* Out of supported windows; stop */
+            /* The NS data region must be fully covered by the known RAM slave
+             * windows, otherwise part of it would silently stay secure-only.
+             */
+            assert(false);
             break;
         }
 
-        /* Limit this chunk to the current slave window end */
-        uint32_t slv_end =
-            (slv == 0u) ? RAM_SLV0_END :
-            (slv == 1u) ? RAM_SLV1_END : phys;
+        /* Limit this chunk to the end of the current slave window (exclusive) */
+        uint32_t slv_end_excl;
 
-        uint32_t phys_ns_end = kw43_phys_addr(ns_end);
-        uint32_t chunk_end;
-        
-        /* Select the smaller of phys_ns_end and slv_end */
-        if (phys_ns_end < slv_end) {
-            chunk_end = phys_ns_end;
-        } else {
-            chunk_end = slv_end;
+        if (slv == 0u)
+        {
+            slv_end_excl = RAM_SLV0_END + 1u;
+        }
+        else if (slv == 1u)
+        {
+            slv_end_excl = RAM_SLV1_END + 1u;
+        }
+        else if (slv == 2u)
+        {
+            slv_end_excl = RAM_SLV2_END + 1u;
+        }
+        else
+        {
+            assert(false);
+            break;
         }
 
-        /* Determine the start and end blocks to apply policies*/
+        uint32_t phys_ns_end_excl = kw43_phys_addr(ns_end_excl);
+        uint32_t chunk_end_excl;
+
+        /* Select the smaller of phys_ns_end_excl and slv_end_excl */
+        if (phys_ns_end_excl < slv_end_excl)
+        {
+            chunk_end_excl = phys_ns_end_excl;
+        }
+        else
+        {
+            chunk_end_excl = slv_end_excl;
+        }
+
+        if (chunk_end_excl <= phys)
+        {
+            break;
+        }
+
+        /* Determine the start and end blocks to apply policies. The end block
+         * is computed from the last byte of the chunk so that a chunk which
+         * ends exactly on a block boundary does not open the next block.
+         */
         uint32_t start_blk = off / blk_sz;
-        uint32_t end_blk   = (off + (chunk_end - phys )) / blk_sz;
+        uint32_t end_blk   = (off + (chunk_end_excl - phys) - 1u) / blk_sz;
 
         trdc_mbc_memory_block_config_t cfg;
         memset(&cfg, 0, sizeof(cfg));
@@ -374,7 +438,7 @@ static void open_ns_ram_region(void)
         }
 
         /* Move to next address after this slave chunk */
-        addr = (chunk_end + 1u) | (addr & KW43_ALIAS_BIT);
+        addr = chunk_end_excl | (addr & KW43_ALIAS_BIT);
     }
 }
 

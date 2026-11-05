@@ -64,6 +64,15 @@ extern "C" {
 #define RAM_SLV1_END                     (0x2001FFFFu)  /* 64 KB */
 #define TRDC_MBC1_SLV1_SUBREGION_SIZE    (0x1000)       /* 4 KB */
 
+/* RAM2 is shared with the NBU core: only the first 0x8E00 belongs to the
+ * application core (see the RAM layout in partition/flash_layout.h). The whole
+ * 64 KB slave window is declared here; which blocks are actually opened to the
+ * non-secure world is derived from NS_DATA_START/NS_DATA_SIZE.
+ */
+#define RAM_SLV2_BASE                    (0x20020000u)
+#define RAM_SLV2_END                     (0x2002FFFFu)  /* 64 KB */
+#define TRDC_MBC1_SLV2_SUBREGION_SIZE    (0x1000)       /* 4 KB */
+
 /* Peripheral TRDC configuration */                    
 #define PERIPH_BLOCK_SIZE                (0x1000u)      /* 4 KB */
 #define MBC4_SLV1_PERIPH_BLOCK_SIZE      (0x8000u)      /* 32 KB */

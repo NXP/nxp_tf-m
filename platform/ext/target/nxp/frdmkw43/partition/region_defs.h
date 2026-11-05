@@ -104,7 +104,11 @@
 
 #define S_DATA_START                    (S_RAM_ALIAS(S_DATA_OFFSET))
 
-/* 44 KB ram is for secure application and rest 128-8(reserved shared ram) - 44 KB = 76 KB Ram is available for non-secure apps*/
+/* Secure data uses the first S_DATA_SIZE bytes of the application core RAM
+ * (TOTAL_RAM_SIZE = 0x28E00, see flash_layout.h). The rest is non-secure:
+ *   default         : 0x28E00 - 44 KB = 0x1DE00 = 119.5 KB non-secure
+ *   MCU_SDK_REGRESSION: 0x28E00 - 60 KB = 0x19E00 = 103.5 KB non-secure
+ */
 #if defined(MCU_SDK_REGRESSION)
 #define S_DATA_SIZE                     (60 * 1024)
 #else
