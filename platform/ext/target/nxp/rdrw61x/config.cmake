@@ -61,3 +61,6 @@ set(TFM_ISOLATION_LEVEL                    2     CACHE STRING "Isolation level")
 set(TFM_EXTRA_MANIFEST_LIST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/platform/ext/target/nxp/rdrw61x/partitions/tfm_manifest_list.yaml;"  CACHE PATH "Path to extra generated file list. Appended to stardard TFM generated file list." FORCE)
 set(TFM_EXTRA_PARTITION_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/platform/ext/target/nxp/rdrw61x/partitions/loader_service;"  CACHE PATH "Path to extra generated file list. Appended to stardard TFM generated file list." FORCE)
 set(TFM_PARTITION_LOADER_SERVICE       ON          CACHE BOOL      "Enable secure partition for wifi/ble fw loader service")
+
+############################ IPED #########################
+set(CONFIG_FLASH_IPED   OFF          CACHE BOOL      "")

@@ -54,6 +54,7 @@ target_sources(tfm_psa_rot_partition_lds
 target_compile_options(tfm_psa_rot_partition_lds
     PRIVATE
         "-DUSE_RTOS=0"
+        $<$<BOOL:${CONFIG_FLASH_IPED}>:-DCONFIG_FLASH_IPED=1>
 )
 endif()
 
