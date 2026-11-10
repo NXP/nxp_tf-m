@@ -2,20 +2,20 @@
   "SPDXID": "SPDXRef-DOCUMENT",
   "spdxVersion": "SPDX-2.3",
   "creationInfo": {
-    "created": "2025-08-04T04:52:55Z",
+    "created": "2026-11-10T02:37:07Z",
     "creators": [
       "Organization: NXP"
     ],
-    "licenseListVersion": "3.20"
+    "licenseListVersion": "3.28"
   },
-  "name": "nxp_tf-m-v25.09.00-pvw2",
+  "name": "nxp_tf-m-v26.12.00",
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://nxp.com/spdx/9e3a6531-44f7-4ead-b136-17ee5b7c4802",
+  "documentNamespace": "https://nxp.com/spdx/7219e710-5851-402c-a94b-95474313358d",
   "packages": [
     {
-      "SPDXID": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802",
+      "SPDXID": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
       "name": "nxp_tf-m",
-      "versionInfo": "v25.09.00-pvw2",
+      "versionInfo": "v26.12.00",
       "licenseConcluded": "(BSD-3-Clause)",
       "licenseDeclared": "(BSD-3-Clause)",
       "downloadLocation": "https://github.com/NXP/nxp_tf-m",
@@ -32,9 +32,20 @@
       "licenseDeclared": "Apache-2.0",
       "homepage": "https://github.com/ARM-software/CMSIS_5",
       "downloadLocation": "NOASSERTION",
-      "originator": "Organization: CMSIS_5",
+      "originator": "Organization: arm-software",
       "supplier": "NOASSERTION",
-      "externalRefs": [],
+      "externalRefs": [
+        {
+          "referenceCategory": "OTHER",
+          "referenceLocator": "08259408-0040-4c2f-af2e-c6d1759242e1",
+          "referenceType": "BlackDuck-ComponentOrigin"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:github/arm-software/cmsis_5@5.9.0",
+          "referenceType": "purl"
+        }
+      ],
       "filesAnalyzed": false
     },
     {
@@ -44,82 +55,106 @@
       "licenseConcluded": "BSD-3-Clause",
       "licenseDeclared": "BSD-3-Clause",
       "downloadLocation": "NOASSERTION",
-      "originator": "Organization: git.trustedfirmware.org/TF-M/trusted-firmware-m",
+      "originator": "Organization: unknown",
       "supplier": "NOASSERTION",
       "externalRefs": [],
       "filesAnalyzed": false
     },
     {
-      "SPDXID": "SPDXRef-package-5e2cbfe8-c5bf-47af-8285-5f803279adc5",
+      "SPDXID": "SPDXRef-package-80f428b8-a7de-44eb-b087-5558641cadae",
       "name": "laurencelundblade/t_cose",
-      "versionInfo": "v1.1.3",
+      "versionInfo": "v2.0-alpha-4",
       "licenseConcluded": "BSD-3-Clause",
       "licenseDeclared": "BSD-3-Clause",
-      "homepage": "https://github.com/laurencelundblade/t_cose",
       "downloadLocation": "NOASSERTION",
       "originator": "Organization: laurencelundblade",
       "supplier": "NOASSERTION",
       "externalRefs": [
         {
-          "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:github/laurencelundblade/t_cose@v1.1.3",
-          "referenceType": "purl"
+          "referenceCategory": "OTHER",
+          "referenceLocator": "7564ff41-5a9d-427c-91e2-19e065ad5f0d",
+          "referenceType": "BlackDuck-ComponentOrigin"
         },
         {
-          "referenceCategory": "OTHER",
-          "referenceLocator": "6a2980d4-796c-4ebb-b7b3-c09cc94dd7a6",
-          "referenceType": "BlackDuck-ComponentOrigin"
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:github/laurencelundblade/t_cose@v2.0-alpha-4",
+          "referenceType": "purl"
         }
       ],
       "filesAnalyzed": false
     },
     {
-      "SPDXID": "SPDXRef-package-83cbd343-73dd-44dc-8655-adc88fb3ccc6",
+      "SPDXID": "SPDXRef-package-53f51b5d-5d07-4fb9-ba27-b9212a60a6f7",
       "name": "mbed TLS",
-      "versionInfo": "v3.6.3",
+      "versionInfo": "3.6.7",
       "licenseConcluded": "Apache-2.0",
-      "licenseDeclared": "Apache-2.0",
+      "licenseDeclared": "(Apache-2.0 OR GPL-2.0-or-later)",
       "homepage": "https://www.trustedfirmware.org/",
-      "downloadLocation": "https://github.com/Mbed-TLS/mbedtls/releases/tag/v3.6.3",
+      "downloadLocation": "NOASSERTION",
       "originator": "Organization: mbed-tls",
       "supplier": "NOASSERTION",
       "externalRefs": [
         {
+          "referenceCategory": "OTHER",
+          "referenceLocator": "c88634c7-d847-4a66-9642-932849972e33",
+          "referenceType": "BlackDuck-ComponentOrigin"
+        },
+        {
           "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:arm:mbed_tls:3.6.3:*:*:*:*:*:*:*",
+          "referenceLocator": "cpe:2.3:a:arm:mbed_tls:3.6.7:*:*:*:*:*:*:*",
           "referenceType": "cpe23Type"
         },
         {
           "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:debian_package:libmbedtls21:3.6.3:1:*:*:*:*:*:*",
+          "referenceLocator": "cpe:2.3:a:arm_ltd:mbedtls_formerly_polarssl:3.6.7:*:*:*:*:*:*:*",
           "referenceType": "cpe23Type"
         },
         {
           "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:debian_package:libmbedtls-dev:3.6.3:1:*:*:*:*:*:*",
+          "referenceLocator": "cpe:2.3:a:mbed:mbedtls:3.6.7:*:*:*:*:*:*:*",
           "referenceType": "cpe23Type"
         },
         {
           "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:debian_package:libmbedtls-doc:3.6.3:1:*:*:*:*:*:*",
+          "referenceLocator": "cpe:2.3:a:polarssl:polarssl:3.6.7:*:*:*:*:*:*:*",
           "referenceType": "cpe23Type"
         },
         {
           "referenceCategory": "SECURITY",
-          "referenceLocator": "cpe:2.3:a:debian_package:libmbedcrypto16:3.6.3:1:*:*:*:*:*:*",
+          "referenceLocator": "cpe:2.3:a:trustedfirmware:mbed_tls:3.6.7:*:*:*:*:*:*:*",
           "referenceType": "cpe23Type"
         },
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:github/Mbed-TLS/mbedtls@v3.6.3",
+          "referenceLocator": "pkg:github/mbed-tls/mbedtls@v3.6.7",
           "referenceType": "purl"
-        },
-        {
-          "referenceCategory": "OTHER",
-          "referenceLocator": "e84da43e-5bfd-45d7-a7e6-c6b3034a7faa",
-          "referenceType": "BlackDuck-ComponentOrigin"
         }
       ],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-f9314442-1ac9-4571-bafb-16468d39a913",
+      "name": "mcux-devices-mcx",
+      "versionInfo": "v26.03.00-pvw2",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "homepage": "https://github.com/nxp-mcuxpresso/mcux-devices-mcx",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: NXP",
+      "supplier": "NOASSERTION",
+      "externalRefs": [],
+      "filesAnalyzed": false
+    },
+    {
+      "SPDXID": "SPDXRef-package-c231d3cc-af1d-4210-bad6-a956d1834afa",
+      "name": "nxp-mcuxpresso/mcux-sdk",
+      "versionInfo": "MCUX_2.15.000",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "downloadLocation": "NOASSERTION",
+      "originator": "Organization: unknown",
+      "supplier": "NOASSERTION",
+      "externalRefs": [],
       "filesAnalyzed": false
     }
   ],
@@ -127,27 +162,37 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
-      "relatedSpdxElement": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802"
+      "relatedSpdxElement": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d"
     },
     {
-      "spdxElementId": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802",
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
       "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-package-83cbd343-73dd-44dc-8655-adc88fb3ccc6"
+      "relatedSpdxElement": "SPDXRef-package-53f51b5d-5d07-4fb9-ba27-b9212a60a6f7"
     },
     {
-      "spdxElementId": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802",
-      "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-package-5e2cbfe8-c5bf-47af-8285-5f803279adc5"
-    },
-    {
-      "spdxElementId": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802",
-      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
+      "relationshipType": "DYNAMIC_LINK",
       "relatedSpdxElement": "SPDXRef-package-66161ebc-e924-4039-8b99-a09d7d9f9d17"
     },
     {
-      "spdxElementId": "SPDXRef-package-9e3a6531-44f7-4ead-b136-17ee5b7c4802",
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-package-80f428b8-a7de-44eb-b087-5558641cadae"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-package-c231d3cc-af1d-4210-bad6-a956d1834afa"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
       "relationshipType": "CONTAINS",
       "relatedSpdxElement": "SPDXRef-package-f872a562-49f7-464f-a9a6-2ceb45966850"
+    },
+    {
+      "spdxElementId": "SPDXRef-package-7219e710-5851-402c-a94b-95474313358d",
+      "relationshipType": "DYNAMIC_LINK",
+      "relatedSpdxElement": "SPDXRef-package-f9314442-1ac9-4571-bafb-16468d39a913"
     }
   ]
 }
