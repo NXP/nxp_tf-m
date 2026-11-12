@@ -495,8 +495,15 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.accelerator)
 endif()
 
 if (CONFIG_MCUX_COMPONENT_middleware.tfm.s.loader_service)
+    # WIFI_IMAGE_A_OFFSET overrides the default of fsl_loader_utils.h and is the
+    # base of the connectivity firmware images (the Wi-Fi B, BLE and 15.4
+    # offsets are derived from it). Keep it in sync with TFM_WIFI_FIRMWARE_ADDR
+    # in platform/ext/target/nxp/<board>/partition/flash_layout.h, which is the
+    # source of truth for the flash layout, and with the same option in
+    # platform/ext/target/nxp/rw61x/partitions/loader_service/CMakeLists.txt.
     mcux_add_macro(
         CC "-DTFM_PARTITION_LOADER_SERVICE\
+          -DWIFI_IMAGE_A_OFFSET=0x08800000U\
         "
     )
     mcux_add_source(
