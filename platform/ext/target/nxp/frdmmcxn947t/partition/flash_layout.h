@@ -279,7 +279,7 @@
 #define TFM_EL2GO_NV_DATA_IMPORT_SIZE  (0x00038000)
 #else
 /* Flash Area to keep the EL2GO blobs initially - hardcoding last 256K for this*/
-#define TFM_EL2GO_NV_DATA_IMPORT_ADDR  (0x001C0000)
+#define TFM_EL2GO_NV_DATA_IMPORT_ADDR  (0x000C0000)
 #define TFM_EL2GO_NV_DATA_IMPORT_SIZE  (0x00040000)
 #endif
 

@@ -34,7 +34,7 @@
 
 #if IS_PHANTOM_1MB_FLASH_352KB_SRAM()
 #define NS_HEAP_SIZE            (0x0001000)
-#define NS_STACK_SIZE           (0x0000800)
+#define NS_STACK_SIZE           (0x0000F00)
 #else
 #define NS_HEAP_SIZE            (0x0004000)
 #define NS_STACK_SIZE           (0x0002000)
