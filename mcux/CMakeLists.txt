@@ -340,6 +340,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_large.s_configs)
     mcux_add_source(
         SOURCES
         tf-m/config/profile/config_profile_large.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_extra_nv_seed.h
         tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_large.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -362,6 +363,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_medium.s_configs)
     mcux_add_source(
         SOURCES
         tf-m/config/profile/config_profile_medium.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_extra_nv_seed.h
         tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_medium.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
@@ -384,6 +386,7 @@ if (CONFIG_MCUX_COMPONENT_middleware.tfm.profile_small.s_configs)
     mcux_add_source(
         SOURCES
         tf-m/config/profile/config_profile_small.h
+        tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_extra_nv_seed.h
         tf-m/lib/ext/tf-psa-crypto/tfpsacrypto_config/crypto_config_profile_small.h
         BASE_PATH ${SdkRootDirPath}/middleware/tfm/
     )
